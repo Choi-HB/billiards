@@ -11,16 +11,17 @@ import {
   POCKET_POSITIONS,
   GAME_CONFIGS
 } from '../constants';
-import { GameState, GameType } from '../types';
+import { GameState, GameType, AimData } from '../types';
 
 interface BilliardsTableProps {
   mode: 'practice' | 'game';
   gameType?: GameType;
   onScore?: (points: number) => void;
+  onAimUpdate?: (data: AimData) => void;
   externalForce?: { x: number; y: number } | null;
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, externalForce }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onAimUpdate, externalForce }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
@@ -300,6 +301,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       window.addEventListener('mousemove', handleGlobalMouseMove);
       window.addEventListener('mouseup', handleGlobalMouseUp);
     }
+
+    // Report aim data to parent
+    onAimUpdate?.({
+      angle: Math.abs(Math.round((aimAngle * 180) / Math.PI)),
+      power: Math.round((power / 20) * 100)
+    });
 
     return () => {
       window.removeEventListener('mousemove', handleGlobalMouseMove);

@@ -19,13 +19,14 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
 import TheorySection from './components/TheorySection';
-import { AppMode, GameType } from './types';
+import { AppMode, GameType, AimData } from './types';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('practice');
   const [gameType, setGameType] = useState<GameType>('8ball');
   const [score, setScore] = useState(0);
   const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
+  const [aimData, setAimData] = useState<AimData>({ angle: 0, power: 0 });
 
   const handleScore = (points: number) => {
     setScore(prev => prev + points);
@@ -35,6 +36,10 @@ export default function App() {
     setAiForce(force);
     // Reset force after application
     setTimeout(() => setAiForce(null), 100);
+  };
+
+  const handleAimUpdate = (data: AimData) => {
+    setAimData(data);
   };
 
   return (
@@ -117,9 +122,9 @@ export default function App() {
             물리 제어 파라미터
           </div>
           
-          <StatGroup label="현재 입사각" value="34.25°" />
-          <StatGroup label="예상 반사각" value="32.10°" />
-          <StatGroup label="타격 강도 (Power)" value="72%" />
+          <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
+          <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
+          <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
 
           <div className="bg-white/5 p-3 rounded-lg border-l-2 border-[var(--accent-neon)] text-[11px] leading-relaxed text-[var(--text-secondary)]">
             <strong>Tip:</strong> {gameType === '8ball' ? '포켓에 공을 넣으세요.' : '쿠션을 활용하여 적구를 맞추세요.'}
@@ -155,6 +160,7 @@ export default function App() {
                   mode={mode as 'practice' | 'game'} 
                   gameType={gameType}
                   onScore={handleScore}
+                  onAimUpdate={handleAimUpdate}
                   externalForce={aiForce}
                 />
 
