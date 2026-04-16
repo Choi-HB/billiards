@@ -382,8 +382,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
+      // Account for scale when calculating internal coordinates
+      const mouseX = (e.clientX - rect.left) / scale;
+      const mouseY = (e.clientY - rect.top) / scale;
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
@@ -396,9 +397,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setAimAngle(newAngle);
       setPower(newPower);
 
-      // Report aim data to parent only when moving
+      // Convert angle to 0-360 range
+      let displayAngle = (newAngle * 180) / Math.PI;
+      if (displayAngle < 0) displayAngle += 360;
+
+      // Report aim data to parent
       onAimUpdate?.({
-        angle: Math.abs(Math.round((newAngle * 180) / Math.PI)),
+        angle: Math.round(displayAngle),
         power: Math.round((newPower / 20) * 100)
       });
     };
@@ -514,7 +519,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 className="font-bold"
                 style={{ background: 'rgba(0,0,0,0.6)' }}
               >
-                {Math.abs(Math.round((aimAngle * 180) / Math.PI))}°
+                {(() => {
+                  let deg = (aimAngle * 180) / Math.PI;
+                  if (deg < 0) deg += 360;
+                  return Math.round(deg);
+                })()}°
               </text>
             </g>
           </svg>
