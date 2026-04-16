@@ -35,6 +35,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [aimAngle, setAimAngle] = useState(0);
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [reflectionLine, setReflectionLine] = useState<{ x: number, y: number } | null>(null);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -397,6 +398,46 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setAimAngle(newAngle);
       setPower(newPower);
 
+      // Reflection Calculation (Incident and Reflection Angles)
+      const rayX = Math.cos(newAngle);
+      const rayY = Math.sin(newAngle);
+      let hitX = cueBall.position.x + rayX * 1000;
+      let hitY = cueBall.position.y + rayY * 1000;
+      let reflectX = 0;
+      let reflectY = 0;
+      let hitWall = false;
+
+      // Check boundaries for intersection
+      if (rayX > 0) { // Hits right
+        const t = (TABLE_WIDTH - cueBall.position.x) / rayX;
+        const y = cueBall.position.y + rayY * t;
+        if (y >= 0 && y <= TABLE_HEIGHT) { hitX = TABLE_WIDTH; hitY = y; reflectX = -rayX; reflectY = rayY; hitWall = true; }
+      } else if (rayX < 0) { // Hits left
+        const t = -cueBall.position.x / rayX;
+        const y = cueBall.position.y + rayY * t;
+        if (y >= 0 && y <= TABLE_HEIGHT) { hitX = 0; hitY = y; reflectX = -rayX; reflectY = rayY; hitWall = true; }
+      }
+      
+      if (rayY > 0) { // Hits bottom
+        const t = (TABLE_HEIGHT - cueBall.position.y) / rayY;
+        const x = cueBall.position.x + rayX * t;
+        if (x >= 0 && x <= TABLE_WIDTH && (!hitWall || t < (hitX - cueBall.position.x) / rayX)) {
+           hitX = x; hitY = TABLE_HEIGHT; reflectX = rayX; reflectY = -rayY; hitWall = true;
+        }
+      } else if (rayY < 0) { // Hits top
+        const t = -cueBall.position.y / rayY;
+        const x = cueBall.position.x + rayX * t;
+        if (x >= 0 && x <= TABLE_WIDTH && (!hitWall || t < (hitX - cueBall.position.x) / rayX)) {
+           hitX = x; hitY = 0; reflectX = rayX; reflectY = -rayY; hitWall = true;
+        }
+      }
+
+      if (hitWall) {
+        setReflectionLine({ x: hitX, y: hitY });
+      } else {
+        setReflectionLine(null);
+      }
+
       // Convert angle to 0-360 range
       let displayAngle = (newAngle * 180) / Math.PI;
       if (displayAngle < 0) displayAngle += 360;
@@ -411,6 +452,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerUp = () => {
       if (!isDragging) return;
       setIsDragging(false);
+      setReflectionLine(null);
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
@@ -481,18 +523,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             className="absolute top-4 left-4 w-full h-full pointer-events-none z-30"
             style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
           >
-            {/* Aim Line */}
+            {/* Primary Aim Line (Incident) */}
             <line 
               x1={ballsRef.current[0].position.x}
               y1={ballsRef.current[0].position.y}
-              x2={ballsRef.current[0].position.x + Math.cos(aimAngle) * 400}
-              y2={ballsRef.current[0].position.y + Math.sin(aimAngle) * 400}
+              x2={reflectionLine ? reflectionLine.x : ballsRef.current[0].position.x + Math.cos(aimAngle) * 400}
+              y2={reflectionLine ? reflectionLine.y : ballsRef.current[0].position.y + Math.sin(aimAngle) * 400}
               stroke="rgba(255, 255, 255, 0.4)"
               strokeWidth="1"
               strokeDasharray="4,4"
             />
+
+            {/* Reflection Line (Calculated Angle) */}
+            {reflectionLine && (
+              <line 
+                x1={reflectionLine.x}
+                y1={reflectionLine.y}
+                x2={reflectionLine.x + (aimAngle === 0 ? 0 : (Math.abs(Math.cos(aimAngle)) > 0.001 ? (Math.cos(aimAngle) * (reflectionLine.x === 0 || reflectionLine.x === TABLE_WIDTH ? -1 : 1)) : Math.cos(aimAngle))) * 200}
+                y2={reflectionLine.y + (aimAngle === 0 ? 0 : (Math.abs(Math.sin(aimAngle)) > 0.001 ? (Math.sin(aimAngle) * (reflectionLine.y === 0 || reflectionLine.y === TABLE_HEIGHT ? -1 : 1)) : Math.sin(aimAngle))) * 200}
+                stroke="rgba(255, 255, 255, 0.2)"
+                strokeWidth="1"
+                strokeDasharray="2,2"
+              />
+            )}
             
-            {/* Target Line */}
+            {/* Target Line (Power Indicator) */}
             <line 
               x1={ballsRef.current[0].position.x}
               y1={ballsRef.current[0].position.y}
