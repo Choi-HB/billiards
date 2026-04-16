@@ -389,8 +389,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
-      const dx = mouseX - cueBall.position.x;
-      const dy = mouseY - cueBall.position.y;
+      // Pull-back style (Original behavior)
+      const dx = cueBall.position.x - mouseX;
+      const dy = cueBall.position.y - mouseY;
       
       const newAngle = Math.atan2(dy, dx);
       const newPower = Math.min(Math.hypot(dx, dy) / 5, 20);
