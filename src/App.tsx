@@ -1,0 +1,238 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Trophy, 
+  BookOpen, 
+  Gamepad2, 
+  BrainCircuit, 
+  Settings,
+  ChevronRight,
+  LayoutDashboard,
+  Info,
+  Target
+} from 'lucide-react';
+import BilliardsTable from './components/BilliardsTable';
+import AIControl from './components/AIControl';
+import TheorySection from './components/TheorySection';
+import { AppMode, GameType } from './types';
+
+export default function App() {
+  const [mode, setMode] = useState<AppMode>('practice');
+  const [gameType, setGameType] = useState<GameType>('8ball');
+  const [score, setScore] = useState(0);
+  const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
+
+  const handleScore = (points: number) => {
+    setScore(prev => prev + points);
+  };
+
+  const handleAIGesture = (force: { x: number; y: number }) => {
+    setAiForce(force);
+    // Reset force after application
+    setTimeout(() => setAiForce(null), 100);
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col">
+      {/* Header */}
+      <header className="h-[60px] px-10 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50">
+        <div className="text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)]">
+          CUEMASTER.AI
+        </div>
+        
+        <div className="flex gap-5">
+          <NavItem 
+            label="이론 학습" 
+            active={mode === 'theory'} 
+            onClick={() => setMode('theory')} 
+          />
+          <NavItem 
+            label="실전 연습" 
+            active={mode === 'practice'} 
+            onClick={() => setMode('practice')} 
+          />
+          <NavItem 
+            label="AI 챌린지" 
+            active={mode === 'game'} 
+            onClick={() => setMode('game')} 
+          />
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-bold">
+          <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
+          AI GESTURE ACTIVE
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 p-8 grid grid-cols-[240px_1fr_200px] gap-5 relative overflow-hidden">
+        {/* Left Panel: Parameters */}
+        <aside className="panel p-5 flex flex-col gap-4">
+          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+            게임 모드 선택
+          </div>
+          <div className="flex flex-col gap-2">
+            <GameTypeButton 
+              label="8볼 (포켓볼)" 
+              active={gameType === '8ball'} 
+              onClick={() => setGameType('8ball')} 
+            />
+            <GameTypeButton 
+              label="3구 (3-Ball)" 
+              active={gameType === '3ball'} 
+              onClick={() => setGameType('3ball')} 
+            />
+            <GameTypeButton 
+              label="4구 (4-Ball)" 
+              active={gameType === '4ball'} 
+              onClick={() => setGameType('4ball')} 
+            />
+          </div>
+
+          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
+            물리 제어 파라미터
+          </div>
+          
+          <StatGroup label="현재 입사각" value="34.25°" />
+          <StatGroup label="예상 반사각" value="32.10°" />
+          <StatGroup label="타격 강도 (Power)" value="72%" />
+
+          <div className="bg-white/5 p-3 rounded-lg border-l-2 border-[var(--accent-neon)] text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <strong>Tip:</strong> {gameType === '8ball' ? '포켓에 공을 넣으세요.' : '쿠션을 활용하여 적구를 맞추세요.'}
+          </div>
+        </aside>
+
+        {/* Center: Table */}
+        <div className="flex flex-col items-center justify-center">
+          <AnimatePresence mode="wait">
+            {mode === 'theory' ? (
+              <motion.div
+                key="theory"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="w-full"
+              >
+                <div className="mb-8 text-center max-w-2xl mx-auto">
+                  <h2 className="text-3xl font-bold mb-2">당구의 과학을 배우세요</h2>
+                  <p className="text-[var(--text-secondary)] text-sm">단순한 게임이 아닙니다. 물리학과 기하학의 완벽한 조화입니다.</p>
+                </div>
+                <TheorySection />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="play"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.05 }}
+                className="w-full flex flex-col items-center"
+              >
+                <BilliardsTable 
+                  mode={mode as 'practice' | 'game'} 
+                  gameType={gameType}
+                  onScore={handleScore}
+                  externalForce={aiForce}
+                />
+
+                <div className="mt-8 grid grid-cols-2 gap-4 w-full max-w-3xl">
+                  <div className="panel p-5">
+                    <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
+                      <Info className="w-4 h-4 text-[var(--accent-neon)]" />
+                      조작 방법
+                    </h4>
+                    <ul className="text-xs text-[var(--text-secondary)] space-y-2">
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
+                      </li>
+                    </ul>
+                  </div>
+                  <div className="panel p-5">
+                    <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
+                      <Target className="w-4 h-4 text-yellow-400" />
+                      오늘의 목표
+                    </h4>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      3쿠션을 활용하여 빨간 공을 포켓에 넣으세요. (보너스 점수 +50)
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Right Panel: AI & Score */}
+        <aside className="panel p-5 flex flex-col gap-4">
+          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+            AI 카메라 모니터
+          </div>
+          
+          <AIControl onGesture={handleAIGesture} />
+
+          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
+            게임 스코어
+          </div>
+          
+          <StatGroup label="연속 득점" value={Math.floor(score / 10).toString()} />
+          <StatGroup label="정확도 점수" value={score.toString()} />
+
+          <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
+          </div>
+        </aside>
+      </main>
+
+      {/* Footer */}
+      <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
+        DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0 • 2024 CORE MODULE
+      </footer>
+    </div>
+  );
+}
+
+function NavItem({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
+  return (
+    <div 
+      onClick={onClick}
+      className={`px-4 py-2 rounded font-medium text-sm cursor-pointer transition-colors ${
+        active ? 'bg-[var(--accent-neon)] text-[var(--bg-color)]' : 'hover:bg-white/5 text-[var(--text-primary)]'
+      }`}
+    >
+      {label}
+    </div>
+  )
+}
+
+function StatGroup({ label, value }: { label: string, value: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="text-[10px] text-[var(--text-secondary)] uppercase">{label}</div>
+      <div className="text-lg font-semibold font-mono">{value}</div>
+    </div>
+  )
+}
+
+function GameTypeButton({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
+  return (
+    <button 
+      onClick={onClick}
+      className={`w-full px-3 py-2 rounded text-left text-xs font-bold transition-all border ${
+        active 
+          ? 'bg-[var(--accent-neon)]/10 border-[var(--accent-neon)] text-[var(--accent-neon)]' 
+          : 'bg-white/5 border-transparent text-[var(--text-secondary)] hover:bg-white/10'
+      }`}
+    >
+      {label}
+    </button>
+  )
+}
+
+

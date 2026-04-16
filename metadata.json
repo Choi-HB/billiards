@@ -1,0 +1,6 @@
+{
+  "name": "CueMaster AI: Billiards Learning & Game",
+  "description": "An interactive billiards platform combining physics-based gameplay, angle prediction, and AI gesture control for learning and fun.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["AI Gesture Control", "Physics Engine", "Angle Prediction"]
+}

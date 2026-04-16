@@ -1,0 +1,379 @@
+import React, { useEffect, useRef, useState } from 'react';
+import Matter from 'matter-js';
+import confetti from 'canvas-confetti';
+import { motion } from 'motion/react';
+import { 
+  TABLE_WIDTH, 
+  TABLE_HEIGHT, 
+  BALL_RADIUS, 
+  POCKET_RADIUS, 
+  BALL_COLORS, 
+  POCKET_POSITIONS,
+  GAME_CONFIGS
+} from '../constants';
+import { GameState, GameType } from '../types';
+
+interface BilliardsTableProps {
+  mode: 'practice' | 'game';
+  gameType?: GameType;
+  onScore?: (points: number) => void;
+  externalForce?: { x: number; y: number } | null;
+}
+
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, externalForce }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<Matter.Engine | null>(null);
+  const ballsRef = useRef<Matter.Body[]>([]);
+  const hitBallsRef = useRef<Set<string>>(new Set());
+  const [gameState, setGameState] = useState<GameState>('idle');
+  const [aimAngle, setAimAngle] = useState(0);
+  const [power, setPower] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+
+    const engine = Matter.Engine.create({
+      gravity: { x: 0, y: 0 },
+      enableSleeping: true
+    });
+    engineRef.current = engine;
+
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+
+    // Walls
+    const wallOptions = { isStatic: true, friction: 0.3, restitution: 0.8, render: { visible: false } };
+    const walls = [
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -10, TABLE_WIDTH, 20, wallOptions),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + 10, TABLE_WIDTH, 20, wallOptions),
+      Matter.Bodies.rectangle(-10, TABLE_HEIGHT / 2, 20, TABLE_HEIGHT, wallOptions),
+      Matter.Bodies.rectangle(TABLE_WIDTH + 10, TABLE_HEIGHT / 2, 20, TABLE_HEIGHT, wallOptions),
+    ];
+
+    // Balls
+    const balls: Matter.Body[] = [];
+    const config = GAME_CONFIGS[gameType];
+
+    if (gameType === '8ball') {
+      // Cue ball
+      const cueBall = Matter.Bodies.circle(200, TABLE_HEIGHT / 2, BALL_RADIUS, {
+        restitution: 0.9,
+        friction: 0.01,
+        frictionAir: 0.015,
+        label: 'cue-ball',
+        render: { fillStyle: '#ffffff' }
+      });
+      balls.push(cueBall);
+
+      // Rack of balls
+      const startX = 550;
+      const startY = TABLE_HEIGHT / 2;
+      let ballIdx = 1;
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j <= i; j++) {
+          const b = Matter.Bodies.circle(
+            startX + i * (BALL_RADIUS * 2),
+            startY - (i * BALL_RADIUS) + (j * BALL_RADIUS * 2),
+            BALL_RADIUS,
+            {
+              restitution: 0.9,
+              friction: 0.01,
+              frictionAir: 0.015,
+              label: `ball-${ballIdx}`,
+              render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
+            }
+          );
+          balls.push(b);
+          ballIdx++;
+        }
+      }
+    } else {
+      // 3ball or 4ball
+      config.balls.forEach(ballConfig => {
+        const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, BALL_RADIUS, {
+          restitution: 0.9,
+          friction: 0.01,
+          frictionAir: 0.015,
+          label: ballConfig.label,
+          render: { fillStyle: ballConfig.color }
+        });
+        balls.push(b);
+      });
+    }
+
+    ballsRef.current = balls;
+    Matter.World.add(engine.world, [...walls, ...balls]);
+
+    // Collision Tracking for Carom
+    Matter.Events.on(engine, 'collisionStart', (event) => {
+      if (gameType === '8ball') return;
+      
+      event.pairs.forEach(pair => {
+        const { bodyA, bodyB } = pair;
+        if (bodyA.label === 'cue-ball' || bodyB.label === 'cue-ball') {
+          const other = bodyA.label === 'cue-ball' ? bodyB : bodyA;
+          if (other.label.startsWith('ball-')) {
+            hitBallsRef.current.add(other.label);
+          }
+        }
+      });
+    });
+
+    // Custom Render Loop
+    const run = () => {
+      if (!engineRef.current || !canvasRef.current) return;
+      
+      Matter.Engine.update(engine, 1000 / 60);
+
+      ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+
+      // Draw Balls with Gradients and Shadows
+      balls.forEach(ball => {
+        if (ball.render.visible === false) return;
+
+        const { x, y } = ball.position;
+        
+        // Shadow
+        ctx.beginPath();
+        ctx.ellipse(x + 2, y + 4, BALL_RADIUS, BALL_RADIUS * 0.8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fill();
+
+        // Ball Body
+        const gradient = ctx.createRadialGradient(
+          x - BALL_RADIUS / 2.5, 
+          y - BALL_RADIUS / 2.5, 
+          BALL_RADIUS / 10, 
+          x, 
+          y, 
+          BALL_RADIUS
+        );
+        
+        const baseColor = ball.render.fillStyle || '#fff';
+        gradient.addColorStop(0, '#fff');
+        gradient.addColorStop(0.3, baseColor);
+        gradient.addColorStop(1, 'rgba(0,0,0,0.4)'); // Darker edge for 3D effect
+
+        ctx.beginPath();
+        ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+      });
+
+      // Pocket Logic
+      if (gameType === '8ball') {
+        balls.forEach(ball => {
+          POCKET_POSITIONS.forEach(pocket => {
+            const dist = Math.hypot(ball.position.x - pocket.x, ball.position.y - pocket.y);
+            if (dist < POCKET_RADIUS) {
+              if (ball.label === 'cue-ball') {
+                Matter.Body.setPosition(ball, { x: 200, y: TABLE_HEIGHT / 2 });
+                Matter.Body.setVelocity(ball, { x: 0, y: 0 });
+              } else if (ball.render.visible !== false) {
+                ball.render.visible = false;
+                Matter.Body.setPosition(ball, { x: -100, y: -100 });
+                Matter.Body.setStatic(ball, true);
+                onScore?.(10);
+                confetti({
+                  particleCount: 50,
+                  spread: 60,
+                  origin: { 
+                    x: (pocket.x + 16) / window.innerWidth, 
+                    y: (pocket.y + 16) / window.innerHeight 
+                  },
+                  colors: [ball.render.fillStyle || '#fff']
+                });
+              }
+            }
+          });
+        });
+      }
+
+      // State Check
+      const moving = balls.some(b => Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05);
+      if (!moving && gameState === 'moving') {
+        setGameState('idle');
+        
+        // Carom Scoring
+        if (gameType !== '8ball') {
+          if (hitBallsRef.current.size >= 2) {
+            onScore?.(10);
+            confetti({
+              particleCount: 100,
+              spread: 70,
+              origin: { y: 0.6 }
+            });
+          }
+          hitBallsRef.current.clear();
+        }
+      }
+
+      requestAnimationFrame(run);
+    };
+
+    const animId = requestAnimationFrame(run);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      Matter.Engine.clear(engine);
+    };
+  }, [onScore, gameType]);
+
+  // Handle external force (AI Gesture)
+  useEffect(() => {
+    if (externalForce && engineRef.current && ballsRef.current[0]) {
+      const cueBall = ballsRef.current[0];
+      Matter.Body.applyForce(cueBall, cueBall.position, {
+        x: externalForce.x * 0.5,
+        y: externalForce.y * 0.5
+      });
+      setGameState('moving');
+    }
+  }, [externalForce]);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (gameState !== 'idle') return;
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    
+    const cueBall = ballsRef.current[0];
+    const dx = mouseX - cueBall.position.x;
+    const dy = mouseY - cueBall.position.y;
+    
+    setAimAngle(Math.atan2(dy, dx));
+    setPower(Math.min(Math.hypot(dx, dy) / 5, 20));
+  };
+
+  const handleMouseUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    
+    const cueBall = ballsRef.current[0];
+    const force = {
+      x: -Math.cos(aimAngle) * power * 0.008,
+      y: -Math.sin(aimAngle) * power * 0.008
+    };
+    
+    Matter.Body.applyForce(cueBall, cueBall.position, force);
+    setGameState('moving');
+    setPower(0);
+  };
+
+  return (
+    <div className="relative flex flex-col items-center">
+      <div 
+        className="relative bg-[var(--table-green)] rounded-lg border-[16px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair"
+        style={{ width: TABLE_WIDTH + 32, height: TABLE_HEIGHT + 32 }}
+      >
+        {/* Pockets - Only for 8ball */}
+        {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
+          <div 
+            key={i}
+            className="absolute bg-black rounded-full z-10"
+            style={{ 
+              width: POCKET_RADIUS * 2, 
+              height: POCKET_RADIUS * 2, 
+              left: p.x - POCKET_RADIUS + 16, 
+              top: p.y - POCKET_RADIUS + 16 
+            }}
+          />
+        ))}
+
+        <canvas 
+          ref={canvasRef} 
+          width={TABLE_WIDTH} 
+          height={TABLE_HEIGHT}
+          className="absolute top-4 left-4 z-20"
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+        />
+
+        {/* Prediction Lines */}
+        {isDragging && ballsRef.current[0] && (
+          <svg 
+            className="absolute top-4 left-4 w-full h-full pointer-events-none z-30"
+            style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+          >
+            {/* Aim Line */}
+            <line 
+              x1={ballsRef.current[0].position.x}
+              y1={ballsRef.current[0].position.y}
+              x2={ballsRef.current[0].position.x - Math.cos(aimAngle) * 400}
+              y2={ballsRef.current[0].position.y - Math.sin(aimAngle) * 400}
+              stroke="rgba(255, 255, 255, 0.4)"
+              strokeWidth="1"
+              strokeDasharray="4,4"
+            />
+            
+            {/* Target Line */}
+            <line 
+              x1={ballsRef.current[0].position.x}
+              y1={ballsRef.current[0].position.y}
+              x2={ballsRef.current[0].position.x - Math.cos(aimAngle) * (power * 10)}
+              y2={ballsRef.current[0].position.y - Math.sin(aimAngle) * (power * 10)}
+              stroke="var(--accent-neon)"
+              strokeWidth="2"
+            />
+
+            {/* Angle Indicator */}
+            <g transform={`translate(${ballsRef.current[0].position.x - Math.cos(aimAngle) * 60}, ${ballsRef.current[0].position.y - Math.sin(aimAngle) * 60})`}>
+              <circle 
+                r="20" 
+                fill="none" 
+                stroke="var(--accent-neon)" 
+                strokeWidth="1"
+                style={{ clipPath: 'polygon(50% 50%, 100% 0, 100% 100%)', opacity: 0.6 }}
+              />
+              <text 
+                textAnchor="middle"
+                dy=".3em"
+                fill="var(--accent-neon)"
+                fontSize="10"
+                className="font-bold"
+                style={{ background: 'rgba(0,0,0,0.6)' }}
+              >
+                {Math.abs(Math.round((aimAngle * 180) / Math.PI))}°
+              </text>
+            </g>
+          </svg>
+        )}
+      </div>
+
+      <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
+        <div className="flex-1 panel p-4">
+          <div className="flex justify-between mb-2">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Shot Power</p>
+            <p className="text-[10px] font-mono text-[var(--accent-neon)]">{Math.round((power / 20) * 100)}%</p>
+          </div>
+          <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+            <motion.div 
+              className="h-full bg-[var(--accent-neon)]"
+              animate={{ width: `${(power / 20) * 100}%` }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            />
+          </div>
+        </div>
+        
+        <div className="panel px-6 py-4 min-w-[140px]">
+          <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Status</p>
+          <div className="flex items-center gap-2">
+            <div className={`w-2 h-2 rounded-full ${gameState === 'idle' ? 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]' : 'bg-yellow-500 animate-pulse'}`} />
+            <p className="font-bold text-xs tracking-widest">{gameState.toUpperCase()}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+export default BilliardsTable;
+

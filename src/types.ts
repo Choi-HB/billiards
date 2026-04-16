@@ -1,0 +1,18 @@
+export interface Ball {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  isCue?: boolean;
+  isPocketed?: boolean;
+}
+
+export interface PredictionLine {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  type: 'aim' | 'reflection';
+}
+
+export type GameState = 'idle' | 'aiming' | 'moving' | 'pocketed';
+export type AppMode = 'theory' | 'practice' | 'game';
+export type GameType = '8ball' | '3ball' | '4ball';
