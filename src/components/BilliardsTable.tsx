@@ -35,7 +35,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [aimAngle, setAimAngle] = useState(0);
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [reflectionLine, setReflectionLine] = useState<{ x: number, y: number } | null>(null);
+  const [reflectionLine, setReflectionLine] = useState<{ x: number, y: number, rx: number, ry: number } | null>(null);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -167,36 +167,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       }
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
-
-      // Draw Diamond Points (Dots) on rails
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      const diamondSize = 3;
-      
-      // Horizontal points (top and bottom)
-      for (let i = 1; i < 8; i++) {
-        const x = (TABLE_WIDTH / 8) * i;
-        // Top dots
-        ctx.beginPath();
-        ctx.arc(x, 4, diamondSize, 0, Math.PI * 2);
-        ctx.fill();
-        // Bottom dots
-        ctx.beginPath();
-        ctx.arc(x, TABLE_HEIGHT - 4, diamondSize, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      
-      // Vertical points (left and right)
-      for (let i = 1; i < 4; i++) {
-        const y = (TABLE_HEIGHT / 4) * i;
-        // Left dots
-        ctx.beginPath();
-        ctx.arc(4, y, diamondSize, 0, Math.PI * 2);
-        ctx.fill();
-        // Right dots
-        ctx.beginPath();
-        ctx.arc(TABLE_WIDTH - 4, y, diamondSize, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       // Draw Balls with Gradients and Shadows
       balls.forEach(ball => {
@@ -434,7 +404,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       }
 
       if (hitWall) {
-        setReflectionLine({ x: hitX, y: hitY });
+        setReflectionLine({ x: hitX, y: hitY, rx: reflectX, ry: reflectY });
       } else {
         setReflectionLine(null);
       }
@@ -485,45 +455,84 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     setIsDragging(true);
   };
 
+  const RAIL_WIDTH = 40;
+
   return (
     <div className="relative flex flex-col items-center w-full max-w-full overflow-hidden" ref={containerRef}>
+      {/* Outer Wooden Table Frame */}
       <div 
-        className="relative bg-[var(--table-green)] rounded-lg border-[6px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair origin-top"
+        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] origin-top"
         style={{ 
-          width: TABLE_WIDTH + 12, 
-          height: TABLE_HEIGHT + 12,
+          width: TABLE_WIDTH + RAIL_WIDTH * 2, 
+          height: TABLE_HEIGHT + RAIL_WIDTH * 2,
           transform: `scale(${scale})`,
-          marginBottom: (TABLE_HEIGHT + 12) * (scale - 1)
+          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH * 2) * (scale - 1)
         }}
       >
-        {/* Pockets - Only for 8ball */}
-        {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
-          <div 
-            key={i}
-            className="absolute bg-black rounded-full z-10"
-            style={{ 
-              width: POCKET_RADIUS * 2, 
-              height: POCKET_RADIUS * 2, 
-              left: p.x - POCKET_RADIUS + 6, 
-              top: p.y - POCKET_RADIUS + 6 
-            }}
-          />
+        {/* Rail Markers (Diamonds) */}
+        {/* Top/Bottom Diamonds */}
+        {[1, 2, 3, 4, 5, 6, 7].map(i => (
+          <React.Fragment key={`h-${i}`}>
+            {/* Top */}
+            <div 
+              className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
+              style={{ left: RAIL_WIDTH + (TABLE_WIDTH / 8) * i - 4, top: RAIL_WIDTH / 2 - 4 }}
+            />
+            {/* Bottom */}
+            <div 
+              className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
+              style={{ left: RAIL_WIDTH + (TABLE_WIDTH / 8) * i - 4, bottom: RAIL_WIDTH / 2 - 4 }}
+            />
+          </React.Fragment>
+        ))}
+        {/* Left/Right Diamonds */}
+        {[1, 2, 3].map(i => (
+          <React.Fragment key={`v-${i}`}>
+            {/* Left */}
+            <div 
+              className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
+              style={{ top: RAIL_WIDTH + (TABLE_HEIGHT / 4) * i - 4, left: RAIL_WIDTH / 2 - 4 }}
+            />
+            {/* Right */}
+            <div 
+              className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
+              style={{ top: RAIL_WIDTH + (TABLE_HEIGHT / 4) * i - 4, right: RAIL_WIDTH / 2 - 4 }}
+            />
+          </React.Fragment>
         ))}
 
-        <canvas 
-          ref={canvasRef} 
-          width={TABLE_WIDTH} 
-          height={TABLE_HEIGHT}
-          className="absolute top-1.5 left-1.5 z-20 touch-none"
-          onPointerDown={handlePointerDown}
-        />
+        {/* Inner Table (Felt/Slate) */}
+        <div 
+          className="relative w-full h-full bg-[var(--table-green)] rounded-sm shadow-[inset_0_10px_30px_rgba(0,0,0,0.6)] overflow-hidden cursor-crosshair border-[8px] border-[rgba(0,0,0,0.2)]"
+        >
+          {/* Pockets - Only for 8ball */}
+          {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
+            <div 
+              key={i}
+              className="absolute bg-black rounded-full z-10 shadow-[inset_0_4px_8px_rgba(255,255,255,0.1)]"
+              style={{ 
+                width: POCKET_RADIUS * 2.2, 
+                height: POCKET_RADIUS * 2.2, 
+                left: p.x - POCKET_RADIUS * 1.1, 
+                top: p.y - POCKET_RADIUS * 1.1 
+              }}
+            />
+          ))}
 
-        {/* Prediction Lines */}
-        {isDragging && ballsRef.current[0] && (
-          <svg 
-            className="absolute top-4 left-4 w-full h-full pointer-events-none z-30"
-            style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
-          >
+          <canvas 
+            ref={canvasRef} 
+            width={TABLE_WIDTH} 
+            height={TABLE_HEIGHT}
+            className="absolute top-0 left-0 z-20 touch-none"
+            onPointerDown={handlePointerDown}
+          />
+
+          {/* Prediction Lines */}
+          {isDragging && ballsRef.current[0] && (
+            <svg 
+              className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
+              style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+            >
             {/* Primary Aim Line (Incident) */}
             <line 
               x1={ballsRef.current[0].position.x}
@@ -540,11 +549,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               <line 
                 x1={reflectionLine.x}
                 y1={reflectionLine.y}
-                x2={reflectionLine.x + (aimAngle === 0 ? 0 : (Math.abs(Math.cos(aimAngle)) > 0.001 ? (Math.cos(aimAngle) * (reflectionLine.x === 0 || reflectionLine.x === TABLE_WIDTH ? -1 : 1)) : Math.cos(aimAngle))) * 200}
-                y2={reflectionLine.y + (aimAngle === 0 ? 0 : (Math.abs(Math.sin(aimAngle)) > 0.001 ? (Math.sin(aimAngle) * (reflectionLine.y === 0 || reflectionLine.y === TABLE_HEIGHT ? -1 : 1)) : Math.sin(aimAngle))) * 200}
-                stroke="rgba(255, 255, 255, 0.2)"
+                x2={reflectionLine.x + reflectionLine.rx * 500}
+                y2={reflectionLine.y + reflectionLine.ry * 500}
+                stroke="rgba(255, 255, 255, 0.4)"
                 strokeWidth="1"
-                strokeDasharray="2,2"
+                strokeDasharray="2,4"
               />
             )}
             
@@ -584,6 +593,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             </g>
           </svg>
         )}
+        </div>
       </div>
 
       <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
