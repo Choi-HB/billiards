@@ -28,6 +28,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
   const hitBallsRef = useRef<Set<string>>(new Set());
+  const cushionHitsRef = useRef<number>(0);
+  const firstHitCushionsRef = useRef<number>(0);
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
@@ -61,13 +63,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     };
     const walls = [
       // Top
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, wallOptions),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall' }),
       // Bottom
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, wallOptions),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall' }),
       // Left
-      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, wallOptions),
+      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall' }),
       // Right
-      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, wallOptions),
+      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall' }),
     ];
 
     // Balls
@@ -124,15 +126,29 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     ballsRef.current = balls;
     Matter.World.add(engine.world, [...walls, ...balls]);
 
-    // Collision Tracking for Carom
+    // Collision Tracking for Carom and 3-Cushion
     Matter.Events.on(engine, 'collisionStart', (event) => {
-      if (gameType === '8ball') return;
-      
       event.pairs.forEach(pair => {
         const { bodyA, bodyB } = pair;
+        
+        // Cushion hit tracking
+        if (bodyA.label === 'wall' || bodyB.label === 'wall') {
+          const ball = bodyA.label === 'wall' ? bodyB : bodyA;
+          if (ball.label === 'cue-ball') {
+            cushionHitsRef.current += 1;
+          }
+          return;
+        }
+
+        if (gameType === '8ball') return;
+        
         if (bodyA.label === 'cue-ball' || bodyB.label === 'cue-ball') {
           const other = bodyA.label === 'cue-ball' ? bodyB : bodyA;
           if (other.label.startsWith('ball-')) {
+            // For 3-ball (3-cushion), record how many cushions were hit before the FIRST ball
+            if (hitBallsRef.current.size === 0) {
+              firstHitCushionsRef.current = cushionHitsRef.current;
+            }
             hitBallsRef.current.add(other.label);
           }
         }
@@ -203,7 +219,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 ball.render.visible = false;
                 Matter.Body.setPosition(ball, { x: -1000, y: -1000 }); // Move far away
                 Matter.Body.setStatic(ball, true);
-                onScore?.(10);
+                
+                // 8-ball scoring: Higher points for higher numbered balls
+                const ballNum = parseInt(ball.label.split('-')[1]) || 1;
+                const points = ballNum === 8 ? 50 : ballNum * 5;
+                onScore?.(points);
+                
                 confetti({
                   particleCount: 50,
                   spread: 60,
@@ -229,14 +250,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         setGameState('idle');
         
         // Carom Scoring (3-ball / 4-ball)
-        if (gameType !== '8ball') {
+        if (gameType === '3ball') {
           const hitCount = hitBallsRef.current.size;
-          if (hitCount >= 2) {
-            // Score based on how many balls were hit
-            const points = hitCount === 2 ? 10 : 20;
-            onScore?.(points);
-            
-            // Visual feedback
+          const totalCushions = cushionHitsRef.current;
+          const bankShot = firstHitCushionsRef.current >= 1;
+          
+          // 3-Cushion Rule: Must hit 2 balls AND (total 3+ cushions OR bank shot)
+          if (hitCount >= 2 && (totalCushions >= 3 || bankShot)) {
+            onScore?.(20);
             confetti({
               particleCount: 150,
               spread: 100,
@@ -244,8 +265,25 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               colors: ['#ffffff', '#ffff00', '#ff0000']
             });
           }
-          hitBallsRef.current.clear();
+        } else if (gameType === '4ball') {
+          const hitBalls: string[] = Array.from(hitBallsRef.current);
+          const hitRedCount = hitBalls.filter(label => label.includes('red')).length;
+          
+          // 4-Ball Rule: Must hit BOTH red balls
+          if (hitRedCount >= 2) {
+            onScore?.(10);
+            confetti({
+              particleCount: 150,
+              spread: 100,
+              origin: { y: 0.6 },
+              colors: ['#ffffff', '#ffff00', '#ff0000']
+            });
+          }
         }
+        
+        hitBallsRef.current.clear();
+        cushionHitsRef.current = 0;
+        firstHitCushionsRef.current = 0;
       }
 
       requestAnimationFrame(run);
