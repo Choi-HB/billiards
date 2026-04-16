@@ -262,45 +262,61 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     }
   }, [externalForce]);
 
+  // Handle mouse events for aiming
+  useEffect(() => {
+    const handleGlobalMouseMove = (e: MouseEvent) => {
+      if (!isDragging || !canvasRef.current) return;
+      const rect = canvasRef.current.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      
+      const cueBall = ballsRef.current[0];
+      if (!cueBall) return;
+      const dx = mouseX - cueBall.position.x;
+      const dy = mouseY - cueBall.position.y;
+      
+      setAimAngle(Math.atan2(dy, dx));
+      setPower(Math.min(Math.hypot(dx, dy) / 5, 20));
+    };
+
+    const handleGlobalMouseUp = () => {
+      if (!isDragging) return;
+      setIsDragging(false);
+      
+      const cueBall = ballsRef.current[0];
+      if (!cueBall) return;
+      
+      const force = {
+        x: -Math.cos(aimAngle) * power * 0.008,
+        y: -Math.sin(aimAngle) * power * 0.008
+      };
+      
+      Matter.Body.applyForce(cueBall, cueBall.position, force);
+      setGameState('moving');
+      setPower(0);
+    };
+
+    if (isDragging) {
+      window.addEventListener('mousemove', handleGlobalMouseMove);
+      window.addEventListener('mouseup', handleGlobalMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleGlobalMouseMove);
+      window.removeEventListener('mouseup', handleGlobalMouseUp);
+    };
+  }, [isDragging, aimAngle, power]);
+
   const handleMouseDown = (e: React.MouseEvent) => {
     if (gameState !== 'idle') return;
     setIsDragging(true);
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    
-    const cueBall = ballsRef.current[0];
-    const dx = mouseX - cueBall.position.x;
-    const dy = mouseY - cueBall.position.y;
-    
-    setAimAngle(Math.atan2(dy, dx));
-    setPower(Math.min(Math.hypot(dx, dy) / 5, 20));
-  };
-
-  const handleMouseUp = () => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    
-    const cueBall = ballsRef.current[0];
-    const force = {
-      x: -Math.cos(aimAngle) * power * 0.008,
-      y: -Math.sin(aimAngle) * power * 0.008
-    };
-    
-    Matter.Body.applyForce(cueBall, cueBall.position, force);
-    setGameState('moving');
-    setPower(0);
-  };
-
   return (
     <div className="relative flex flex-col items-center">
       <div 
-        className="relative bg-[var(--table-green)] rounded-lg border-[16px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair"
-        style={{ width: TABLE_WIDTH + 32, height: TABLE_HEIGHT + 32 }}
+        className="relative bg-[var(--table-green)] rounded-lg border-[6px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair"
+        style={{ width: TABLE_WIDTH + 12, height: TABLE_HEIGHT + 12 }}
       >
         {/* Pockets - Only for 8ball */}
         {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
@@ -310,8 +326,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             style={{ 
               width: POCKET_RADIUS * 2, 
               height: POCKET_RADIUS * 2, 
-              left: p.x - POCKET_RADIUS + 16, 
-              top: p.y - POCKET_RADIUS + 16 
+              left: p.x - POCKET_RADIUS + 6, 
+              top: p.y - POCKET_RADIUS + 6 
             }}
           />
         ))}
@@ -320,10 +336,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           ref={canvasRef} 
           width={TABLE_WIDTH} 
           height={TABLE_HEIGHT}
-          className="absolute top-4 left-4 z-20"
+          className="absolute top-1.5 left-1.5 z-20"
           onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
         />
 
         {/* Prediction Lines */}
