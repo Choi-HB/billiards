@@ -22,7 +22,9 @@ interface BilliardsTableProps {
 }
 
 const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onAimUpdate, externalForce }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [scale, setScale] = useState(1);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
   const hitBallsRef = useRef<Set<string>>(new Set());
@@ -135,11 +137,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const run = () => {
       if (!engineRef.current || !canvasRef.current) return;
       
-      // Update engine with sub-steps for better collision detection
-      const subSteps = 2;
-      for (let i = 0; i < subSteps; i++) {
-        Matter.Engine.update(engine, (1000 / 60) / subSteps);
-      }
+      // Update engine
+      Matter.Engine.update(engine, 1000 / 60);
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
@@ -245,7 +244,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
     const animId = requestAnimationFrame(run);
 
+    // Responsive scaling
+    const handleResize = () => {
+      if (containerRef.current) {
+        const containerWidth = containerRef.current.offsetWidth;
+        const newScale = Math.min(containerWidth / (TABLE_WIDTH + 12), 1);
+        setScale(newScale);
+      }
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
     return () => {
+      window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animId);
       Matter.Engine.clear(engine);
     };
@@ -263,9 +275,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     }
   }, [externalForce]);
 
-  // Handle mouse events for aiming
+  // Handle pointer events for aiming
   useEffect(() => {
-    const handleGlobalMouseMove = (e: MouseEvent) => {
+    const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
@@ -276,11 +288,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       const dx = mouseX - cueBall.position.x;
       const dy = mouseY - cueBall.position.y;
       
-      setAimAngle(Math.atan2(dy, dx));
-      setPower(Math.min(Math.hypot(dx, dy) / 5, 20));
+      const newAngle = Math.atan2(dy, dx);
+      const newPower = Math.min(Math.hypot(dx, dy) / 5, 20);
+      
+      setAimAngle(newAngle);
+      setPower(newPower);
+
+      // Report aim data to parent only when moving
+      onAimUpdate?.({
+        angle: Math.abs(Math.round((newAngle * 180) / Math.PI)),
+        power: Math.round((newPower / 20) * 100)
+      });
     };
 
-    const handleGlobalMouseUp = () => {
+    const handleGlobalPointerUp = () => {
       if (!isDragging) return;
       setIsDragging(false);
       
@@ -298,32 +319,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     };
 
     if (isDragging) {
-      window.addEventListener('mousemove', handleGlobalMouseMove);
-      window.addEventListener('mouseup', handleGlobalMouseUp);
+      window.addEventListener('pointermove', handleGlobalPointerMove);
+      window.addEventListener('pointerup', handleGlobalPointerUp);
     }
 
-    // Report aim data to parent
-    onAimUpdate?.({
-      angle: Math.abs(Math.round((aimAngle * 180) / Math.PI)),
-      power: Math.round((power / 20) * 100)
-    });
-
     return () => {
-      window.removeEventListener('mousemove', handleGlobalMouseMove);
-      window.removeEventListener('mouseup', handleGlobalMouseUp);
+      window.removeEventListener('pointermove', handleGlobalPointerMove);
+      window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [isDragging, aimAngle, power]);
+  }, [isDragging, aimAngle, power, onAimUpdate]);
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handlePointerDown = (e: React.PointerEvent) => {
     if (gameState !== 'idle') return;
     setIsDragging(true);
   };
 
   return (
-    <div className="relative flex flex-col items-center">
+    <div className="relative flex flex-col items-center w-full max-w-full overflow-hidden" ref={containerRef}>
       <div 
-        className="relative bg-[var(--table-green)] rounded-lg border-[6px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair"
-        style={{ width: TABLE_WIDTH + 12, height: TABLE_HEIGHT + 12 }}
+        className="relative bg-[var(--table-green)] rounded-lg border-[6px] border-[var(--table-border)] shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_0_100px_rgba(0,0,0,0.3)] overflow-hidden cursor-crosshair origin-top"
+        style={{ 
+          width: TABLE_WIDTH + 12, 
+          height: TABLE_HEIGHT + 12,
+          transform: `scale(${scale})`,
+          marginBottom: (TABLE_HEIGHT + 12) * (scale - 1)
+        }}
       >
         {/* Pockets - Only for 8ball */}
         {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
@@ -343,8 +363,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           ref={canvasRef} 
           width={TABLE_WIDTH} 
           height={TABLE_HEIGHT}
-          className="absolute top-1.5 left-1.5 z-20"
-          onMouseDown={handleMouseDown}
+          className="absolute top-1.5 left-1.5 z-20 touch-none"
+          onPointerDown={handlePointerDown}
         />
 
         {/* Prediction Lines */}

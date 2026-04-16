@@ -75,9 +75,9 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 p-8 grid grid-cols-[240px_1fr_200px] gap-5 relative overflow-hidden">
+      <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_200px] gap-5 relative overflow-x-hidden">
         {/* Left Panel: Parameters */}
-        <aside className="panel p-5 flex flex-col gap-4">
+        <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-1">
           <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
             게임 모드 선택
           </div>
@@ -132,7 +132,7 @@ export default function App() {
         </aside>
 
         {/* Center: Table */}
-        <div className="flex flex-col items-center justify-center">
+        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden">
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -195,7 +195,7 @@ export default function App() {
         </div>
 
         {/* Right Panel: AI & Score */}
-        <aside className="panel p-5 flex flex-col gap-4">
+        <aside className="panel p-5 flex flex-col gap-4 order-3">
           <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
             AI 카메라 모니터
           </div>
