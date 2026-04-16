@@ -167,6 +167,36 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
+      // Draw Diamond Points (Dots) on rails
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      const diamondSize = 3;
+      
+      // Horizontal points (top and bottom)
+      for (let i = 1; i < 8; i++) {
+        const x = (TABLE_WIDTH / 8) * i;
+        // Top dots
+        ctx.beginPath();
+        ctx.arc(x, 4, diamondSize, 0, Math.PI * 2);
+        ctx.fill();
+        // Bottom dots
+        ctx.beginPath();
+        ctx.arc(x, TABLE_HEIGHT - 4, diamondSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // Vertical points (left and right)
+      for (let i = 1; i < 4; i++) {
+        const y = (TABLE_HEIGHT / 4) * i;
+        // Left dots
+        ctx.beginPath();
+        ctx.arc(4, y, diamondSize, 0, Math.PI * 2);
+        ctx.fill();
+        // Right dots
+        ctx.beginPath();
+        ctx.arc(TABLE_WIDTH - 4, y, diamondSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Draw Balls with Gradients and Shadows
       balls.forEach(ball => {
         if (ball.render.visible === false) return;

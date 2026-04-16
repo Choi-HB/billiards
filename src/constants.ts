@@ -44,8 +44,8 @@ export const GAME_CONFIGS = {
     balls: [
       { x: 175, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
       { x: 175, y: TABLE_HEIGHT / 2 + 50, color: '#ffff00', label: 'ball-yellow' },
-      { x: 525, y: TABLE_HEIGHT / 2 - 25, color: '#ff0000', label: 'ball-red-1' },
-      { x: 525, y: TABLE_HEIGHT / 2 + 25, color: '#ff0000', label: 'ball-red-2' },
+      { x: 525, y: TABLE_HEIGHT / 2 - (TABLE_HEIGHT / 4), color: '#ff0000', label: 'ball-red-1' },
+      { x: 525, y: TABLE_HEIGHT / 2 + (TABLE_HEIGHT / 4), color: '#ff0000', label: 'ball-red-2' },
     ]
   }
 };
