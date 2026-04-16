@@ -253,30 +253,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         if (gameType === '3ball') {
           const hitCount = hitBallsRef.current.size;
           const totalCushions = cushionHitsRef.current;
-          const bankShot = firstHitCushionsRef.current >= 1;
+          const cushionsBeforeFirstBall = firstHitCushionsRef.current;
           
-          // 3-Cushion Rule: Must hit 2 balls AND (total 3+ cushions OR bank shot)
-          if (hitCount >= 2 && (totalCushions >= 3 || bankShot)) {
-            onScore?.(20);
-            confetti({
-              particleCount: 150,
-              spread: 100,
-              origin: { y: 0.6 },
-              colors: ['#ffffff', '#ffff00', '#ff0000']
-            });
+          // 3-Cushion Rule: 
+          // 1. Must hit 2 balls.
+          // 2. Garak-gu (Bank Shot): Hit rail first (cushionsBeforeFirstBall >= 1) AND total cushions >= 3 -> 2 points.
+          // 3. Standard 3-Cushion: Total cushions >= 3 -> 1 point.
+          if (hitCount >= 2) {
+            if (cushionsBeforeFirstBall >= 1 && totalCushions >= 3) {
+              onScore?.(2);
+              confetti({
+                particleCount: 200,
+                spread: 120,
+                origin: { y: 0.6 },
+                colors: ['#FFD700', '#ffffff', '#FFA500'] // Gold/Orange for 2pts
+              });
+            } else if (totalCushions >= 3) {
+              onScore?.(1);
+              confetti({
+                particleCount: 100,
+                spread: 80,
+                origin: { y: 0.6 },
+                colors: ['#ffffff', '#ffff00'] // White/Yellow for 1pt
+              });
+            }
           }
         } else if (gameType === '4ball') {
           const hitBalls: string[] = Array.from(hitBallsRef.current);
-          const hitRedCount = hitBalls.filter(label => label.includes('red')).length;
+          const hitRed1 = hitBalls.includes('ball-red-1');
+          const hitRed2 = hitBalls.includes('ball-red-2');
           
-          // 4-Ball Rule: Must hit BOTH red balls
-          if (hitRedCount >= 2) {
-            onScore?.(10);
+          // 4-Ball Rule: Must hit BOTH different red balls for 1 point.
+          // Hitting the same ball twice won't count because hitBalls is a Set.
+          if (hitRed1 && hitRed2) {
+            onScore?.(1);
             confetti({
-              particleCount: 150,
-              spread: 100,
+              particleCount: 120,
+              spread: 90,
               origin: { y: 0.6 },
-              colors: ['#ffffff', '#ffff00', '#ff0000']
+              colors: ['#ff0000', '#ffffff', '#800000'] // Red/White for 4-ball
             });
           }
         }
