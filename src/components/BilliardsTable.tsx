@@ -29,9 +29,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const ballsRef = useRef<Matter.Body[]>([]);
   const hitBallsRef = useRef<Set<string>>(new Set());
   const [gameState, setGameState] = useState<GameState>('idle');
+  const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Sync ref with state for use in animation loop without triggering effect re-runs
+  useEffect(() => {
+    gameStateRef.current = gameState;
+  }, [gameState]);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -219,7 +225,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         (Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05)
       );
 
-      if (!moving && gameState === 'moving') {
+      if (!moving && gameStateRef.current === 'moving') {
         setGameState('idle');
         
         // Carom Scoring (3-ball / 4-ball)
