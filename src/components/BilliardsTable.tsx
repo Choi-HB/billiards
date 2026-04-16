@@ -27,9 +27,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [scale, setScale] = useState(1);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
-  const hitBallsRef = useRef<Set<string>>(new Set());
-  const cushionHitsRef = useRef<number>(0);
-  const firstHitCushionsRef = useRef<number>(0);
+  const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string }[]>([]);
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
@@ -135,7 +133,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         if (bodyA.label === 'wall' || bodyB.label === 'wall') {
           const ball = bodyA.label === 'wall' ? bodyB : bodyA;
           if (ball.label === 'cue-ball') {
-            cushionHitsRef.current += 1;
+            shotEventsRef.current.push({ type: 'cushion' });
           }
           return;
         }
@@ -145,11 +143,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         if (bodyA.label === 'cue-ball' || bodyB.label === 'cue-ball') {
           const other = bodyA.label === 'cue-ball' ? bodyB : bodyA;
           if (other.label.startsWith('ball-')) {
-            // For 3-ball (3-cushion), record how many cushions were hit before the FIRST ball
-            if (hitBallsRef.current.size === 0) {
-              firstHitCushionsRef.current = cushionHitsRef.current;
+            // Check if we already hit this ball during this shot
+            const alreadyHit = shotEventsRef.current.some(e => e.type === 'ball' && e.label === other.label);
+            if (!alreadyHit) {
+              shotEventsRef.current.push({ type: 'ball', label: other.label });
             }
-            hitBallsRef.current.add(other.label);
           }
         }
       });
@@ -251,54 +249,59 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         
         // Carom Scoring (3-ball / 4-ball)
         if (gameType === '3ball') {
-          const hitCount = hitBallsRef.current.size;
-          const totalCushions = cushionHitsRef.current;
-          const cushionsBeforeFirstBall = firstHitCushionsRef.current;
+          const events = shotEventsRef.current;
+          const hitBalls = events.filter(e => e.type === 'ball');
           
-          // 3-Cushion Rule: 
-          // 1. Must hit 2 balls.
-          // 2. Garak-gu (Bank Shot): Hit rail first (cushionsBeforeFirstBall >= 1) AND total cushions >= 3 -> 2 points.
-          // 3. Standard 3-Cushion: Total cushions >= 3 -> 1 point.
-          if (hitCount >= 2) {
-            if (cushionsBeforeFirstBall >= 1 && totalCushions >= 3) {
-              onScore?.(2);
-              confetti({
-                particleCount: 200,
-                spread: 120,
-                origin: { y: 0.6 },
-                colors: ['#FFD700', '#ffffff', '#FFA500'] // Gold/Orange for 2pts
-              });
-            } else if (totalCushions >= 3) {
-              onScore?.(1);
-              confetti({
-                particleCount: 100,
-                spread: 80,
-                origin: { y: 0.6 },
-                colors: ['#ffffff', '#ffff00'] // White/Yellow for 1pt
-              });
+          if (hitBalls.length >= 2) {
+            const firstBallIdx = events.findIndex(e => e.type === 'ball');
+            const secondBallIdx = events.findIndex((e, idx) => e.type === 'ball' && idx > firstBallIdx);
+            
+            // Count cushions before the second ball hits
+            const cushionsBeforeSecondBall = events.slice(0, secondBallIdx).filter(e => e.type === 'cushion').length;
+            const cushionsBeforeFirstBall = events.slice(0, firstBallIdx).filter(e => e.type === 'cushion').length;
+            
+            // 3-Cushion Rule:
+            // 1. Garak-gu (Bank Shot): Cushion first (min 1) AND min 3 cushions total before 2nd ball -> 2 points.
+            // 2. Standard: Any sequence that has at least 3 cushions before 2nd ball -> 1 point.
+            if (cushionsBeforeSecondBall >= 3) {
+              if (cushionsBeforeFirstBall >= 1) {
+                // Bank shot
+                onScore?.(2);
+                confetti({
+                  particleCount: 200,
+                  spread: 120,
+                  origin: { y: 0.6 },
+                  colors: ['#FFD700', '#ffffff', '#FFA500']
+                });
+              } else {
+                // Standard 3-cushion
+                onScore?.(1);
+                confetti({
+                  particleCount: 100,
+                  spread: 80,
+                  origin: { y: 0.6 },
+                  colors: ['#ffffff', '#ffff00']
+                });
+              }
             }
           }
         } else if (gameType === '4ball') {
-          const hitBalls: string[] = Array.from(hitBallsRef.current);
+          const hitBalls = shotEventsRef.current.filter(e => e.type === 'ball').map(e => e.label);
           const hitRed1 = hitBalls.includes('ball-red-1');
           const hitRed2 = hitBalls.includes('ball-red-2');
           
-          // 4-Ball Rule: Must hit BOTH different red balls for 1 point.
-          // Hitting the same ball twice won't count because hitBalls is a Set.
           if (hitRed1 && hitRed2) {
             onScore?.(1);
             confetti({
               particleCount: 120,
               spread: 90,
               origin: { y: 0.6 },
-              colors: ['#ff0000', '#ffffff', '#800000'] // Red/White for 4-ball
+              colors: ['#ff0000', '#ffffff', '#800000']
             });
           }
         }
         
-        hitBallsRef.current.clear();
-        cushionHitsRef.current = 0;
-        firstHitCushionsRef.current = 0;
+        shotEventsRef.current = [];
       }
 
       requestAnimationFrame(run);
