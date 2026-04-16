@@ -1,6 +1,6 @@
-export const TABLE_WIDTH = 800;
-export const TABLE_HEIGHT = 400;
-export const BALL_RADIUS = 12;
+export const TABLE_WIDTH = 900;
+export const TABLE_HEIGHT = 450;
+export const BALL_RADIUS = 10;
 export const POCKET_RADIUS = 25;
 export const FRICTION = 0.015;
 export const WALL_BOUNCE = 0.8;
@@ -35,17 +35,17 @@ export const GAME_CONFIGS = {
   },
   '3ball': {
     balls: [
-      { x: 200, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
-      { x: 600, y: TABLE_HEIGHT / 2 - 50, color: '#ffff00', label: 'ball-yellow' },
-      { x: 600, y: TABLE_HEIGHT / 2 + 50, color: '#ff0000', label: 'ball-red' },
+      { x: 225, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
+      { x: 675, y: TABLE_HEIGHT / 2 - 50, color: '#ffff00', label: 'ball-yellow' },
+      { x: 675, y: TABLE_HEIGHT / 2 + 50, color: '#ff0000', label: 'ball-red' },
     ]
   },
   '4ball': {
     balls: [
-      { x: 200, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
-      { x: 200, y: TABLE_HEIGHT / 2 + 60, color: '#ffff00', label: 'ball-yellow' },
-      { x: 600, y: TABLE_HEIGHT / 2 - 30, color: '#ff0000', label: 'ball-red-1' },
-      { x: 600, y: TABLE_HEIGHT / 2 + 30, color: '#ff0000', label: 'ball-red-2' },
+      { x: 225, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
+      { x: 225, y: TABLE_HEIGHT / 2 + 60, color: '#ffff00', label: 'ball-yellow' },
+      { x: 675, y: TABLE_HEIGHT / 2 - 30, color: '#ff0000', label: 'ball-red-1' },
+      { x: 675, y: TABLE_HEIGHT / 2 + 30, color: '#ff0000', label: 'ball-red-2' },
     ]
   }
 };

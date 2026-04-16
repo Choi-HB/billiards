@@ -25,12 +25,20 @@ export default function App() {
   const [mode, setMode] = useState<AppMode>('practice');
   const [gameType, setGameType] = useState<GameType>('8ball');
   const [score, setScore] = useState(0);
+  const [consecutiveScore, setConsecutiveScore] = useState(0);
   const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
   const [aimData, setAimData] = useState<AimData>({ angle: 0, power: 0 });
   const [resetKey, setResetKey] = useState(0);
 
   const handleScore = useCallback((points: number) => {
     setScore(prev => prev + points);
+    setConsecutiveScore(prev => prev + 1);
+  }, []);
+
+  const handleTurnEnd = useCallback((scored: boolean) => {
+    if (!scored) {
+      setConsecutiveScore(0);
+    }
   }, []);
 
   const handleAIGesture = useCallback((force: { x: number; y: number }) => {
@@ -45,6 +53,7 @@ export default function App() {
 
   const handleReset = useCallback(() => {
     setScore(0);
+    setConsecutiveScore(0);
     setResetKey(prev => prev + 1);
   }, []);
 
@@ -155,6 +164,7 @@ export default function App() {
                   mode={mode as 'practice' | 'game'} 
                   gameType={gameType}
                   onScore={handleScore}
+                  onTurnEnd={handleTurnEnd}
                   onAimUpdate={handleAimUpdate}
                   externalForce={aiForce}
                 />
@@ -201,8 +211,8 @@ export default function App() {
             게임 스코어
           </div>
           
-          <StatGroup label="연속 득점" value={Math.floor(score / 10).toString()} />
-          <StatGroup label="정확도 점수" value={score.toString()} />
+          <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
+          <StatGroup label="점수" value={score.toString()} />
 
           <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
             AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.

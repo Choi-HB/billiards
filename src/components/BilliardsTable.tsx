@@ -17,17 +17,19 @@ interface BilliardsTableProps {
   mode: 'practice' | 'game';
   gameType?: GameType;
   onScore?: (points: number) => void;
+  onTurnEnd?: (scored: boolean) => void;
   onAimUpdate?: (data: AimData) => void;
   externalForce?: { x: number; y: number } | null;
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onAimUpdate, externalForce }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(1);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
   const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string }[]>([]);
+  const scoredThisTurnRef = useRef(false);
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
@@ -86,7 +88,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       balls.push(cueBall);
 
       // Rack of balls
-      const startX = 550;
+      const startX = 620;
       const startY = TABLE_HEIGHT / 2;
       let ballIdx = 1;
       for (let i = 0; i < 5; i++) {
@@ -222,6 +224,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const ballNum = parseInt(ball.label.split('-')[1]) || 1;
                 const points = ballNum === 8 ? 50 : ballNum * 5;
                 onScore?.(points);
+                scoredThisTurnRef.current = true;
                 
                 confetti({
                   particleCount: 50,
@@ -245,6 +248,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       );
 
       if (!moving && gameStateRef.current === 'moving') {
+        onTurnEnd?.(scoredThisTurnRef.current);
         setGameState('idle');
         
         // Carom Scoring (3-ball / 4-ball)
@@ -264,6 +268,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             // 1. Garak-gu (Bank Shot): Cushion first (min 1) AND min 3 cushions total before 2nd ball -> 2 points.
             // 2. Standard: Any sequence that has at least 3 cushions before 2nd ball -> 1 point.
             if (cushionsBeforeSecondBall >= 3) {
+              scoredThisTurnRef.current = true;
               if (cushionsBeforeFirstBall >= 1) {
                 // Bank shot
                 onScore?.(2);
@@ -292,6 +297,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           
           if (hitRed1 && hitRed2) {
             onScore?.(1);
+            scoredThisTurnRef.current = true;
             confetti({
               particleCount: 120,
               spread: 90,
@@ -337,6 +343,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         y: externalForce.y * 0.5
       });
       setGameState('moving');
+      scoredThisTurnRef.current = false;
     }
   }, [externalForce]);
 
@@ -380,6 +387,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       
       Matter.Body.applyForce(cueBall, cueBall.position, force);
       setGameState('moving');
+      scoredThisTurnRef.current = false;
       setPower(0);
     };
 
