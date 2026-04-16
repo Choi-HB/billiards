@@ -411,8 +411,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       if (!cueBall) return;
       
       const force = {
-        x: -Math.cos(aimAngle) * power * 0.008,
-        y: -Math.sin(aimAngle) * power * 0.008
+        x: Math.cos(aimAngle) * power * 0.008,
+        y: Math.sin(aimAngle) * power * 0.008
       };
       
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -480,8 +480,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             <line 
               x1={ballsRef.current[0].position.x}
               y1={ballsRef.current[0].position.y}
-              x2={ballsRef.current[0].position.x - Math.cos(aimAngle) * 400}
-              y2={ballsRef.current[0].position.y - Math.sin(aimAngle) * 400}
+              x2={ballsRef.current[0].position.x + Math.cos(aimAngle) * 400}
+              y2={ballsRef.current[0].position.y + Math.sin(aimAngle) * 400}
               stroke="rgba(255, 255, 255, 0.4)"
               strokeWidth="1"
               strokeDasharray="4,4"
@@ -491,14 +491,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             <line 
               x1={ballsRef.current[0].position.x}
               y1={ballsRef.current[0].position.y}
-              x2={ballsRef.current[0].position.x - Math.cos(aimAngle) * (power * 10)}
-              y2={ballsRef.current[0].position.y - Math.sin(aimAngle) * (power * 10)}
+              x2={ballsRef.current[0].position.x + Math.cos(aimAngle) * (power * 10)}
+              y2={ballsRef.current[0].position.y + Math.sin(aimAngle) * (power * 10)}
               stroke="var(--accent-neon)"
               strokeWidth="2"
             />
 
             {/* Angle Indicator */}
-            <g transform={`translate(${ballsRef.current[0].position.x - Math.cos(aimAngle) * 60}, ${ballsRef.current[0].position.y - Math.sin(aimAngle) * 60})`}>
+            <g transform={`translate(${ballsRef.current[0].position.x + Math.cos(aimAngle) * 60}, ${ballsRef.current[0].position.y + Math.sin(aimAngle) * 60})`}>
               <circle 
                 r="20" 
                 fill="none" 
