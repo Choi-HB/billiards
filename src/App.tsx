@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, 
@@ -27,20 +27,26 @@ export default function App() {
   const [score, setScore] = useState(0);
   const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
   const [aimData, setAimData] = useState<AimData>({ angle: 0, power: 0 });
+  const [resetKey, setResetKey] = useState(0);
 
-  const handleScore = (points: number) => {
+  const handleScore = useCallback((points: number) => {
     setScore(prev => prev + points);
-  };
+  }, []);
 
-  const handleAIGesture = (force: { x: number; y: number }) => {
+  const handleAIGesture = useCallback((force: { x: number; y: number }) => {
     setAiForce(force);
     // Reset force after application
     setTimeout(() => setAiForce(null), 100);
-  };
+  }, []);
 
-  const handleAimUpdate = (data: AimData) => {
+  const handleAimUpdate = useCallback((data: AimData) => {
     setAimData(data);
-  };
+  }, []);
+
+  const handleReset = useCallback(() => {
+    setScore(0);
+    setResetKey(prev => prev + 1);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col">
@@ -100,19 +106,7 @@ export default function App() {
           </div>
 
           <button 
-            onClick={() => {
-              setScore(0);
-              setGameType(prev => {
-                const current = prev;
-                // Toggle to force re-render/reset of the table
-                return current === '8ball' ? '8ball' : current;
-              });
-              // Actually, to reset we can just trigger a state change that BilliardsTable listens to
-              // But since BilliardsTable keys off gameType, we can just re-set it
-              const temp = gameType;
-              setGameType('8ball');
-              setTimeout(() => setGameType(temp), 10);
-            }}
+            onClick={handleReset}
             className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
           >
             테이블 초기화 (Reset)
@@ -157,6 +151,7 @@ export default function App() {
                 className="w-full flex flex-col items-center"
               >
                 <BilliardsTable 
+                  key={`${gameType}-${resetKey}`}
                   mode={mode as 'practice' | 'game'} 
                   gameType={gameType}
                   onScore={handleScore}

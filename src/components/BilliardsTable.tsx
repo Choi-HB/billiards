@@ -137,8 +137,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const run = () => {
       if (!engineRef.current || !canvasRef.current) return;
       
-      // Update engine
-      Matter.Engine.update(engine, 1000 / 60);
+      // Update engine with sub-steps for better physical stability
+      const subSteps = 2;
+      for (let i = 0; i < subSteps; i++) {
+        Matter.Engine.update(engine, (1000 / 60) / subSteps);
+      }
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
@@ -213,7 +216,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // State Check & Carom Scoring
       const moving = balls.some(b => 
         b.render.visible !== false && 
-        (Math.abs(b.velocity.x) > 0.01 || Math.abs(b.velocity.y) > 0.01)
+        (Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05)
       );
 
       if (!moving && gameState === 'moving') {
