@@ -42,13 +42,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    // Walls
-    const wallOptions = { isStatic: true, friction: 0.3, restitution: 0.8, render: { visible: false } };
+    // Walls - Thickened to prevent tunneling
+    const wallThickness = 100;
+    const wallOptions = { 
+      isStatic: true, 
+      friction: 0.05, 
+      restitution: 0.9, // Bouncier cushions for carom
+      render: { visible: false } 
+    };
     const walls = [
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -10, TABLE_WIDTH, 20, wallOptions),
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + 10, TABLE_WIDTH, 20, wallOptions),
-      Matter.Bodies.rectangle(-10, TABLE_HEIGHT / 2, 20, TABLE_HEIGHT, wallOptions),
-      Matter.Bodies.rectangle(TABLE_WIDTH + 10, TABLE_HEIGHT / 2, 20, TABLE_HEIGHT, wallOptions),
+      // Top
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, wallOptions),
+      // Bottom
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, wallOptions),
+      // Left
+      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, wallOptions),
+      // Right
+      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, wallOptions),
     ];
 
     // Balls
@@ -124,7 +134,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const run = () => {
       if (!engineRef.current || !canvasRef.current) return;
       
-      Matter.Engine.update(engine, 1000 / 60);
+      // Update engine with sub-steps for better collision detection
+      const subSteps = 2;
+      for (let i = 0; i < subSteps; i++) {
+        Matter.Engine.update(engine, (1000 / 60) / subSteps);
+      }
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
@@ -133,6 +147,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         if (ball.render.visible === false) return;
 
         const { x, y } = ball.position;
+
+        // Boundary Safety Check: If ball somehow escaped, bring it back
+        if (x < -50 || x > TABLE_WIDTH + 50 || y < -50 || y > TABLE_HEIGHT + 50) {
+          Matter.Body.setPosition(ball, { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT / 2 });
+          Matter.Body.setVelocity(ball, { x: 0, y: 0 });
+        }
         
         // Shadow
         ctx.beginPath();
@@ -161,7 +181,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         ctx.fill();
       });
 
-      // Pocket Logic
+      // Pocket Logic - ONLY for 8ball
       if (gameType === '8ball') {
         balls.forEach(ball => {
           POCKET_POSITIONS.forEach(pocket => {
@@ -172,7 +192,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 Matter.Body.setVelocity(ball, { x: 0, y: 0 });
               } else if (ball.render.visible !== false) {
                 ball.render.visible = false;
-                Matter.Body.setPosition(ball, { x: -100, y: -100 });
+                Matter.Body.setPosition(ball, { x: -1000, y: -1000 }); // Move far away
                 Matter.Body.setStatic(ball, true);
                 onScore?.(10);
                 confetti({
@@ -190,19 +210,29 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         });
       }
 
-      // State Check
-      const moving = balls.some(b => Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05);
+      // State Check & Carom Scoring
+      const moving = balls.some(b => 
+        b.render.visible !== false && 
+        (Math.abs(b.velocity.x) > 0.01 || Math.abs(b.velocity.y) > 0.01)
+      );
+
       if (!moving && gameState === 'moving') {
         setGameState('idle');
         
-        // Carom Scoring
+        // Carom Scoring (3-ball / 4-ball)
         if (gameType !== '8ball') {
-          if (hitBallsRef.current.size >= 2) {
-            onScore?.(10);
+          const hitCount = hitBallsRef.current.size;
+          if (hitCount >= 2) {
+            // Score based on how many balls were hit
+            const points = hitCount === 2 ? 10 : 20;
+            onScore?.(points);
+            
+            // Visual feedback
             confetti({
-              particleCount: 100,
-              spread: 70,
-              origin: { y: 0.6 }
+              particleCount: 150,
+              spread: 100,
+              origin: { y: 0.6 },
+              colors: ['#ffffff', '#ffff00', '#ff0000']
             });
           }
           hitBallsRef.current.clear();

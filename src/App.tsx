@@ -94,6 +94,25 @@ export default function App() {
             />
           </div>
 
+          <button 
+            onClick={() => {
+              setScore(0);
+              setGameType(prev => {
+                const current = prev;
+                // Toggle to force re-render/reset of the table
+                return current === '8ball' ? '8ball' : current;
+              });
+              // Actually, to reset we can just trigger a state change that BilliardsTable listens to
+              // But since BilliardsTable keys off gameType, we can just re-set it
+              const temp = gameType;
+              setGameType('8ball');
+              setTimeout(() => setGameType(temp), 10);
+            }}
+            className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
+          >
+            테이블 초기화 (Reset)
+          </button>
+
           <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
             물리 제어 파라미터
           </div>
