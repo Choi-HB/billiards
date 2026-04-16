@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, 
@@ -56,6 +56,12 @@ export default function App() {
     setConsecutiveScore(0);
     setResetKey(prev => prev + 1);
   }, []);
+
+  // Reset scores when game type changes
+  useEffect(() => {
+    setScore(0);
+    setConsecutiveScore(0);
+  }, [gameType]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col">

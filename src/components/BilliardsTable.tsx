@@ -78,7 +78,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
     if (gameType === '8ball') {
       // Cue ball
-      const cueBall = Matter.Bodies.circle(200, TABLE_HEIGHT / 2, BALL_RADIUS, {
+      const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, BALL_RADIUS, {
         restitution: 0.9,
         friction: 0.01,
         frictionAir: 0.015,
@@ -88,7 +88,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       balls.push(cueBall);
 
       // Rack of balls
-      const startX = 620;
+      const startX = 480;
       const startY = TABLE_HEIGHT / 2;
       let ballIdx = 1;
       for (let i = 0; i < 5; i++) {
