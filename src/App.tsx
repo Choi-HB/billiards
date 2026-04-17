@@ -98,51 +98,28 @@ export default function App() {
 
         {/* Main Content */}
         <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden">
-          {/* Left Panel: Parameters - Hidden on very small screens, scrollable on mobile */}
-          <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-1 shrink-0">
-          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
-            게임 모드 선택
-          </div>
-          <div className="flex flex-col gap-2">
-            <GameTypeButton 
-              label="3구 (3-Ball)" 
-              active={gameType === '3ball'} 
-              onClick={() => setGameType('3ball')} 
-            />
-            <GameTypeButton 
-              label="4구 (4-Ball)" 
-              active={gameType === '4ball'} 
-              onClick={() => setGameType('4ball')} 
-            />
-            <GameTypeButton 
-              label="포켓볼 (Pocket-ball)" 
-              active={gameType === '8ball'} 
-              onClick={() => setGameType('8ball')} 
-            />
-          </div>
+          {/* AI Camera Monitor - Order 1 on Mobile (Top) */}
+          <aside className="panel p-5 flex flex-col gap-4 order-1 lg:order-3 shrink-0">
+            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+              AI 카메라 모니터
+            </div>
+            
+            <AIControl onGesture={handleAIGesture} />
 
-          <button 
-            onClick={handleReset}
-            className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
-          >
-            테이블 초기화 (Reset)
-          </button>
+            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
+              게임 스코어
+            </div>
+            
+            <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
+            <StatGroup label="점수" value={score.toString()} />
 
-          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
-            물리 제어 파라미터
-          </div>
-          
-          <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
-          <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
-          <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
-
-          <div className="bg-white/5 p-3 rounded-lg border-l-2 border-[var(--accent-neon)] text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            <strong>Tip:</strong> {gameType === '8ball' ? '포켓에 공을 넣으세요.' : '쿠션을 활용하여 적구를 맞추세요.'}
-          </div>
-        </aside>
+            <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
+            </div>
+          </aside>
 
         {/* Center: Table */}
-        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden">
+        <div className="flex flex-col items-center justify-center order-2 lg:order-2 overflow-hidden">
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -188,8 +165,8 @@ export default function App() {
                       <h3 className="text-lg font-bold text-[var(--accent-neon)]">AI 챌린지: 스마트 제스처 제어</h3>
                     </div>
                     <p className="text-sm text-[var(--text-primary)] leading-relaxed mb-4">
-                      이 모드에서는 마우스 없이 실시간 카메라 분석을 통해 당구를 칠 수 있습니다. 
-                      우측 <strong>'AI 카메라 모니터'</strong>가 활성화되면 사용자의 신체 동작을 감지합니다.
+                      이 모드에서는 실시간 카메라 분석을 통해 당구를 즐길 수 있습니다. 
+                      <strong>'AI 카메라 모니터'</strong>의 버튼(Left, Shoot, Right)을 누르면 해당 방향으로 공이 이동하며, 카메라 제스처를 통해 직접 타격도 가능합니다.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
@@ -240,26 +217,49 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-          {/* Right Panel: AI & Score */}
-          <aside className="panel p-5 flex flex-col gap-4 order-3 shrink-0">
-          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
-            AI 카메라 모니터
-          </div>
-          
-          <AIControl onGesture={handleAIGesture} />
+          {/* Game Modes Panel - Order 3 on Mobile (Bottom) */}
+          <aside className="panel p-5 flex flex-col gap-4 order-3 lg:order-1 shrink-0">
+            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+              게임 모드 선택
+            </div>
+            <div className="flex flex-col gap-2">
+              <GameTypeButton 
+                label="3구 (3-Ball)" 
+                active={gameType === '3ball'} 
+                onClick={() => setGameType('3ball')} 
+              />
+              <GameTypeButton 
+                label="4구 (4-Ball)" 
+                active={gameType === '4ball'} 
+                onClick={() => setGameType('4ball')} 
+              />
+              <GameTypeButton 
+                label="포켓볼 (Pocket-ball)" 
+                active={gameType === '8ball'} 
+                onClick={() => setGameType('8ball')} 
+              />
+            </div>
 
-          <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
-            게임 스코어
-          </div>
-          
-          <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
-          <StatGroup label="점수" value={score.toString()} />
+            <button 
+              onClick={handleReset}
+              className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
+            >
+              테이블 초기화 (Reset)
+            </button>
 
-          <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
-          </div>
-        </aside>
-      </main>
+            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
+              물리 제어 파라미터
+            </div>
+            
+            <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
+            <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
+            <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
+
+            <div className="bg-white/5 p-3 rounded-lg border-l-2 border-[var(--accent-neon)] text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <strong>Tip:</strong> {gameType === '8ball' ? '포켓에 공을 넣으세요.' : '쿠션을 활용하여 적구를 맞추세요.'}
+            </div>
+          </aside>
+        </main>
 
       {/* Footer */}
       <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
