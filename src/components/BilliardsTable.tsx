@@ -43,6 +43,90 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
   const [isRotated, setIsRotated] = useState(false);
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number }>({ show: false, points: 0, id: 0 });
+  const [isAiAiming, setIsAiAiming] = useState(false);
+
+  const getActiveCueBall = () => {
+    if (gameType === '8ball') return ballsRef.current[0];
+    if (currentTurn === 'ai' && mode === 'aimatch') {
+      return ballsRef.current.find(b => b.label === 'ball-yellow') || ballsRef.current[0];
+    }
+    return ballsRef.current[0];
+  };
+
+  const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number) => {
+    const pts: { x: number, y: number }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
+    let currX = cueBall.position.x;
+    let currY = cueBall.position.y;
+    let currRayX = Math.cos(targetAngle);
+    let currRayY = Math.sin(targetAngle);
+
+    const minX = BALL_RADIUS;
+    const maxX = TABLE_WIDTH - BALL_RADIUS;
+    const minY = BALL_RADIUS;
+    const maxY = TABLE_HEIGHT - BALL_RADIUS;
+
+    const otherBalls = ballsRef.current.filter(b => b !== cueBall);
+
+    for (let bounce = 0; bounce < 5; bounce++) {
+      let t = Infinity;
+      let hitType: 'wall' | 'ball' = 'wall';
+      let side = '';
+
+      if (currRayX > 0.0001) {
+        const tX = (maxX - currX) / currRayX;
+        if (tX > 0.01 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
+      } else if (currRayX < -0.0001) {
+        const tX = (minX - currX) / currRayX;
+        if (tX > 0.01 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
+      }
+
+      if (currRayY > 0.0001) {
+        const tY = (maxY - currY) / currRayY;
+        if (tY > 0.01 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
+      } else if (currRayY < -0.0001) {
+        const tY = (minY - currY) / currRayY;
+        if (tY > 0.01 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
+      }
+
+      for (let idx = 0; idx < otherBalls.length; idx++) {
+        const ball = otherBalls[idx];
+        const dx = ball.position.x - currX;
+        const dy = ball.position.y - currY;
+        const b = dx * currRayX + dy * currRayY;
+        
+        if (b > 0) {
+          const c = dx * dx + dy * dy - (BALL_RADIUS * 2) * (BALL_RADIUS * 2);
+          const disc = b * b - c;
+          
+          if (disc >= 0) {
+            const tBall = b - Math.sqrt(disc);
+            if (tBall > 0.01 && tBall < t) {
+              t = tBall;
+              hitType = 'ball';
+            }
+          }
+        }
+      }
+
+      if (t === Infinity) break;
+
+      currX += currRayX * t;
+      currY += currRayY * t;
+      pts.push({ x: currX, y: currY });
+
+      currX -= currRayX * 0.01;
+      currY -= currRayY * 0.01;
+
+      if (hitType === 'ball') break;
+
+      if (side === 'left' || side === 'right') currRayX *= -1;
+      if (side === 'top' || side === 'bottom') currRayY *= -1;
+      
+      currX += currRayX * 0.01;
+      currY += currRayY * 0.01;
+    }
+    return pts;
+  };
 
   // Move resize logic out of engine effect to easily bind to isExpanded
   const handleResize = () => {
@@ -176,10 +260,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       event.pairs.forEach(pair => {
         const { bodyA, bodyB } = pair;
         
+        // Define active cue ball for tracking
+        let activeCueLabel = 'cue-ball';
+        if (mode === 'aimatch' && currentTurn === 'ai' && (gameType === '3ball' || gameType === '4ball')) {
+            activeCueLabel = 'ball-yellow';
+        }
+
         // Cushion hit tracking
         if (bodyA.label === 'wall' || bodyB.label === 'wall') {
           const ball = bodyA.label === 'wall' ? bodyB : bodyA;
-          if (ball.label === 'cue-ball') {
+          if (ball.label === activeCueLabel) {
             shotEventsRef.current.push({ type: 'cushion' });
           }
           return;
@@ -187,9 +277,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
         if (gameType === '8ball') return;
         
-        if (bodyA.label === 'cue-ball' || bodyB.label === 'cue-ball') {
-          const other = bodyA.label === 'cue-ball' ? bodyB : bodyA;
-          if (other.label.startsWith('ball-')) {
+        if (bodyA.label === activeCueLabel || bodyB.label === activeCueLabel) {
+          const other = bodyA.label === activeCueLabel ? bodyB : bodyA;
+          if (other.label.startsWith('ball-') || other.label === 'cue-ball') {
             // Check if we already hit this ball during this shot
             const alreadyHit = shotEventsRef.current.some(e => e.type === 'ball' && e.label === other.label);
             if (!alreadyHit) {
@@ -371,7 +461,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         mouseY = (e.clientY - rect.top) / scale;
       }
       
-      const cueBall = ballsRef.current[0];
+      const cueBall = getActiveCueBall();
       if (!cueBall) return;
       // Pull-back style (Original behavior)
       const dx = cueBall.position.x - mouseX;
@@ -384,82 +474,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setPower(newPower);
 
       // Multi-Cushion & Ball Collision Trajectory Calculation
-      const pts: { x: number, y: number }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
-      let currX = cueBall.position.x;
-      let currY = cueBall.position.y;
-      let currRayX = Math.cos(newAngle);
-      let currRayY = Math.sin(newAngle);
-
-      const minX = BALL_RADIUS;
-      const maxX = TABLE_WIDTH - BALL_RADIUS;
-      const minY = BALL_RADIUS;
-      const maxY = TABLE_HEIGHT - BALL_RADIUS;
-
-      const otherBalls = ballsRef.current.slice(1); // All balls except cue ball
-
-      for (let bounce = 0; bounce < 5; bounce++) {
-        let t = Infinity;
-        let hitType: 'wall' | 'ball' = 'wall';
-        let side = '';
-        let hitBallIdx = -1;
-
-        // 1. Check for wall collisions
-        if (currRayX > 0.0001) {
-          const tX = (maxX - currX) / currRayX;
-          if (tX > 0.01 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
-        } else if (currRayX < -0.0001) {
-          const tX = (minX - currX) / currRayX;
-          if (tX > 0.01 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
-        }
-
-        if (currRayY > 0.0001) {
-          const tY = (maxY - currY) / currRayY;
-          if (tY > 0.01 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
-        } else if (currRayY < -0.0001) {
-          const tY = (minY - currY) / currRayY;
-          if (tY > 0.01 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
-        }
-
-        // 2. Check for ball collisions
-        for (let idx = 0; idx < otherBalls.length; idx++) {
-          const ball = otherBalls[idx];
-          const dx = ball.position.x - currX;
-          const dy = ball.position.y - currY;
-          const b = dx * currRayX + dy * currRayY;
-          
-          if (b > 0) { // Ball is in front of the ray
-            const c = dx * dx + dy * dy - (BALL_RADIUS * 2) * (BALL_RADIUS * 2);
-            const disc = b * b - c;
-            
-            if (disc >= 0) {
-              const tBall = b - Math.sqrt(disc);
-              if (tBall > 0.01 && tBall < t) {
-                t = tBall;
-                hitType = 'ball';
-                hitBallIdx = idx;
-              }
-            }
-          }
-        }
-
-        if (t === Infinity) break;
-
-        currX += currRayX * t;
-        currY += currRayY * t;
-        pts.push({ x: currX, y: currY });
-
-        if (hitType === 'ball') {
-          // Break trajectory on ball hit to avoid showing "ghost" paths through balls
-          break;
-        }
-
-        // Reflect off wall
-        if (side === 'left' || side === 'right') currRayX *= -1;
-        if (side === 'top' || side === 'bottom') currRayY *= -1;
-        
-        currX += currRayX * 0.01;
-        currY += currRayY * 0.01;
-      }
+      const pts = calculateTrajectoryPoints(cueBall, newAngle);
       setTrajectory(pts);
 
       // Convert angle to 0-360 range
@@ -478,7 +493,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setIsDragging(false);
       setTrajectory([]);
       
-      const cueBall = ballsRef.current[0];
+      const cueBall = getActiveCueBall();
       if (!cueBall) return;
       
       const force = {
@@ -511,24 +526,34 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   useEffect(() => {
     if (currentTurn === 'ai' && gameState === 'idle' && mode === 'aimatch') {
       // AI Turn Logic
-      const timer = setTimeout(() => {
-        const cueBall = ballsRef.current[0];
-        if (!cueBall) return;
+      const cueBall = getActiveCueBall();
+      if (!cueBall) return;
+      
+      let targetAngle = 0;
+      let randomFactor = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.1 : 0.05;
+
+      const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
+      if (targets.length > 0) {
+        const target = targets[Math.floor(Math.random() * targets.length)];
+        const dx = target.position.x - cueBall.position.x;
+        const dy = target.position.y - cueBall.position.y;
+        targetAngle = Math.atan2(dy, dx);
+        targetAngle += (Math.random() - 0.5) * randomFactor;
+      }
+
+      const powerAmt = 15; // 0 to 20
+      setAimAngle(targetAngle);
+      setPower(powerAmt);
+      
+      // Calculate display trajectory
+      const pts = calculateTrajectoryPoints(cueBall, targetAngle);
+      setTrajectory(pts);
+      setIsAiAiming(true);
+
+      const shootTimer = setTimeout(() => {
+        setIsAiAiming(false);
+        setTrajectory([]);
         
-        let targetAngle = 0;
-        let randomFactor = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.1 : 0.05;
-
-        // Basic AI: just hit a random ball for 4ball/3ball or any target in 8ball
-        const targets = ballsRef.current.slice(1).filter(b => b.render.visible !== false);
-        if (targets.length > 0) {
-          const target = targets[Math.floor(Math.random() * targets.length)];
-          const dx = target.position.x - cueBall.position.x;
-          const dy = target.position.y - cueBall.position.y;
-          targetAngle = Math.atan2(dy, dx);
-          
-          targetAngle += (Math.random() - 0.5) * randomFactor;
-        }
-
         const forceAmt = 0.04 + Math.random() * 0.04;
         const force = {
           x: Math.cos(targetAngle) * forceAmt,
@@ -538,11 +563,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         Matter.Body.applyForce(cueBall, cueBall.position, force);
         setGameState('moving');
         scoredThisTurnRef.current = false;
+        setPower(0);
       }, 1500);
 
-      return () => clearTimeout(timer);
+      return () => clearTimeout(shootTimer);
     }
-  }, [currentTurn, gameState, mode, aiDifficulty]);
+  }, [currentTurn, gameState, mode, aiDifficulty, gameType]);
 
   const RAIL_WIDTH_VAL = 40;
 
@@ -652,7 +678,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           />
 
           {/* Prediction Lines */}
-          {isDragging && ballsRef.current[0] && trajectory.length > 1 && (
+          {(isDragging || isAiAiming) && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
@@ -695,27 +721,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
             {/* Target Line (Power Indicator) */}
             <line 
-              x1={ballsRef.current[0].position.x}
-              y1={ballsRef.current[0].position.y}
-              x2={ballsRef.current[0].position.x + Math.cos(aimAngle) * (power * 10)}
-              y2={ballsRef.current[0].position.y + Math.sin(aimAngle) * (power * 10)}
-              stroke="var(--accent-neon)"
+              x1={getActiveCueBall()!.position.x}
+              y1={getActiveCueBall()!.position.y}
+              x2={getActiveCueBall()!.position.x + Math.cos(aimAngle) * (power * 10)}
+              y2={getActiveCueBall()!.position.y + Math.sin(aimAngle) * (power * 10)}
+              stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
               strokeWidth="2"
             />
 
             {/* Angle Indicator */}
-            <g transform={`translate(${ballsRef.current[0].position.x + Math.cos(aimAngle) * 60}, ${ballsRef.current[0].position.y + Math.sin(aimAngle) * 60})`}>
+            <g transform={`translate(${getActiveCueBall()!.position.x + Math.cos(aimAngle) * 60}, ${getActiveCueBall()!.position.y + Math.sin(aimAngle) * 60})`}>
               <circle 
                 r="20" 
                 fill="none" 
-                stroke="var(--accent-neon)" 
+                stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"} 
                 strokeWidth="1"
                 style={{ clipPath: 'polygon(50% 50%, 100% 0, 100% 100%)', opacity: 0.6 }}
               />
               <text 
                 textAnchor="middle"
                 dy=".3em"
-                fill="var(--accent-neon)"
+                fill={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
                 fontSize="10"
                 className="font-bold"
                 style={{ background: 'rgba(0,0,0,0.6)' }}
