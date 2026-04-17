@@ -90,14 +90,14 @@ export default function App() {
           />
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold">
+        <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
           <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
           AI GESTURE ACTIVE
         </div>
       </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden">
+        <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden overflow-y-auto select-none">
           {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-3 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
@@ -119,7 +119,7 @@ export default function App() {
           </aside>
 
         {/* Center: Table - Order 1 on Mobile (Top) */}
-        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden">
+        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden touch-none">
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -153,52 +153,23 @@ export default function App() {
                   externalForce={aiForce}
                 />
 
-                {/* AI Challenge Description (Only in Game Mode) */}
-                {mode === 'game' && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-6 w-full max-w-3xl panel p-6 bg-[var(--accent-neon)]/5 border-l-4 border-[var(--accent-neon)] shadow-lg"
-                  >
-                    <div className="flex items-center gap-3 mb-3">
-                      <BrainCircuit className="w-6 h-6 text-[var(--accent-neon)]" />
-                      <h3 className="text-lg font-bold text-[var(--accent-neon)]">AI 챌린지: 스마트 제스처 제어</h3>
-                    </div>
-                    <p className="text-sm text-[var(--text-primary)] leading-relaxed mb-4">
-                      이 모드에서는 실시간 카메라 분석을 통해 당구를 즐길 수 있습니다. 
-                      <strong>'AI 카메라 모니터'</strong>의 버튼(Left, Shoot, Right)을 누르면 해당 방향으로 공이 이동하며, 카메라 제스처를 통해 직접 타격도 가능합니다.
-                    </p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
-                        <span className="font-bold text-[var(--accent-neon)] flex items-center gap-2">
-                          <Video className="w-4 h-4" /> 제스처 인식
-                        </span>
-                        <p className="text-[var(--text-secondary)]">카메라 앞에서 공을 향해 큐를 밀거나 당기는 동작을 취해 보세요.</p>
-                      </div>
-                      <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
-                        <span className="font-bold text-yellow-400 flex items-center gap-2">
-                          <BrainCircuit className="w-4 h-4" /> 물리 시뮬레이션
-                        </span>
-                        <p className="text-[var(--text-secondary)]">AI가 감지한 동작의 가속도를 계산하여 공에 강력한 물리력을 적용합니다.</p>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
                 <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl">
                   <div className="panel p-5">
                     <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
                       <Info className="w-4 h-4 text-[var(--accent-neon)]" />
                       조작 방법
                     </h4>
-                    <ul className="text-xs text-[var(--text-secondary)] space-y-2">
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
-                      </li>
-                    </ul>
+                      <ul className="text-xs text-[var(--text-secondary)] space-y-2">
+                        <li className="flex items-center gap-2">
+                          <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
+                        </li>
+                        <li className="flex items-center gap-2 md:hidden">
+                          <ChevronRight className="w-3 h-3" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
+                        </li>
+                      </ul>
                   </div>
                   <div className="panel p-5">
                     <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
@@ -217,8 +188,40 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-          {/* Game Modes Panel - Order 3 on Mobile (Bottom) */}
-          <aside className="panel p-5 flex flex-col gap-4 order-3 lg:order-1 shrink-0">
+        {/* AI Challenge Description - Order 3 on Mobile */}
+        {mode === 'game' && (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="panel p-6 bg-[var(--accent-neon)]/5 border-l-4 border-[var(--accent-neon)] shadow-lg order-3 lg:col-span-3 lg:mt-5"
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <BrainCircuit className="w-6 h-6 text-[var(--accent-neon)]" />
+              <h3 className="text-lg font-bold text-[var(--accent-neon)]">AI 챌린지: 스마트 제스처 제어</h3>
+            </div>
+            <p className="text-sm text-[var(--text-primary)] leading-relaxed mb-4">
+              이 모드에서는 실시간 카메라 분석을 통해 당구를 즐길 수 있습니다. 
+              <strong>'AI 카메라 모니터'</strong>의 버튼(Left, Shoot, Right)을 누르면 해당 방향으로 공이 이동하며, 카메라 제스처를 통해 직접 타격도 가능합니다.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
+                <span className="font-bold text-[var(--accent-neon)] flex items-center gap-2">
+                  <Video className="w-4 h-4" /> 제스처 인식
+                </span>
+                <p className="text-[var(--text-secondary)]">카메라 앞에서 공을 향해 큐를 밀거나 당기는 동작을 취해 보세요.</p>
+              </div>
+              <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
+                <span className="font-bold text-yellow-400 flex items-center gap-2">
+                  <BrainCircuit className="w-4 h-4" /> 물리 시뮬레이션
+                </span>
+                <p className="text-[var(--text-secondary)]">AI가 감지한 동작의 가속도를 계산하여 공에 강력한 물리력을 적용합니다.</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+          {/* Game Modes Panel - Order 4 on Mobile (Bottom) */}
+          <aside className="panel p-5 flex flex-col gap-4 order-4 lg:order-1 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               게임 모드 선택
             </div>
