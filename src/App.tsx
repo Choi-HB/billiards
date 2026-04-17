@@ -195,8 +195,10 @@ export default function App() {
                       <Target className="w-4 h-4 text-yellow-400" />
                       오늘의 목표
                     </h4>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      3쿠션을 활용하여 빨간 공을 포켓에 넣으세요. (보너스 점수 +50)
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {gameType === '8ball' && "에잇볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
+                      {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
+                      {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
                     </p>
                   </div>
                 </div>

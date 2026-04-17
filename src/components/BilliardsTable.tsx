@@ -35,7 +35,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [aimAngle, setAimAngle] = useState(0);
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [reflectionLine, setReflectionLine] = useState<{ x: number, y: number, rx: number, ry: number } | null>(null);
+  const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -58,8 +58,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.1, 
-      restitution: 0.9, // Bouncier cushions for carom
+      friction: 0.05, 
+      restitution: 0.95, // Highly elastic cushions
       render: { visible: false } 
     };
     const walls = [
@@ -80,9 +80,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     if (gameType === '8ball') {
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, BALL_RADIUS, {
-        restitution: 0.9,
-        friction: 0.05,
-        frictionAir: 0.02,
+        restitution: 0.95,
+        friction: 0.02,
+        frictionAir: 0.012,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -99,9 +99,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             startY - (i * BALL_RADIUS) + (j * BALL_RADIUS * 2),
             BALL_RADIUS,
             {
-              restitution: 0.9,
-              friction: 0.05,
-              frictionAir: 0.02,
+              restitution: 0.95,
+              friction: 0.02,
+              frictionAir: 0.012,
               label: `ball-${ballIdx}`,
               render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
             }
@@ -114,9 +114,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // 3ball or 4ball
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, BALL_RADIUS, {
-          restitution: 0.9,
-          friction: 0.05,
-          frictionAir: 0.02,
+          restitution: 0.95,
+          friction: 0.02,
+          frictionAir: 0.012,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -370,45 +370,48 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setAimAngle(newAngle);
       setPower(newPower);
 
-      // Reflection Calculation (Incident and Reflection Angles)
-      const rayX = Math.cos(newAngle);
-      const rayY = Math.sin(newAngle);
-      let hitX = cueBall.position.x + rayX * 1000;
-      let hitY = cueBall.position.y + rayY * 1000;
-      let reflectX = 0;
-      let reflectY = 0;
-      let hitWall = false;
+      // Multi-Cushion Trajectory Calculation
+      const pts: { x: number, y: number }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
+      let currX = cueBall.position.x;
+      let currY = cueBall.position.y;
+      let currRayX = Math.cos(newAngle);
+      let currRayY = Math.sin(newAngle);
 
-      // Check boundaries for intersection
-      if (rayX > 0) { // Hits right
-        const t = (TABLE_WIDTH - cueBall.position.x) / rayX;
-        const y = cueBall.position.y + rayY * t;
-        if (y >= 0 && y <= TABLE_HEIGHT) { hitX = TABLE_WIDTH; hitY = y; reflectX = -rayX; reflectY = rayY; hitWall = true; }
-      } else if (rayX < 0) { // Hits left
-        const t = -cueBall.position.x / rayX;
-        const y = cueBall.position.y + rayY * t;
-        if (y >= 0 && y <= TABLE_HEIGHT) { hitX = 0; hitY = y; reflectX = -rayX; reflectY = rayY; hitWall = true; }
-      }
-      
-      if (rayY > 0) { // Hits bottom
-        const t = (TABLE_HEIGHT - cueBall.position.y) / rayY;
-        const x = cueBall.position.x + rayX * t;
-        if (x >= 0 && x <= TABLE_WIDTH && (!hitWall || t < (hitX - cueBall.position.x) / rayX)) {
-           hitX = x; hitY = TABLE_HEIGHT; reflectX = rayX; reflectY = -rayY; hitWall = true;
-        }
-      } else if (rayY < 0) { // Hits top
-        const t = -cueBall.position.y / rayY;
-        const x = cueBall.position.x + rayX * t;
-        if (x >= 0 && x <= TABLE_WIDTH && (!hitWall || t < (hitX - cueBall.position.x) / rayX)) {
-           hitX = x; hitY = 0; reflectX = rayX; reflectY = -rayY; hitWall = true;
-        }
-      }
+      for (let bounce = 0; bounce < 5; bounce++) {
+        let hitX = 0, hitY = 0, t = Infinity, side = '';
 
-      if (hitWall) {
-        setReflectionLine({ x: hitX, y: hitY, rx: reflectX, ry: reflectY });
-      } else {
-        setReflectionLine(null);
+        // Check horizontal walls
+        if (currRayX > 0.0001) {
+          const tX = (TABLE_WIDTH - currX) / currRayX;
+          if (tX > 0.1 && tX < t) { t = tX; side = 'right'; }
+        } else if (currRayX < -0.0001) {
+          const tX = -currX / currRayX;
+          if (tX > 0.1 && tX < t) { t = tX; side = 'left'; }
+        }
+
+        // Check vertical walls
+        if (currRayY > 0.0001) {
+          const tY = (TABLE_HEIGHT - currY) / currRayY;
+          if (tY > 0.1 && tY < t) { t = tY; side = 'bottom'; }
+        } else if (currRayY < -0.0001) {
+          const tY = -currY / currRayY;
+          if (tY > 0.1 && tY < t) { t = tY; side = 'top'; }
+        }
+
+        if (t === Infinity) break;
+
+        currX += currRayX * t;
+        currY += currRayY * t;
+        pts.push({ x: currX, y: currY });
+
+        if (side === 'left' || side === 'right') currRayX *= -1;
+        if (side === 'top' || side === 'bottom') currRayY *= -1;
+        
+        // Safety offset
+        currX += currRayX * 0.1;
+        currY += currRayY * 0.1;
       }
+      setTrajectory(pts);
 
       // Convert angle to 0-360 range
       let displayAngle = (newAngle * 180) / Math.PI;
@@ -424,14 +427,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerUp = () => {
       if (!isDragging) return;
       setIsDragging(false);
-      setReflectionLine(null);
+      setTrajectory([]);
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
       
       const force = {
-        x: Math.cos(aimAngle) * power * 0.0035,
-        y: Math.sin(aimAngle) * power * 0.0035
+        x: Math.cos(aimAngle) * power * 0.006,
+        y: Math.sin(aimAngle) * power * 0.006
       };
       
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -529,35 +532,48 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           />
 
           {/* Prediction Lines */}
-          {isDragging && ballsRef.current[0] && (
+          {isDragging && ballsRef.current[0] && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
             >
-            {/* Primary Aim Line (Incident) */}
-            <line 
-              x1={ballsRef.current[0].position.x}
-              y1={ballsRef.current[0].position.y}
-              x2={reflectionLine ? reflectionLine.x : ballsRef.current[0].position.x + Math.cos(aimAngle) * 400}
-              y2={reflectionLine ? reflectionLine.y : ballsRef.current[0].position.y + Math.sin(aimAngle) * 400}
-              stroke="rgba(255, 255, 255, 0.6)"
-              strokeWidth="1.5"
-              strokeDasharray="6,4"
-            />
+            {/* Multi-Cushion Trajectory Path */}
+            {trajectory.slice(0, -1).map((p, i) => {
+              const p2 = trajectory[i + 1];
+              // Thickness and opacity decrease as bounces increase
+              // i=0: 1st cushion, i=1: 2nd cushion, i=2: 3rd cushion, i=3+: 4th+ cushion
+              const strokeWidth = i === 0 ? 2.5 : i === 1 ? 1.8 : i === 2 ? 1.2 : 0.6;
+              const strokeDasharray = i === 0 ? "" : i === 1 ? "10,5" : i === 2 ? "6,4" : "3,6";
+              
+              // Fade out based on i and power, but ensure some minimum visibility
+              const baseOpacity = i === 0 ? 0.9 : i === 1 ? 0.6 : i === 2 ? 0.4 : 0.2;
+              const powerFactor = (power / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
+              const opacity = baseOpacity * powerFactor;
+              
+              return (
+                <g key={i}>
+                  <line
+                    x1={p.x}
+                    y1={p.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke={`rgba(255, 255, 255, ${opacity})`}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={strokeDasharray}
+                  />
+                  {/* Small arrowhead/dot at the end of each cushion segment */}
+                  {i < trajectory.length - 1 && (
+                    <circle 
+                      cx={p2.x} 
+                      cy={p2.y} 
+                      r={strokeWidth * 0.8} 
+                      fill={`rgba(255, 255, 255, ${opacity})`} 
+                    />
+                  )}
+                </g>
+              );
+            })}
 
-            {/* Reflection Line (Calculated Angle) */}
-            {reflectionLine && (
-              <line 
-                x1={reflectionLine.x}
-                y1={reflectionLine.y}
-                x2={reflectionLine.x + reflectionLine.rx * 2000}
-                y2={reflectionLine.y + reflectionLine.ry * 2000}
-                stroke="rgba(255, 255, 255, 0.8)"
-                strokeWidth="2"
-                strokeDasharray="8,4"
-              />
-            )}
-            
             {/* Target Line (Power Indicator) */}
             <line 
               x1={ballsRef.current[0].position.x}
