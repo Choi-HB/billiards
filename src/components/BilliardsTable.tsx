@@ -694,29 +694,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         </div>
       </div>
 
-      <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
-        <div className="flex-1 panel p-4">
-          <div className="flex justify-between mb-2">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Shot Power</p>
-            <p className="text-[10px] font-mono text-[var(--accent-neon)]">{Math.round((power / 20) * 100)}%</p>
+      {!isExpanded && (
+        <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
+          <div className="flex-1 panel p-4">
+            <div className="flex justify-between mb-2">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Shot Power</p>
+              <p className="text-[10px] font-mono text-[var(--accent-neon)]">{Math.round((power / 20) * 100)}%</p>
+            </div>
+            <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+              <motion.div 
+                className="h-full bg-[var(--accent-neon)]"
+                animate={{ width: `${(power / 20) * 100}%` }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-            <motion.div 
-              className="h-full bg-[var(--accent-neon)]"
-              animate={{ width: `${(power / 20) * 100}%` }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            />
+          
+          <div className="panel px-6 py-4 min-w-[140px]">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Status</p>
+            <div className="flex items-center gap-2">
+              <div className={`w-2 h-2 rounded-full ${gameState === 'idle' ? 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]' : 'bg-yellow-500 animate-pulse'}`} />
+              <p className="font-bold text-xs tracking-widest">{gameState.toUpperCase()}</p>
+            </div>
           </div>
         </div>
-        
-        <div className="panel px-6 py-4 min-w-[140px]">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Status</p>
-          <div className="flex items-center gap-2">
-            <div className={`w-2 h-2 rounded-full ${gameState === 'idle' ? 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]' : 'bg-yellow-500 animate-pulse'}`} />
-            <p className="font-bold text-xs tracking-widest">{gameState.toUpperCase()}</p>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
