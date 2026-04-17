@@ -542,18 +542,93 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       if (!cueBall) return;
       
       let targetAngle = 0;
-      let randomFactor = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.1 : 0.05;
+      let powerAmt = 15; // length of aim predictor, 0 to 20
+      let forceAmt = 0.04 + Math.random() * 0.02;
+
+      const errorMargin = Math.PI / 180; // 1 degree
+      const randomFactor = aiDifficulty === 'beginner' 
+          ? errorMargin * 12 
+          : aiDifficulty === 'intermediate' 
+              ? errorMargin * 3 
+              : errorMargin * 0.2; // advanced
 
       const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
+      
       if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
-        const dx = target.position.x - cueBall.position.x;
-        const dy = target.position.y - cueBall.position.y;
-        targetAngle = Math.atan2(dy, dx);
-        targetAngle += (Math.random() - 0.5) * randomFactor;
+        if (gameType === '8ball') {
+          // 8-ball AI: Aim for Pockets
+          let bestScore = -Infinity;
+          let bestAngle = 0;
+          let bestPower = 15;
+
+          const numberedTargets = targets.filter(t => t.label.startsWith('ball-'));
+          const targetSet = numberedTargets.length > 0 ? numberedTargets : targets;
+
+          targetSet.forEach(target => {
+            POCKET_POSITIONS.forEach(pocket => {
+               const dxP = pocket.x - target.position.x;
+               const dyP = pocket.y - target.position.y;
+               const distP = Math.hypot(dxP, dyP);
+               
+               // Ghost ball position for potting into pocket
+               const gx = target.position.x - (dxP / distP) * (BALL_RADIUS * 2);
+               const gy = target.position.y - (dyP / distP) * (BALL_RADIUS * 2);
+
+               const dxC = gx - cueBall.position.x;
+               const dyC = gy - cueBall.position.y;
+               const distC = Math.hypot(dxC, dyC);
+
+               const angleToGhost = Math.atan2(dyC, dxC);
+               const angleToPocket = Math.atan2(dyP, dxP);
+
+               let cutAngle = Math.abs(angleToGhost - angleToPocket);
+               if (cutAngle > Math.PI) cutAngle = 2 * Math.PI - cutAngle;
+
+               if (cutAngle < Math.PI / 3) {
+                   const score = 1000 - distC - (distP * 1.5) - (cutAngle * 200);
+                   if (score > bestScore) {
+                       bestScore = score;
+                       bestAngle = angleToGhost;
+                       bestPower = distC + distP > 600 ? 18 : 12;
+                   }
+               }
+            });
+          });
+
+          if (bestScore !== -Infinity) {
+              targetAngle = bestAngle;
+              powerAmt = bestPower;
+          } else {
+              const target = targetSet[Math.floor(Math.random() * targetSet.length)];
+              targetAngle = Math.atan2(target.position.y - cueBall.position.y, target.position.x - cueBall.position.x);
+          }
+        } else {
+          // 3-ball / 4-ball AI: Carom Hit
+          const t1 = targets[Math.floor(Math.random() * targets.length)];
+          const t2 = targets.find(t => t !== t1) || targets[0];
+          
+          const angle1 = Math.atan2(t1.position.y - cueBall.position.y, t1.position.x - cueBall.position.x);
+          const angle2 = Math.atan2(t2.position.y - cueBall.position.y, t2.position.x - cueBall.position.x);
+          
+          if (aiDifficulty === 'advanced' && t1 !== t2) {
+              let diff = angle2 - angle1;
+              while(diff < -Math.PI) diff += Math.PI * 2;
+              while(diff > Math.PI) diff -= Math.PI * 2;
+              
+              // Aim slightly off center to carom
+              targetAngle = angle1 + ((diff > 0 ? -1 : 1) * 0.08); 
+              powerAmt = 16;
+          } else {
+              targetAngle = angle1;
+              powerAmt = aiDifficulty === 'beginner' ? 20 : 14;
+          }
+        }
       }
 
-      const powerAmt = 15; // 0 to 20
+      // Apply difficulty-based aiming noise
+      targetAngle += (Math.random() - 0.5) * randomFactor;
+      forceAmt = (powerAmt / 20) * 0.06 + Math.random() * 0.01;
+
       setAimAngle(targetAngle);
       setPower(powerAmt);
       
@@ -566,7 +641,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         setIsAiAiming(false);
         setTrajectory([]);
         
-        const forceAmt = 0.04 + Math.random() * 0.04;
         const force = {
           x: Math.cos(targetAngle) * forceAmt,
           y: Math.sin(targetAngle) * forceAmt
