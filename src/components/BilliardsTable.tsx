@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
-import { Maximize, Minimize } from 'lucide-react';
+import { Expand } from 'lucide-react';
 import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
@@ -529,17 +529,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
   return (
     <div className={wrapperClasses} ref={containerRef}>
-      {/* View Mode Controls */}
-      <div className="absolute bottom-6 right-6 z-50 flex">
-        <button 
-          onClick={(e) => { e.preventDefault(); onToggleExpand?.(!isExpanded); }}
-          className="p-3 bg-[var(--accent-neon)]/90 hover:bg-[var(--accent-neon)] text-black rounded-lg transition-all shadow-[0_0_15px_rgba(34,197,94,0.5)] border border-green-300 active:scale-95"
-          title={isExpanded ? "축소 (현재화면)" : "전체화면"}
-        >
-          {isExpanded ? <Minimize className="w-6 h-6" /> : <Maximize className="w-6 h-6" />}
-        </button>
-      </div>
-
       {/* Outer Wooden Table Frame */}
       <div 
         className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300"
@@ -551,6 +540,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           marginBottom: isExpanded ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
         }}
       >
+        {/* Screen Toggle Button (Attached to table wood rail) */}
+        <button
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
+          className="absolute z-[100] w-[48px] h-[48px] flex items-center justify-center text-white/50 hover:text-white transition-all bg-transparent outline-none drop-shadow-lg cursor-pointer"
+          style={{
+            ...(isRotated ? { top: 0, right: 0 } : { bottom: 0, right: 0 }),
+            transform: isRotated ? 'rotate(-90deg)' : 'none'
+          }}
+          title={isExpanded ? "축소" : "전체화면"}
+        >
+          <Expand className="w-7 h-7" />
+        </button>
+
         {/* Rail Markers (Diamonds) */}
         {/* Top/Bottom Diamonds */}
         {[1, 2, 3, 4, 5, 6, 7].map(i => (
