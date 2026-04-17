@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
+import { Maximize, Minimize } from 'lucide-react';
 import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
@@ -39,21 +40,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
+  const [isRotated, setIsRotated] = useState(false);
 
   // Move resize logic out of engine effect to easily bind to isExpanded
   const handleResize = () => {
     if (!containerRef.current) return;
-    const containerWidth = containerRef.current.offsetWidth;
     const fullTableWidth = TABLE_WIDTH + 80; // RAIL_WIDTH_VAL is 40
     const fullTableHeight = TABLE_HEIGHT + 80;
     
-    let newScale = containerWidth / fullTableWidth;
-    
-    if (window.innerWidth < 1024 && isExpanded) {
-       newScale = Math.min(newScale, window.innerHeight / fullTableHeight);
+    if (isExpanded) {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      setIsRotated(isPortrait);
+      
+      const scaleX = window.innerWidth / (isPortrait ? fullTableHeight : fullTableWidth);
+      const scaleY = window.innerHeight / (isPortrait ? fullTableWidth : fullTableHeight);
+      
+      // Leave a small margin (0.95 factor) so it doesn't clip exact edges on some screens
+      setScale(Math.min(scaleX, scaleY) * 0.95);
+    } else {
+      setIsRotated(false);
+      const containerWidth = containerRef.current.offsetWidth;
+      setScale(Math.min(containerWidth / fullTableWidth, 1));
     }
-    
-    setScale(Math.min(newScale, 2));
   };
 
   useEffect(() => {
@@ -365,9 +373,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      // Account for scaling
-      const mouseX = (e.clientX - rect.left) / scale;
-      const mouseY = (e.clientY - rect.top) / scale;
+      
+      let mouseX, mouseY;
+      if (isRotated) {
+        // Map portrait screen coordinates to landscape canvas coordinates
+        mouseX = (e.clientY - rect.top) / scale;
+        mouseY = (rect.right - e.clientX) / scale;
+      } else {
+        mouseX = (e.clientX - rect.left) / scale;
+        mouseY = (e.clientY - rect.top) / scale;
+      }
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
@@ -509,35 +524,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? "max-lg:fixed max-lg:inset-0 max-lg:z-[100] max-lg:bg-[#121212] flex flex-col items-center justify-center w-full max-w-full overflow-hidden" 
+    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center w-screen h-screen overflow-hidden touch-none" 
     : "relative flex flex-col items-center w-full max-w-full overflow-hidden";
 
   return (
     <div className={wrapperClasses} ref={containerRef}>
       {/* View Mode Controls */}
-      <div className="absolute bottom-4 right-4 z-50 flex gap-2">
+      <div className="absolute bottom-6 right-6 z-50 flex">
         <button 
-          onClick={() => onToggleExpand?.(false)}
-          className={`px-3 py-1.5 rounded text-xs font-bold transition-all shadow-lg backdrop-blur-sm border ${!isExpanded ? 'bg-[var(--accent-neon)] text-black border-[var(--accent-neon)]' : 'bg-black/60 text-white/70 border-white/20 hover:text-white'}`}
+          onClick={(e) => { e.preventDefault(); onToggleExpand?.(!isExpanded); }}
+          className="p-3 bg-[var(--accent-neon)]/90 hover:bg-[var(--accent-neon)] text-black rounded-lg transition-all shadow-[0_0_15px_rgba(34,197,94,0.5)] border border-green-300 active:scale-95"
+          title={isExpanded ? "축소 (현재화면)" : "전체화면"}
         >
-          현재화면
-        </button>
-        <button 
-          onClick={() => onToggleExpand?.(true)}
-          className={`px-3 py-1.5 rounded text-xs font-bold transition-all shadow-lg backdrop-blur-sm border ${isExpanded ? 'bg-[var(--accent-neon)] text-black border-[var(--accent-neon)]' : 'bg-black/60 text-white/70 border-white/20 hover:text-white'}`}
-        >
-          전체화면
+          {isExpanded ? <Minimize className="w-6 h-6" /> : <Maximize className="w-6 h-6" />}
         </button>
       </div>
 
       {/* Outer Wooden Table Frame */}
       <div 
-        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] origin-top transition-transform duration-200"
+        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300"
         style={{ 
+          transformOrigin: isExpanded ? 'center' : 'top center',
           width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
           height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
-          transform: `scale(${scale})`,
-          marginBottom: isExpanded && window.innerWidth < 1024 ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
+          transform: isRotated ? `scale(${scale}) rotate(90deg)` : `scale(${scale})`,
+          marginBottom: isExpanded ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
         }}
       >
         {/* Rail Markers (Diamonds) */}

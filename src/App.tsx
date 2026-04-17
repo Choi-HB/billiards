@@ -142,8 +142,7 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.05 }}
-                style={{ transform: isExpanded && window.innerWidth < 1024 ? 'none' : undefined }}
-                className={`w-full flex flex-col items-center ${isExpanded ? 'max-lg:fixed max-lg:inset-0 max-lg:z-[100] max-lg:bg-[#121212]' : ''}`}
+                className="w-full flex flex-col items-center"
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
