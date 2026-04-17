@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
-import confetti from 'canvas-confetti';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Expand } from 'lucide-react';
 import { 
   TABLE_WIDTH, 
@@ -41,6 +40,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
   const [isRotated, setIsRotated] = useState(false);
+  const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number }>({ show: false, points: 0, id: 0 });
 
   // Move resize logic out of engine effect to easily bind to isExpanded
   const handleResize = () => {
@@ -69,6 +69,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [isExpanded]);
+
+  useEffect(() => {
+    if (scorePopup.show) {
+      const timer = setTimeout(() => {
+        setScorePopup(prev => prev.id === scorePopup.id ? { ...prev, show: false } : prev);
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [scorePopup.id, scorePopup.show]);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -259,16 +268,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const points = ballNum === 8 ? 50 : ballNum * 5;
                 onScore?.(points);
                 scoredThisTurnRef.current = true;
-                
-                confetti({
-                  particleCount: 50,
-                  spread: 60,
-                  origin: { 
-                    x: (pocket.x + 16) / window.innerWidth, 
-                    y: (pocket.y + 16) / window.innerHeight 
-                  },
-                  colors: [ball.render.fillStyle || '#fff']
-                });
+                setScorePopup(prev => ({ show: true, points, id: prev.id + 1 }));
               }
             }
           });
@@ -306,21 +306,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               if (cushionsBeforeFirstBall >= 1) {
                 // Bank shot
                 onScore?.(2);
-                confetti({
-                  particleCount: 200,
-                  spread: 120,
-                  origin: { y: 0.6 },
-                  colors: ['#FFD700', '#ffffff', '#FFA500']
-                });
+                setScorePopup(prev => ({ show: true, points: 2, id: prev.id + 1 }));
               } else {
                 // Standard 3-cushion
                 onScore?.(1);
-                confetti({
-                  particleCount: 100,
-                  spread: 80,
-                  origin: { y: 0.6 },
-                  colors: ['#ffffff', '#ffff00']
-                });
+                setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
               }
             }
           }
@@ -332,12 +322,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           if (hitRed1 && hitRed2) {
             onScore?.(1);
             scoredThisTurnRef.current = true;
-            confetti({
-              particleCount: 120,
-              spread: 90,
-              origin: { y: 0.6 },
-              colors: ['#ff0000', '#ffffff', '#800000']
-            });
+            setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
           }
         }
         
@@ -552,6 +537,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         >
           <Expand className="w-7 h-7" />
         </button>
+
+        {/* Score Popup Overlay */}
+        <AnimatePresence>
+          {scorePopup.show && (
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.8 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -50, scale: 1.2 }}
+              className="absolute inset-0 m-auto flex flex-col items-center justify-center pointer-events-none z-[150]"
+            >
+              <div className="bg-black/90 text-[var(--accent-neon)] px-12 py-8 rounded-3xl border border-[var(--accent-neon)] shadow-[0_0_50px_rgba(34,197,94,0.4)] flex flex-col items-center backdrop-blur-sm">
+                <span className="text-3xl font-bold mb-3 tracking-widest shadow-black drop-shadow-md">점수</span>
+                <span className="text-7xl font-black italic shadow-black drop-shadow-lg">+{scorePopup.points}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Rail Markers (Diamonds) */}
         {/* Top/Bottom Diamonds */}
