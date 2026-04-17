@@ -9,7 +9,8 @@ import {
   POCKET_RADIUS, 
   BALL_COLORS, 
   POCKET_POSITIONS,
-  GAME_CONFIGS
+  GAME_CONFIGS,
+  WALL_BOUNCE
 } from '../constants';
 import { GameState, GameType, AimData } from '../types';
 
@@ -47,7 +48,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
     const engine = Matter.Engine.create({
       gravity: { x: 0, y: 0 },
-      enableSleeping: true
+      enableSleeping: false
     });
     engineRef.current = engine;
 
@@ -59,7 +60,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallOptions = { 
       isStatic: true, 
       friction: 0.05, 
-      restitution: 0.95, // Highly elastic cushions
+      restitution: WALL_BOUNCE, // Highly elastic cushions
       render: { visible: false } 
     };
     const walls = [
@@ -80,9 +81,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     if (gameType === '8ball') {
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, BALL_RADIUS, {
-        restitution: 0.95,
-        friction: 0.02,
-        frictionAir: 0.012,
+        restitution: 0.98,
+        friction: 0.01,
+        frictionAir: 0.008,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -99,9 +100,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             startY - (i * BALL_RADIUS) + (j * BALL_RADIUS * 2),
             BALL_RADIUS,
             {
-              restitution: 0.95,
-              friction: 0.02,
-              frictionAir: 0.012,
+              restitution: 0.98,
+              friction: 0.01,
+              frictionAir: 0.008,
               label: `ball-${ballIdx}`,
               render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
             }
@@ -114,9 +115,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // 3ball or 4ball
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, BALL_RADIUS, {
-          restitution: 0.95,
-          friction: 0.02,
-          frictionAir: 0.012,
+          restitution: 0.98,
+          friction: 0.01,
+          frictionAir: 0.008,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -370,32 +371,63 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       setAimAngle(newAngle);
       setPower(newPower);
 
-      // Multi-Cushion Trajectory Calculation
+      // Multi-Cushion & Ball Collision Trajectory Calculation
       const pts: { x: number, y: number }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
       let currX = cueBall.position.x;
       let currY = cueBall.position.y;
       let currRayX = Math.cos(newAngle);
       let currRayY = Math.sin(newAngle);
 
-      for (let bounce = 0; bounce < 5; bounce++) {
-        let hitX = 0, hitY = 0, t = Infinity, side = '';
+      const minX = BALL_RADIUS;
+      const maxX = TABLE_WIDTH - BALL_RADIUS;
+      const minY = BALL_RADIUS;
+      const maxY = TABLE_HEIGHT - BALL_RADIUS;
 
-        // Check horizontal walls
+      const otherBalls = ballsRef.current.slice(1); // All balls except cue ball
+
+      for (let bounce = 0; bounce < 5; bounce++) {
+        let t = Infinity;
+        let hitType: 'wall' | 'ball' = 'wall';
+        let side = '';
+        let hitBallIdx = -1;
+
+        // 1. Check for wall collisions
         if (currRayX > 0.0001) {
-          const tX = (TABLE_WIDTH - currX) / currRayX;
-          if (tX > 0.1 && tX < t) { t = tX; side = 'right'; }
+          const tX = (maxX - currX) / currRayX;
+          if (tX > 0.01 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
         } else if (currRayX < -0.0001) {
-          const tX = -currX / currRayX;
-          if (tX > 0.1 && tX < t) { t = tX; side = 'left'; }
+          const tX = (minX - currX) / currRayX;
+          if (tX > 0.01 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
         }
 
-        // Check vertical walls
         if (currRayY > 0.0001) {
-          const tY = (TABLE_HEIGHT - currY) / currRayY;
-          if (tY > 0.1 && tY < t) { t = tY; side = 'bottom'; }
+          const tY = (maxY - currY) / currRayY;
+          if (tY > 0.01 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
         } else if (currRayY < -0.0001) {
-          const tY = -currY / currRayY;
-          if (tY > 0.1 && tY < t) { t = tY; side = 'top'; }
+          const tY = (minY - currY) / currRayY;
+          if (tY > 0.01 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
+        }
+
+        // 2. Check for ball collisions
+        for (let idx = 0; idx < otherBalls.length; idx++) {
+          const ball = otherBalls[idx];
+          const dx = ball.position.x - currX;
+          const dy = ball.position.y - currY;
+          const b = dx * currRayX + dy * currRayY;
+          
+          if (b > 0) { // Ball is in front of the ray
+            const c = dx * dx + dy * dy - (BALL_RADIUS * 2) * (BALL_RADIUS * 2);
+            const disc = b * b - c;
+            
+            if (disc >= 0) {
+              const tBall = b - Math.sqrt(disc);
+              if (tBall > 0.01 && tBall < t) {
+                t = tBall;
+                hitType = 'ball';
+                hitBallIdx = idx;
+              }
+            }
+          }
         }
 
         if (t === Infinity) break;
@@ -404,12 +436,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         currY += currRayY * t;
         pts.push({ x: currX, y: currY });
 
+        if (hitType === 'ball') {
+          // Break trajectory on ball hit to avoid showing "ghost" paths through balls
+          break;
+        }
+
+        // Reflect off wall
         if (side === 'left' || side === 'right') currRayX *= -1;
         if (side === 'top' || side === 'bottom') currRayY *= -1;
         
-        // Safety offset
-        currX += currRayX * 0.1;
-        currY += currRayY * 0.1;
+        currX += currRayX * 0.01;
+        currY += currRayY * 0.01;
       }
       setTrajectory(pts);
 
@@ -541,12 +578,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             {trajectory.slice(0, -1).map((p, i) => {
               const p2 = trajectory[i + 1];
               // Thickness and opacity decrease as bounces increase
-              // i=0: 1st cushion, i=1: 2nd cushion, i=2: 3rd cushion, i=3+: 4th+ cushion
-              const strokeWidth = i === 0 ? 2.5 : i === 1 ? 1.8 : i === 2 ? 1.2 : 0.6;
-              const strokeDasharray = i === 0 ? "" : i === 1 ? "10,5" : i === 2 ? "6,4" : "3,6";
+              const strokeWidth = i === 0 ? 2.5 : i === 1 ? 2.0 : i === 2 ? 1.5 : 1.2;
+              const strokeDasharray = i === 0 ? "" : i === 1 ? "10,5" : i === 2 ? "8,5" : "6,4";
               
               // Fade out based on i and power, but ensure some minimum visibility
-              const baseOpacity = i === 0 ? 0.9 : i === 1 ? 0.6 : i === 2 ? 0.4 : 0.2;
+              const baseOpacity = i === 0 ? 0.9 : i === 1 ? 0.75 : i === 2 ? 0.6 : 0.45;
               const powerFactor = (power / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
               const opacity = baseOpacity * powerFactor;
               

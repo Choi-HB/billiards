@@ -3,7 +3,7 @@ export const TABLE_HEIGHT = 350;
 export const BALL_RADIUS = 10;
 export const POCKET_RADIUS = 22;
 export const FRICTION = 0.015;
-export const WALL_BOUNCE = 0.8;
+export const WALL_BOUNCE = 0.95;
 
 export const BALL_COLORS = [
   '#FFFFFF', // Cue
@@ -45,7 +45,7 @@ export const GAME_CONFIGS = {
       { x: 175, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
       { x: 175, y: TABLE_HEIGHT / 2 + 30, color: '#ff0000', label: 'ball-red-1' },
       { x: 525, y: TABLE_HEIGHT / 2, color: '#ff0000', label: 'ball-red-2' },
-      { x: 625, y: TABLE_HEIGHT / 2 + 5, color: '#ffff00', label: 'ball-yellow' },
+      { x: 525, y: 60, color: '#ffff00', label: 'ball-yellow' },
     ]
   }
 };
