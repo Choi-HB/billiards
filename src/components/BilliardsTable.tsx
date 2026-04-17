@@ -58,7 +58,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.05, 
+      friction: 0.1, 
       restitution: 0.9, // Bouncier cushions for carom
       render: { visible: false } 
     };
@@ -81,8 +81,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, BALL_RADIUS, {
         restitution: 0.9,
-        friction: 0.01,
-        frictionAir: 0.015,
+        friction: 0.05,
+        frictionAir: 0.02,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -100,8 +100,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             BALL_RADIUS,
             {
               restitution: 0.9,
-              friction: 0.01,
-              frictionAir: 0.015,
+              friction: 0.05,
+              frictionAir: 0.02,
               label: `ball-${ballIdx}`,
               render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
             }
@@ -115,8 +115,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, BALL_RADIUS, {
           restitution: 0.9,
-          friction: 0.01,
-          frictionAir: 0.015,
+          friction: 0.05,
+          frictionAir: 0.02,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -320,7 +320,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleResize = () => {
       if (containerRef.current) {
         const containerWidth = containerRef.current.offsetWidth;
-        const newScale = Math.min(containerWidth / (TABLE_WIDTH + 12), 1);
+        const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
+        const newScale = Math.min(containerWidth / fullTableWidth, 1);
         setScale(newScale);
       }
     };
@@ -429,8 +430,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       if (!cueBall) return;
       
       const force = {
-        x: Math.cos(aimAngle) * power * 0.008,
-        y: Math.sin(aimAngle) * power * 0.008
+        x: Math.cos(aimAngle) * power * 0.0035,
+        y: Math.sin(aimAngle) * power * 0.0035
       };
       
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -455,7 +456,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     setIsDragging(true);
   };
 
-  const RAIL_WIDTH = 40;
+  const RAIL_WIDTH_VAL = 40;
 
   return (
     <div className="relative flex flex-col items-center w-full max-w-full overflow-hidden" ref={containerRef}>
@@ -463,10 +464,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       <div 
         className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] origin-top"
         style={{ 
-          width: TABLE_WIDTH + RAIL_WIDTH * 2, 
-          height: TABLE_HEIGHT + RAIL_WIDTH * 2,
+          width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
+          height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
           transform: `scale(${scale})`,
-          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH * 2) * (scale - 1)
+          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
         }}
       >
         {/* Rail Markers (Diamonds) */}
@@ -476,12 +477,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             {/* Top */}
             <div 
               className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
-              style={{ left: RAIL_WIDTH + (TABLE_WIDTH / 8) * i - 4, top: RAIL_WIDTH / 2 - 4 }}
+              style={{ left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, top: RAIL_WIDTH_VAL / 2 - 4 }}
             />
             {/* Bottom */}
             <div 
               className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
-              style={{ left: RAIL_WIDTH + (TABLE_WIDTH / 8) * i - 4, bottom: RAIL_WIDTH / 2 - 4 }}
+              style={{ left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, bottom: RAIL_WIDTH_VAL / 2 - 4 }}
             />
           </React.Fragment>
         ))}
@@ -491,19 +492,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             {/* Left */}
             <div 
               className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
-              style={{ top: RAIL_WIDTH + (TABLE_HEIGHT / 4) * i - 4, left: RAIL_WIDTH / 2 - 4 }}
+              style={{ top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, left: RAIL_WIDTH_VAL / 2 - 4 }}
             />
             {/* Right */}
             <div 
               className="absolute w-2 h-2 bg-white/80 rounded-full shadow-[0_0_5px_white]"
-              style={{ top: RAIL_WIDTH + (TABLE_HEIGHT / 4) * i - 4, right: RAIL_WIDTH / 2 - 4 }}
+              style={{ top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, right: RAIL_WIDTH_VAL / 2 - 4 }}
             />
           </React.Fragment>
         ))}
 
         {/* Inner Table (Felt/Slate) */}
         <div 
-          className="relative w-full h-full bg-[var(--table-green)] rounded-sm shadow-[inset_0_10px_30px_rgba(0,0,0,0.6)] overflow-hidden cursor-crosshair border-[8px] border-[rgba(0,0,0,0.2)]"
+          className="relative w-full h-full bg-[var(--table-green)] rounded-sm shadow-[inset_0_10px_30px_rgba(0,0,0,0.6)] overflow-hidden cursor-crosshair border-[2px] border-[rgba(0,0,0,0.4)]"
         >
           {/* Pockets - Only for 8ball */}
           {gameType === '8ball' && POCKET_POSITIONS.map((p, i) => (
@@ -539,9 +540,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               y1={ballsRef.current[0].position.y}
               x2={reflectionLine ? reflectionLine.x : ballsRef.current[0].position.x + Math.cos(aimAngle) * 400}
               y2={reflectionLine ? reflectionLine.y : ballsRef.current[0].position.y + Math.sin(aimAngle) * 400}
-              stroke="rgba(255, 255, 255, 0.4)"
-              strokeWidth="1"
-              strokeDasharray="4,4"
+              stroke="rgba(255, 255, 255, 0.6)"
+              strokeWidth="1.5"
+              strokeDasharray="6,4"
             />
 
             {/* Reflection Line (Calculated Angle) */}
@@ -549,11 +550,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               <line 
                 x1={reflectionLine.x}
                 y1={reflectionLine.y}
-                x2={reflectionLine.x + reflectionLine.rx * 500}
-                y2={reflectionLine.y + reflectionLine.ry * 500}
-                stroke="rgba(255, 255, 255, 0.4)"
-                strokeWidth="1"
-                strokeDasharray="2,4"
+                x2={reflectionLine.x + reflectionLine.rx * 2000}
+                y2={reflectionLine.y + reflectionLine.ry * 2000}
+                stroke="rgba(255, 255, 255, 0.8)"
+                strokeWidth="2"
+                strokeDasharray="8,4"
               />
             )}
             
