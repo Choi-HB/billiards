@@ -14,7 +14,8 @@ import {
   ChevronRight,
   LayoutDashboard,
   Info,
-  Target
+  Target,
+  Video
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
@@ -95,10 +96,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_200px] gap-5 relative overflow-x-hidden">
-        {/* Left Panel: Parameters */}
-        <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-1">
+        {/* Main Content */}
+        <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden">
+          {/* Left Panel: Parameters - Hidden on very small screens, scrollable on mobile */}
+          <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-1 shrink-0">
           <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
             게임 모드 선택
           </div>
@@ -175,7 +176,39 @@ export default function App() {
                   externalForce={aiForce}
                 />
 
-                <div className="mt-8 grid grid-cols-2 gap-4 w-full max-w-3xl">
+                {/* AI Challenge Description (Only in Game Mode) */}
+                {mode === 'game' && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mt-6 w-full max-w-3xl panel p-6 bg-[var(--accent-neon)]/5 border-l-4 border-[var(--accent-neon)] shadow-lg"
+                  >
+                    <div className="flex items-center gap-3 mb-3">
+                      <BrainCircuit className="w-6 h-6 text-[var(--accent-neon)]" />
+                      <h3 className="text-lg font-bold text-[var(--accent-neon)]">AI 챌린지: 스마트 제스처 제어</h3>
+                    </div>
+                    <p className="text-sm text-[var(--text-primary)] leading-relaxed mb-4">
+                      이 모드에서는 마우스 없이 실시간 카메라 분석을 통해 당구를 칠 수 있습니다. 
+                      우측 <strong>'AI 카메라 모니터'</strong>가 활성화되면 사용자의 신체 동작을 감지합니다.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
+                        <span className="font-bold text-[var(--accent-neon)] flex items-center gap-2">
+                          <Video className="w-4 h-4" /> 제스처 인식
+                        </span>
+                        <p className="text-[var(--text-secondary)]">카메라 앞에서 공을 향해 큐를 밀거나 당기는 동작을 취해 보세요.</p>
+                      </div>
+                      <div className="flex flex-col gap-2 p-3 bg-white/5 rounded">
+                        <span className="font-bold text-yellow-400 flex items-center gap-2">
+                          <BrainCircuit className="w-4 h-4" /> 물리 시뮬레이션
+                        </span>
+                        <p className="text-[var(--text-secondary)]">AI가 감지한 동작의 가속도를 계산하여 공에 강력한 물리력을 적용합니다.</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl">
                   <div className="panel p-5">
                     <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
                       <Info className="w-4 h-4 text-[var(--accent-neon)]" />
@@ -207,8 +240,8 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {/* Right Panel: AI & Score */}
-        <aside className="panel p-5 flex flex-col gap-4 order-3">
+          {/* Right Panel: AI & Score */}
+          <aside className="panel p-5 flex flex-col gap-4 order-3 shrink-0">
           <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
             AI 카메라 모니터
           </div>
