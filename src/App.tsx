@@ -16,12 +16,15 @@ import {
   Info,
   Target,
   Video,
-  ScrollText
+  ScrollText,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
 import TheorySection from './components/TheorySection';
 import { AppMode, GameType, AimData, AIDifficulty } from './types';
+import { soundManager } from './lib/sound';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('practice');
@@ -40,6 +43,18 @@ export default function App() {
   const [aiGameScore, setAiGameScore] = useState(0);
   const [currentTurn, setCurrentTurn] = useState<'player' | 'ai'>('player');
   const [matchResult, setMatchResult] = useState<'win' | 'lose' | null>(null);
+  const [volume, setVolume] = useState(0.5);
+  const [isMuted, setIsMuted] = useState(false);
+
+  // Apply volume changes
+  useEffect(() => {
+    soundManager.setVolume(volume);
+  }, [volume]);
+
+  const handleMuteToggle = () => {
+    const muted = soundManager.toggleMute();
+    setIsMuted(muted);
+  };
 
   const handleScore = useCallback((points: number) => {
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
@@ -134,9 +149,33 @@ export default function App() {
           />
         </div>
 
-        <div className="hidden sm:flex shrink-0 items-center gap-2 text-xs font-bold ml-4">
-          <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
-          AI ACTIVE
+        <div className="hidden md:flex shrink-0 items-center gap-4 ml-4">
+          <div className="flex items-center gap-2 bg-[#2a2e33] px-3 py-1.5 rounded-full border border-white/5">
+            <button 
+              onClick={handleMuteToggle} 
+              className="text-[var(--text-secondary)] hover:text-white transition-colors outline-none"
+              title={isMuted ? "소리 켜기" : "소리 끄기"}
+            >
+              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <input 
+              type="range" 
+              min="0" 
+              max="1" 
+              step="0.05"
+              value={volume}
+              onChange={(e) => {
+                setVolume(parseFloat(e.target.value));
+                if (isMuted) handleMuteToggle(); // unmute if dragged
+              }}
+              className="w-20 accent-[var(--accent-neon)] h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+          
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
+            AI ACTIVE
+          </div>
         </div>
       </header>
 
@@ -181,6 +220,33 @@ export default function App() {
 
             <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
               AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
+            </div>
+
+            {/* Mobile Sound Control */}
+            <div className="md:hidden flex flex-col gap-2 mt-2">
+              <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+                사운드 설정
+              </div>
+              <div className="flex items-center gap-3 bg-white/5 p-3 rounded">
+                <button 
+                  onClick={handleMuteToggle} 
+                  className="text-[var(--text-secondary)] hover:text-[var(--accent-neon)] transition-colors outline-none"
+                >
+                  {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                </button>
+                <input 
+                  type="range" 
+                  min="0" 
+                  max="1" 
+                  step="0.05"
+                  value={volume}
+                  onChange={(e) => {
+                    setVolume(parseFloat(e.target.value));
+                    if (isMuted) handleMuteToggle();
+                  }}
+                  className="flex-1 accent-[var(--accent-neon)] h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
             </div>
           </aside>
 

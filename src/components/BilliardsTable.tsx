@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Expand, Shrink } from 'lucide-react';
+import { soundManager } from '../lib/sound';
 import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
@@ -270,11 +271,21 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     ballsRef.current = balls;
     Matter.World.add(engine.world, [...walls, ...balls]);
 
-    // Collision Tracking for Carom and 3-Cushion
+    // Collision Tracking for Carom and 3-Cushion & Sounds
     Matter.Events.on(engine, 'collisionStart', (event) => {
       event.pairs.forEach(pair => {
         const { bodyA, bodyB } = pair;
         
+        // Compute combined velocity for sound
+        const velocity = Math.abs(bodyA.velocity.x) + Math.abs(bodyA.velocity.y) + Math.abs(bodyB.velocity.x) + Math.abs(bodyB.velocity.y);
+
+        // Sound logic
+        if (bodyA.label === 'wall' || bodyB.label === 'wall') {
+          soundManager.playWall(velocity);
+        } else {
+          soundManager.playCollision(velocity);
+        }
+
         // Define active cue ball for tracking
         let activeCueLabel = 'cue-ball';
         if (mode === 'aimatch' && currentTurn === 'ai' && (gameType === '3ball' || gameType === '4ball')) {
@@ -402,9 +413,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             const dist = Math.hypot(ball.position.x - pocket.x, ball.position.y - pocket.y);
             if (dist < POCKET_RADIUS) {
               if (ball.label === 'cue-ball') {
+                soundManager.playPocketDrop();
                 Matter.Body.setPosition(ball, { x: 200, y: TABLE_HEIGHT / 2 });
                 Matter.Body.setVelocity(ball, { x: 0, y: 0 });
               } else if (ball.render.visible !== false) {
+                soundManager.playPocketDrop();
                 ball.render.visible = false;
                 Matter.Body.setPosition(ball, { x: -1000, y: -1000 }); // Move far away
                 Matter.Body.setStatic(ball, true);
@@ -513,6 +526,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         y: Math.sin(aimAngle) * power * 0.006
       };
       
+      soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
       setGameState('moving');
       scoredThisTurnRef.current = false;
@@ -646,6 +660,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           y: Math.sin(targetAngle) * forceAmt
         };
         
+        soundManager.playCueHit(forceAmt * 200);
         Matter.Body.applyForce(cueBall, cueBall.position, force);
         setGameState('moving');
         scoredThisTurnRef.current = false;
