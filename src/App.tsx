@@ -98,8 +98,8 @@ export default function App() {
 
         {/* Main Content */}
         <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden">
-          {/* AI Camera Monitor - Order 1 on Mobile (Top) */}
-          <aside className="panel p-5 flex flex-col gap-4 order-1 lg:order-3 shrink-0">
+          {/* AI Camera Monitor - Order 2 on Mobile */}
+          <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-3 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               AI 카메라 모니터
             </div>
@@ -118,8 +118,8 @@ export default function App() {
             </div>
           </aside>
 
-        {/* Center: Table */}
-        <div className="flex flex-col items-center justify-center order-2 lg:order-2 overflow-hidden">
+        {/* Center: Table - Order 1 on Mobile (Top) */}
+        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden">
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
