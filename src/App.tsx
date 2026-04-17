@@ -152,37 +152,6 @@ export default function App() {
                   onAimUpdate={handleAimUpdate}
                   externalForce={aiForce}
                 />
-
-                <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl">
-                  <div className="panel p-5">
-                    <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
-                      <Info className="w-4 h-4 text-[var(--accent-neon)]" />
-                      조작 방법
-                    </h4>
-                      <ul className="text-xs text-[var(--text-secondary)] space-y-2">
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
-                        </li>
-                        <li className="flex items-center gap-2 md:hidden">
-                          <ChevronRight className="w-3 h-3" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
-                        </li>
-                      </ul>
-                  </div>
-                  <div className="panel p-5">
-                    <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
-                      <Target className="w-4 h-4 text-yellow-400" />
-                      오늘의 목표
-                    </h4>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
-                      {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
-                      {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
-                    </p>
-                  </div>
-                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -220,8 +189,42 @@ export default function App() {
           </motion.div>
         )}
 
-          {/* Game Modes Panel - Order 4 on Mobile (Bottom) */}
-          <aside className="panel p-5 flex flex-col gap-4 order-4 lg:order-1 shrink-0">
+        {/* Instructions & Goals - Order 4 on Mobile */}
+        {mode !== 'theory' && (
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl order-4 lg:col-span-3">
+            <div className="panel p-5">
+              <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
+                <Info className="w-4 h-4 text-[var(--accent-neon)]" />
+                조작 방법
+              </h4>
+              <ul className="text-xs text-[var(--text-secondary)] space-y-2">
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
+                </li>
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
+                </li>
+                <li className="flex items-center gap-2 md:hidden">
+                  <ChevronRight className="w-3 h-3" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
+                </li>
+              </ul>
+            </div>
+            <div className="panel p-5">
+              <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
+                <Target className="w-4 h-4 text-yellow-400" />
+                오늘의 목표
+              </h4>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
+                {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
+                {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
+              </p>
+            </div>
+          </div>
+        )}
+
+          {/* Game Modes Panel - Order 5 on Mobile (Bottom) */}
+          <aside className="panel p-5 flex flex-col gap-4 order-5 lg:order-1 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               게임 모드 선택
             </div>
