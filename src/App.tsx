@@ -103,14 +103,14 @@ export default function App() {
   }, [gameType]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
       {/* Header */}
-      <header className="h-[60px] px-10 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50">
-        <div className="text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)]">
-          CUEMASTER.AI
+      <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full">
+        <div className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
+          CUEMASTER
         </div>
         
-        <div className="flex gap-5">
+        <div className="flex gap-1 md:gap-5 flex-1 overflow-x-auto items-center [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] whitespace-nowrap">
           <NavItem 
             label="이론 학습" 
             active={mode === 'theory'} 
@@ -133,9 +133,9 @@ export default function App() {
           />
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
+        <div className="hidden sm:flex shrink-0 items-center gap-2 text-xs font-bold ml-4">
           <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
-          AI GESTURE ACTIVE
+          AI ACTIVE
         </div>
       </header>
 
@@ -229,11 +229,11 @@ export default function App() {
                       initial={{ opacity: 0, scale: 0.8 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.8 }}
-                      className="absolute inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl"
+                      className="absolute inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl p-4"
                     >
-                      <div className="bg-[#1a1e23] border-4 border-[#2a1a0d] p-10 rounded-2xl shadow-[0_0_50px_rgba(34,197,94,0.3)] flex flex-col items-center max-w-md text-center">
-                        <Trophy className={`w-20 h-20 mb-4 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`} />
-                        <h2 className={`text-4xl font-extrabold mb-2 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`}>
+                      <div className="bg-[#1a1e23] border-4 border-[#2a1a0d] p-6 md:p-10 rounded-2xl shadow-[0_0_50px_rgba(34,197,94,0.3)] flex flex-col items-center max-w-md w-[95%] md:w-auto text-center">
+                        <Trophy className={`w-16 h-16 md:w-20 md:h-20 mb-4 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`} />
+                        <h2 className={`text-2xl md:text-4xl font-extrabold mb-2 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`}>
                           {matchResult === 'win' ? 'PLAYER WINS!' : 'AI WINS!'}
                         </h2>
                         <p className="text-[var(--text-secondary)] mb-8 text-sm">
@@ -380,7 +380,7 @@ export default function App() {
                     }} 
                     className="mt-2 w-full py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-[12px] font-bold rounded uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
                   >
-                    AI와 매치 시작! (단판승)
+                    AI와 매치 시작!
                   </button>
                 ) : (
                   <button 
