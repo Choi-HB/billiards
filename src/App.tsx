@@ -44,9 +44,9 @@ export default function App() {
   const handleScore = useCallback((points: number) => {
     if (mode === 'aimatch' && aiMatchActive) {
       if (currentTurn === 'player') {
-        setPlayerGameScore(prev => prev + 1);
+        setPlayerGameScore(prev => prev + points);
       } else {
-        setAiGameScore(prev => prev + 1);
+        setAiGameScore(prev => prev + points);
       }
     } else {
       setScore(prev => prev + points);

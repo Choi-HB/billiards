@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { motion, AnimatePresence } from 'motion/react';
-import { Expand } from 'lucide-react';
+import { Expand, Shrink } from 'lucide-react';
 import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
@@ -284,10 +284,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       );
 
       if (!moving && gameStateRef.current === 'moving') {
-        onTurnEnd?.(scoredThisTurnRef.current);
-        setGameState('idle');
-        
-        // Carom Scoring (3-ball / 4-ball)
+        // Carom Scoring (3-ball / 4-ball) BEFORE turn ends
         if (gameType === '3ball') {
           const events = shotEventsRef.current;
           const hitBalls = events.filter(e => e.type === 'ball');
@@ -327,6 +324,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
           }
         }
+
+        onTurnEnd?.(scoredThisTurnRef.current);
+        setGameState('idle');
         
         shotEventsRef.current = [];
       }
@@ -573,7 +573,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           }}
           title={isExpanded ? "축소" : "전체화면"}
         >
-          <Expand className="w-7 h-7" />
+          {isExpanded ? <Shrink className="w-7 h-7" /> : <Expand className="w-7 h-7" />}
         </button>
 
         {/* Score Popup Overlay */}
