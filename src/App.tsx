@@ -356,7 +356,15 @@ export default function App() {
                 </div>
                 {!aiMatchActive ? (
                   <button 
-                    onClick={() => { setAiMatchActive(true); handleReset(); }} 
+                    onClick={() => { 
+                      setAiMatchActive(true); 
+                      setPlayerGameScore(0);
+                      setAiGameScore(0);
+                      setPlayerSetWins(0);
+                      setAiSetWins(0);
+                      setCurrentTurn('player');
+                      setResetKey(k => k + 1); 
+                    }} 
                     className="mt-2 w-full py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-[12px] font-bold rounded uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
                   >
                     AI와 매치 시작! (3판 2선승제)

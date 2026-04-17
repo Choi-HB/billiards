@@ -44,6 +44,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [isRotated, setIsRotated] = useState(false);
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number }>({ show: false, points: 0, id: 0 });
   const [isAiAiming, setIsAiAiming] = useState(false);
+  
+  // Refs for callbacks to prevent unnecessary engine re-creation
+  const onScoreRef = useRef(onScore);
+  const onTurnEndRef = useRef(onTurnEnd);
+
+  useEffect(() => {
+    onScoreRef.current = onScore;
+  }, [onScore]);
+
+  useEffect(() => {
+    onTurnEndRef.current = onTurnEnd;
+  }, [onTurnEnd]);
 
   const getActiveCueBall = () => {
     if (gameType === '8ball') return ballsRef.current[0];
@@ -114,10 +126,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       currY += currRayY * t;
       pts.push({ x: currX, y: currY });
 
+      if (hitType === 'ball') {
+        // Break trajectory on ball hit to avoid showing false rebound physics
+        break;
+      }
+
       currX -= currRayX * 0.01;
       currY -= currRayY * 0.01;
-
-      if (hitType === 'ball') break;
 
       if (side === 'left' || side === 'right') currRayX *= -1;
       if (side === 'top' || side === 'bottom') currRayY *= -1;
@@ -341,6 +356,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         ctx.fill();
       });
 
+      // Check continuous scoring during movement
+      if (gameStateRef.current === 'moving' && !scoredThisTurnRef.current) {
+        if (gameType === '8ball') {
+           // 8-ball is handled within the pocket logic directly below since we have access to it
+        } else if (gameType === '3ball') {
+          const events = shotEventsRef.current;
+          const hitBalls = events.filter(e => e.type === 'ball');
+          
+          if (hitBalls.length >= 2) {
+            const firstBallIdx = events.findIndex(e => e.type === 'ball');
+            const secondBallIdx = events.findIndex((e, idx) => e.type === 'ball' && idx > firstBallIdx);
+            
+            const cushionsBeforeSecondBall = events.slice(0, secondBallIdx).filter(e => e.type === 'cushion').length;
+            const cushionsBeforeFirstBall = events.slice(0, firstBallIdx).filter(e => e.type === 'cushion').length;
+            
+            if (cushionsBeforeSecondBall >= 3) {
+              scoredThisTurnRef.current = true;
+              if (cushionsBeforeFirstBall >= 1) {
+                onScoreRef.current?.(2);
+                setScorePopup(prev => ({ show: true, points: 2, id: prev.id + 1 }));
+              } else {
+                onScoreRef.current?.(1);
+                setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
+              }
+            }
+          }
+        } else if (gameType === '4ball') {
+          const hitBalls = shotEventsRef.current.filter(e => e.type === 'ball').map(e => e.label);
+          const hitRed1 = hitBalls.includes('ball-red-1');
+          const hitRed2 = hitBalls.includes('ball-red-2');
+          
+          if (hitRed1 && hitRed2) {
+            scoredThisTurnRef.current = true;
+            onScoreRef.current?.(1);
+            setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
+          }
+        }
+      }
+
       // Pocket Logic - ONLY for 8ball
       if (gameType === '8ball') {
         balls.forEach(ball => {
@@ -358,7 +412,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 // 8-ball scoring: Higher points for higher numbered balls
                 const ballNum = parseInt(ball.label.split('-')[1]) || 1;
                 const points = ballNum === 8 ? 50 : ballNum * 5;
-                onScore?.(points);
+                onScoreRef.current?.(points);
                 scoredThisTurnRef.current = true;
                 setScorePopup(prev => ({ show: true, points, id: prev.id + 1 }));
               }
@@ -367,57 +421,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         });
       }
 
-      // State Check & Carom Scoring
+      // State Check
       const moving = balls.some(b => 
         b.render.visible !== false && 
         (Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05)
       );
 
       if (!moving && gameStateRef.current === 'moving') {
-        // Carom Scoring (3-ball / 4-ball) BEFORE turn ends
-        if (gameType === '3ball') {
-          const events = shotEventsRef.current;
-          const hitBalls = events.filter(e => e.type === 'ball');
-          
-          if (hitBalls.length >= 2) {
-            const firstBallIdx = events.findIndex(e => e.type === 'ball');
-            const secondBallIdx = events.findIndex((e, idx) => e.type === 'ball' && idx > firstBallIdx);
-            
-            // Count cushions before the second ball hits
-            const cushionsBeforeSecondBall = events.slice(0, secondBallIdx).filter(e => e.type === 'cushion').length;
-            const cushionsBeforeFirstBall = events.slice(0, firstBallIdx).filter(e => e.type === 'cushion').length;
-            
-            // 3-Cushion Rule:
-            // 1. Garak-gu (Bank Shot): Cushion first (min 1) AND min 3 cushions total before 2nd ball -> 2 points.
-            // 2. Standard: Any sequence that has at least 3 cushions before 2nd ball -> 1 point.
-            if (cushionsBeforeSecondBall >= 3) {
-              scoredThisTurnRef.current = true;
-              if (cushionsBeforeFirstBall >= 1) {
-                // Bank shot
-                onScore?.(2);
-                setScorePopup(prev => ({ show: true, points: 2, id: prev.id + 1 }));
-              } else {
-                // Standard 3-cushion
-                onScore?.(1);
-                setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
-              }
-            }
-          }
-        } else if (gameType === '4ball') {
-          const hitBalls = shotEventsRef.current.filter(e => e.type === 'ball').map(e => e.label);
-          const hitRed1 = hitBalls.includes('ball-red-1');
-          const hitRed2 = hitBalls.includes('ball-red-2');
-          
-          if (hitRed1 && hitRed2) {
-            onScore?.(1);
-            scoredThisTurnRef.current = true;
-            setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
-          }
-        }
-
-        onTurnEnd?.(scoredThisTurnRef.current);
+        onTurnEndRef.current?.(scoredThisTurnRef.current);
         setGameState('idle');
-        
         shotEventsRef.current = [];
       }
 
@@ -430,7 +442,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       cancelAnimationFrame(animId);
       Matter.Engine.clear(engine);
     };
-  }, [onScore, gameType]);
+  }, [gameType]);
 
   // Handle external force (AI Gesture)
   useEffect(() => {
