@@ -15,7 +15,8 @@ import {
   LayoutDashboard,
   Info,
   Target,
-  Video
+  Video,
+  ScrollText
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
@@ -311,27 +312,72 @@ export default function App() {
               </h4>
               <ul className="text-xs text-[var(--text-secondary)] space-y-2">
                 <li className="flex items-center gap-2">
-                  <ChevronRight className="w-3 h-3" /> 마우스 드래그로 방향과 세기를 조절하세요.
+                  <ChevronRight className="w-3 h-3 min-w-[12px]" /> 마우스 드래그로 방향과 세기를 조절하세요.
                 </li>
                 <li className="flex items-center gap-2">
-                  <ChevronRight className="w-3 h-3" /> 클릭을 떼면 공이 발사됩니다.
+                  <ChevronRight className="w-3 h-3 min-w-[12px]" /> 클릭을 떼면 공이 발사됩니다.
                 </li>
                 <li className="flex items-center gap-2 md:hidden">
-                  <ChevronRight className="w-3 h-3" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
+                  <ChevronRight className="w-3 h-3 min-w-[12px]" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
                 </li>
               </ul>
             </div>
-            <div className="panel p-5">
-              <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
-                <Target className="w-4 h-4 text-yellow-400" />
-                오늘의 목표
-              </h4>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
-                {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
-                {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
-              </p>
-            </div>
+            
+            {mode === 'aimatch' ? (
+              <div className="panel p-5">
+                <h4 className="font-bold mb-3 flex items-center gap-2 text-sm">
+                  <ScrollText className="w-4 h-4 text-emerald-400" />
+                  게임 규칙 안내
+                </h4>
+                <div className="text-[11px] md:text-xs text-[var(--text-secondary)] leading-relaxed space-y-3">
+                  {gameType === '8ball' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                      <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 (Pocket-ball) 규칙:</p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>내 턴에 고스트 볼(고스트 타겟)을 활용해 <strong>컬러 목적구들을 포켓(구멍)에 넣으세요.</strong></li>
+                        <li>공을 포켓에 넣으면 1점을 획득하며 계속 공격권(턴)이 주어집니다.</li>
+                        <li>공을 넣지 못하거나 큐볼(흰 공)이 들어가면 AI에게 턴이 넘어갑니다.</li>
+                        <li>먼저 8점을 목표로 달성하는 플레이어가 단판승의 승자가 됩니다.</li>
+                      </ul>
+                    </div>
+                  )}
+                  {gameType === '3ball' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                      <p className="font-bold text-[var(--accent-neon)] mb-1">3구 (3-Ball) 규칙:</p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>내 큐볼을 쳐서 당구대에 있는 <strong>두 개의 목적구를 모두 맞춰야</strong> 합니다.</li>
+                        <li>단, 두 번째 목적구를 맞추기 전에 <strong>당구대 쿠션(벽)을 3회 이상 거쳐야</strong> 1점으로 인정되는 쓰리쿠션 룰이 적용됩니다.</li>
+                        <li>득점에 성공하면 턴이 유지되며, 실패 시 AI에게 넘어갑니다.</li>
+                        <li>포켓이 있는 테이블이라도 목적은 캐롬(당구공 맞추기)이며, 10점 선취 시 승리합니다.</li>
+                      </ul>
+                    </div>
+                  )}
+                  {gameType === '4ball' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                      <p className="font-bold text-[var(--accent-neon)] mb-1">4구 (4-Ball) 규칙:</p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>내 큐볼로 테이블 위의 <strong>나머지 목적구 중 2개를 맞추면</strong> 1점을 획득합니다.</li>
+                        <li>쿠션을 맞출 필요는 없으며 직구로 2개의 공을 연달아 맞추면 됩니다.</li>
+                        <li>득점에 성공하면 턴이 계속 이어지고 빈 공간을 치거나 1개만 맞추면 턴이 종료됩니다.</li>
+                        <li>미세한 각도 제어로 연타를 노려보세요. 10점을 먼저 달성하면 승리합니다.</li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="panel p-5">
+                <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
+                  <Target className="w-4 h-4 text-yellow-400" />
+                  오늘의 목표
+                </h4>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
+                  {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
+                  {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
+                </p>
+              </div>
+            )}
           </div>
         )}
 
