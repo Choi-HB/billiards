@@ -3,6 +3,11 @@ import Matter from 'matter-js';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
 import { 
+  ZoomIn, 
+  ZoomOut, 
+  Maximize2
+} from 'lucide-react';
+import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
   BALL_RADIUS, 
@@ -37,6 +42,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -321,9 +327,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleResize = () => {
       if (containerRef.current) {
         const containerWidth = containerRef.current.offsetWidth;
-        const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
-        const newScale = Math.min(containerWidth / fullTableWidth, 1);
-        setScale(newScale);
+        const fullTableWidth = TABLE_WIDTH + (40 * 2); // RAIL_WIDTH_VAL is 40
+        const baseScale = Math.min(containerWidth / fullTableWidth, 1);
+        setScale(baseScale);
       }
     };
 
@@ -355,9 +361,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      // Account for scale when calculating internal coordinates
-      const mouseX = (e.clientX - rect.left) / scale;
-      const mouseY = (e.clientY - rect.top) / scale;
+      // Account for auto-scale and manual zoom level
+      const finalScale = scale * zoomLevel;
+      const mouseX = (e.clientX - rect.left) / finalScale;
+      const mouseY = (e.clientY - rect.top) / finalScale;
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
@@ -497,17 +504,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   };
 
   const RAIL_WIDTH_VAL = 40;
+  const finalScale = scale * zoomLevel;
 
   return (
     <div className="relative flex flex-col items-center w-full max-w-full overflow-hidden" ref={containerRef}>
+      {/* Zoom Controls */}
+      <div className="absolute top-2 right-2 z-50 flex gap-2">
+        <button 
+          onClick={() => setZoomLevel(prev => Math.min(prev + 0.1, 2.5))}
+          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
+          title="Zoom In"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <button 
+          onClick={() => setZoomLevel(prev => Math.max(prev - 0.1, 0.5))}
+          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
+          title="Zoom Out"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <button 
+          onClick={() => setZoomLevel(1)}
+          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
+          title="Reset Zoom"
+        >
+          <Maximize2 className="w-4 h-4" />
+        </button>
+      </div>
+
       {/* Outer Wooden Table Frame */}
       <div 
-        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] origin-top"
+        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] origin-top transition-transform duration-200"
         style={{ 
           width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
           height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
-          transform: `scale(${scale})`,
-          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
+          transform: `scale(${finalScale})`,
+          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (finalScale - 1)
         }}
       >
         {/* Rail Markers (Diamonds) */}
