@@ -23,7 +23,7 @@ import { AppMode, GameType, AimData } from './types';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('practice');
-  const [gameType, setGameType] = useState<GameType>('8ball');
+  const [gameType, setGameType] = useState<GameType>('3ball');
   const [score, setScore] = useState(0);
   const [consecutiveScore, setConsecutiveScore] = useState(0);
   const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
@@ -104,11 +104,6 @@ export default function App() {
           </div>
           <div className="flex flex-col gap-2">
             <GameTypeButton 
-              label="8볼 (포켓볼)" 
-              active={gameType === '8ball'} 
-              onClick={() => setGameType('8ball')} 
-            />
-            <GameTypeButton 
               label="3구 (3-Ball)" 
               active={gameType === '3ball'} 
               onClick={() => setGameType('3ball')} 
@@ -117,6 +112,11 @@ export default function App() {
               label="4구 (4-Ball)" 
               active={gameType === '4ball'} 
               onClick={() => setGameType('4ball')} 
+            />
+            <GameTypeButton 
+              label="포켓볼 (Pocket-ball)" 
+              active={gameType === '8ball'} 
+              onClick={() => setGameType('8ball')} 
             />
           </div>
 
@@ -196,7 +196,7 @@ export default function App() {
                       오늘의 목표
                     </h4>
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {gameType === '8ball' && "에잇볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
+                      {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
                       {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
                       {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
                     </p>
