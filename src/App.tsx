@@ -20,7 +20,7 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
 import TheorySection from './components/TheorySection';
-import { AppMode, GameType, AimData } from './types';
+import { AppMode, GameType, AimData, AIDifficulty } from './types';
 
 export default function App() {
   const [mode, setMode] = useState<AppMode>('practice');
@@ -32,16 +32,39 @@ export default function App() {
   const [resetKey, setResetKey] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
 
+  // AI Match specific state
+  const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty>('beginner');
+  const [aiMatchActive, setAiMatchActive] = useState(false);
+  const [playerSetWins, setPlayerSetWins] = useState(0);
+  const [aiSetWins, setAiSetWins] = useState(0);
+  const [playerGameScore, setPlayerGameScore] = useState(0);
+  const [aiGameScore, setAiGameScore] = useState(0);
+  const [currentTurn, setCurrentTurn] = useState<'player' | 'ai'>('player');
+
   const handleScore = useCallback((points: number) => {
-    setScore(prev => prev + points);
-    setConsecutiveScore(prev => prev + 1);
-  }, []);
+    if (mode === 'aimatch' && aiMatchActive) {
+      if (currentTurn === 'player') {
+        setPlayerGameScore(prev => prev + 1);
+      } else {
+        setAiGameScore(prev => prev + 1);
+      }
+    } else {
+      setScore(prev => prev + points);
+      setConsecutiveScore(prev => prev + 1);
+    }
+  }, [mode, aiMatchActive, currentTurn]);
 
   const handleTurnEnd = useCallback((scored: boolean) => {
-    if (!scored) {
-      setConsecutiveScore(0);
+    if (mode === 'aimatch' && aiMatchActive) {
+      if (!scored) {
+        setCurrentTurn(prev => prev === 'player' ? 'ai' : 'player');
+      }
+    } else {
+      if (!scored) {
+        setConsecutiveScore(0);
+      }
     }
-  }, []);
+  }, [mode, aiMatchActive]);
 
   const handleAIGesture = useCallback((force: { x: number; y: number }) => {
     setAiForce(force);
@@ -56,8 +79,49 @@ export default function App() {
   const handleReset = useCallback(() => {
     setScore(0);
     setConsecutiveScore(0);
+    setPlayerGameScore(0);
+    setAiGameScore(0);
     setResetKey(prev => prev + 1);
   }, []);
+
+  // AI Match Logic: End Set
+  useEffect(() => {
+    if (mode !== 'aimatch' || !aiMatchActive) return;
+    const targetScore = gameType === '8ball' ? 8 : 10;
+    
+    if (playerGameScore >= targetScore) {
+      alert(`세트 승리! (플레이어 ${playerGameScore}:${aiGameScore} AI)`);
+      setPlayerSetWins(w => w + 1);
+      setPlayerGameScore(0);
+      setAiGameScore(0);
+      setResetKey(k => k + 1);
+      setCurrentTurn('player');
+    } else if (aiGameScore >= targetScore) {
+      alert(`세트 패배! (플레이어 ${playerGameScore}:${aiGameScore} AI)`);
+      setAiSetWins(w => w + 1);
+      setPlayerGameScore(0);
+      setAiGameScore(0);
+      setResetKey(k => k + 1);
+      setCurrentTurn('ai');
+    }
+  }, [playerGameScore, aiGameScore, mode, aiMatchActive, gameType]);
+
+  // AI Match Logic: End Match
+  useEffect(() => {
+    if (playerSetWins >= 2) {
+      alert('최종 승리! 플레이어가 매치에서 승리했습니다! 🎉');
+      setAiMatchActive(false);
+      setPlayerSetWins(0);
+      setAiSetWins(0);
+      setMode('practice');
+    } else if (aiSetWins >= 2) {
+      alert('최종 패배! AI가 매치에서 승리했습니다! 😢');
+      setAiMatchActive(false);
+      setPlayerSetWins(0);
+      setAiSetWins(0);
+      setMode('practice');
+    }
+  }, [playerSetWins, aiSetWins]);
 
   // Reset scores when game type changes
   useEffect(() => {
@@ -85,6 +149,11 @@ export default function App() {
             onClick={() => setMode('practice')} 
           />
           <NavItem 
+            label="AI 매치 (1:1)" 
+            active={mode === 'aimatch'} 
+            onClick={() => setMode('aimatch')} 
+          />
+          <NavItem 
             label="AI 챌린지" 
             active={mode === 'game'} 
             onClick={() => setMode('game')} 
@@ -108,11 +177,35 @@ export default function App() {
             <AIControl onGesture={handleAIGesture} />
 
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
-              게임 스코어
+              게임 정보
             </div>
             
-            <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
-            <StatGroup label="점수" value={score.toString()} />
+            {mode === 'aimatch' ? (
+              <div className="flex flex-col gap-4">
+                <div className="flex justify-between bg-[var(--bg-color)] p-3 rounded border border-white/10">
+                  <StatGroup label="Target" value={gameType === '8ball' ? '8 Balls' : '10 Pts'} />
+                  <StatGroup label="Turn" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} />
+                </div>
+                <div className="flex justify-between items-center text-center">
+                  <div className={`p-2 rounded flex flex-col ${currentTurn === 'player' ? 'bg-[var(--accent-neon)]/20 border border-[var(--accent-neon)]' : ''}`}>
+                    <span className="text-[10px] text-[var(--text-secondary)]">PLAYER</span>
+                    <span className="text-xl font-bold font-mono text-[var(--accent-neon)]">{playerGameScore}</span>
+                    <span className="text-xs text-yellow-400">Wins: {playerSetWins}</span>
+                  </div>
+                  <span className="text-2xl font-black text-gray-500">VS</span>
+                  <div className={`p-2 rounded flex flex-col ${currentTurn === 'ai' ? 'bg-red-500/20 border border-red-500' : ''}`}>
+                    <span className="text-[10px] text-[var(--text-secondary)]">AI</span>
+                    <span className="text-xl font-bold font-mono text-red-500">{aiGameScore}</span>
+                    <span className="text-xs text-yellow-400">Wins: {aiSetWins}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
+                <StatGroup label="점수" value={score.toString()} />
+              </>
+            )}
 
             <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
               AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
@@ -146,7 +239,7 @@ export default function App() {
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
-                  mode={mode as 'practice' | 'game'} 
+                  mode={mode} 
                   gameType={gameType}
                   onScore={handleScore}
                   onTurnEnd={handleTurnEnd}
@@ -154,6 +247,8 @@ export default function App() {
                   externalForce={aiForce}
                   isExpanded={isExpanded}
                   onToggleExpand={setIsExpanded}
+                  currentTurn={currentTurn}
+                  aiDifficulty={aiDifficulty}
                 />
               </motion.div>
             )}
@@ -248,6 +343,34 @@ export default function App() {
                 onClick={() => setGameType('8ball')} 
               />
             </div>
+
+            {mode === 'aimatch' && (
+              <>
+                <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
+                  AI 난이도 (Difficulty)
+                </div>
+                <div className="flex flex-col gap-2">
+                  <GameTypeButton label="초급 (Beginner)" active={aiDifficulty === 'beginner'} onClick={() => setAiDifficulty('beginner')} />
+                  <GameTypeButton label="중급 (Intermediate)" active={aiDifficulty === 'intermediate'} onClick={() => setAiDifficulty('intermediate')} />
+                  <GameTypeButton label="고급 (Advanced)" active={aiDifficulty === 'advanced'} onClick={() => setAiDifficulty('advanced')} />
+                </div>
+                {!aiMatchActive ? (
+                  <button 
+                    onClick={() => { setAiMatchActive(true); handleReset(); }} 
+                    className="mt-2 w-full py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-[12px] font-bold rounded uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
+                  >
+                    AI와 매치 시작! (3판 2선승제)
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => { setAiMatchActive(false); handleReset(); setPlayerSetWins(0); setAiSetWins(0); }} 
+                    className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 border border-red-500/50 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
+                  >
+                    매치 포기
+                  </button>
+                )}
+              </>
+            )}
 
             <button 
               onClick={handleReset}

@@ -15,7 +15,7 @@ import {
 import { GameState, GameType, AimData } from '../types';
 
 interface BilliardsTableProps {
-  mode: 'practice' | 'game';
+  mode: 'practice' | 'game' | 'aimatch';
   gameType?: GameType;
   onScore?: (points: number) => void;
   onTurnEnd?: (scored: boolean) => void;
@@ -23,9 +23,11 @@ interface BilliardsTableProps {
   externalForce?: { x: number; y: number } | null;
   isExpanded?: boolean;
   onToggleExpand?: (expand: boolean) => void;
+  currentTurn?: 'player' | 'ai';
+  aiDifficulty?: 'beginner' | 'intermediate' | 'advanced';
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand, currentTurn = 'player', aiDifficulty = 'beginner' }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(1);
@@ -502,9 +504,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   }, [isDragging, aimAngle, power, onAimUpdate]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (gameState !== 'idle') return;
+    if (gameState !== 'idle' || currentTurn === 'ai') return;
     setIsDragging(true);
   };
+
+  useEffect(() => {
+    if (currentTurn === 'ai' && gameState === 'idle' && mode === 'aimatch') {
+      // AI Turn Logic
+      const timer = setTimeout(() => {
+        const cueBall = ballsRef.current[0];
+        if (!cueBall) return;
+        
+        let targetAngle = 0;
+        let randomFactor = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.1 : 0.05;
+
+        // Basic AI: just hit a random ball for 4ball/3ball or any target in 8ball
+        const targets = ballsRef.current.slice(1).filter(b => b.render.visible !== false);
+        if (targets.length > 0) {
+          const target = targets[Math.floor(Math.random() * targets.length)];
+          const dx = target.position.x - cueBall.position.x;
+          const dy = target.position.y - cueBall.position.y;
+          targetAngle = Math.atan2(dy, dx);
+          
+          targetAngle += (Math.random() - 0.5) * randomFactor;
+        }
+
+        const forceAmt = 0.04 + Math.random() * 0.04;
+        const force = {
+          x: Math.cos(targetAngle) * forceAmt,
+          y: Math.sin(targetAngle) * forceAmt
+        };
+        
+        Matter.Body.applyForce(cueBall, cueBall.position, force);
+        setGameState('moving');
+        scoredThisTurnRef.current = false;
+      }, 1500);
+
+      return () => clearTimeout(timer);
+    }
+  }, [currentTurn, gameState, mode, aiDifficulty]);
 
   const RAIL_WIDTH_VAL = 40;
 

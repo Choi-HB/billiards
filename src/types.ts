@@ -14,8 +14,9 @@ export interface PredictionLine {
 }
 
 export type GameState = 'idle' | 'aiming' | 'moving' | 'pocketed';
-export type AppMode = 'theory' | 'practice' | 'game';
+export type AppMode = 'theory' | 'practice' | 'game' | 'aimatch';
 export type GameType = '8ball' | '3ball' | '4ball';
+export type AIDifficulty = 'beginner' | 'intermediate' | 'advanced';
 
 export interface AimData {
   angle: number;
