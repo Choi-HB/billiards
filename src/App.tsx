@@ -30,6 +30,7 @@ export default function App() {
   const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
   const [aimData, setAimData] = useState<AimData>({ angle: 0, power: 0 });
   const [resetKey, setResetKey] = useState(0);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const handleScore = useCallback((points: number) => {
     setScore(prev => prev + points);
@@ -97,7 +98,7 @@ export default function App() {
       </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 lg:p-8 flex flex-col lg:grid lg:grid-cols-[240px_1fr_220px] gap-5 relative overflow-x-hidden overflow-y-auto select-none">
+        <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:flex lg:flex-col' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none`}>
           {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-3 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
@@ -119,7 +120,7 @@ export default function App() {
           </aside>
 
         {/* Center: Table - Order 1 on Mobile (Top) */}
-        <div className="flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden touch-none">
+        <div className={`flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden touch-none ${isExpanded ? 'lg:col-span-3' : ''}`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -141,7 +142,8 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.05 }}
-                className="w-full flex flex-col items-center"
+                style={{ transform: isExpanded && window.innerWidth < 1024 ? 'none' : undefined }}
+                className={`w-full flex flex-col items-center ${isExpanded ? 'max-lg:fixed max-lg:inset-0 max-lg:z-[100] max-lg:bg-[#121212]' : ''}`}
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
@@ -151,6 +153,8 @@ export default function App() {
                   onTurnEnd={handleTurnEnd}
                   onAimUpdate={handleAimUpdate}
                   externalForce={aiForce}
+                  isExpanded={isExpanded}
+                  onToggleExpand={setIsExpanded}
                 />
               </motion.div>
             )}

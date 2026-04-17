@@ -3,11 +3,6 @@ import Matter from 'matter-js';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
 import { 
-  ZoomIn, 
-  ZoomOut, 
-  Maximize2
-} from 'lucide-react';
-import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
   BALL_RADIUS, 
@@ -26,9 +21,11 @@ interface BilliardsTableProps {
   onTurnEnd?: (scored: boolean) => void;
   onAimUpdate?: (data: AimData) => void;
   externalForce?: { x: number; y: number } | null;
+  isExpanded?: boolean;
+  onToggleExpand?: (expand: boolean) => void;
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(1);
@@ -42,7 +39,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [power, setPower] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
-  const [zoomLevel, setZoomLevel] = useState(1);
+
+  // Move resize logic out of engine effect to easily bind to isExpanded
+  const handleResize = () => {
+    if (!containerRef.current) return;
+    const containerWidth = containerRef.current.offsetWidth;
+    const fullTableWidth = TABLE_WIDTH + 80; // RAIL_WIDTH_VAL is 40
+    const fullTableHeight = TABLE_HEIGHT + 80;
+    
+    let newScale = containerWidth / fullTableWidth;
+    
+    if (window.innerWidth < 1024 && isExpanded) {
+       newScale = Math.min(newScale, window.innerHeight / fullTableHeight);
+    }
+    
+    setScale(Math.min(newScale, 2));
+  };
+
+  useEffect(() => {
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isExpanded]);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -323,21 +341,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
     const animId = requestAnimationFrame(run);
 
-    // Responsive scaling
-    const handleResize = () => {
-      if (containerRef.current) {
-        const containerWidth = containerRef.current.offsetWidth;
-        const fullTableWidth = TABLE_WIDTH + (40 * 2); // RAIL_WIDTH_VAL is 40
-        const baseScale = Math.min(containerWidth / fullTableWidth, 1);
-        setScale(baseScale);
-      }
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-
     return () => {
-      window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animId);
       Matter.Engine.clear(engine);
     };
@@ -361,10 +365,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      // Account for auto-scale and manual zoom level
-      const finalScale = scale * zoomLevel;
-      const mouseX = (e.clientX - rect.left) / finalScale;
-      const mouseY = (e.clientY - rect.top) / finalScale;
+      // Account for scaling
+      const mouseX = (e.clientX - rect.left) / scale;
+      const mouseY = (e.clientY - rect.top) / scale;
       
       const cueBall = ballsRef.current[0];
       if (!cueBall) return;
@@ -504,32 +507,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   };
 
   const RAIL_WIDTH_VAL = 40;
-  const finalScale = scale * zoomLevel;
+
+  const wrapperClasses = isExpanded 
+    ? "max-lg:fixed max-lg:inset-0 max-lg:z-[100] max-lg:bg-[#121212] flex flex-col items-center justify-center w-full max-w-full overflow-hidden" 
+    : "relative flex flex-col items-center w-full max-w-full overflow-hidden";
 
   return (
-    <div className="relative flex flex-col items-center w-full max-w-full overflow-hidden" ref={containerRef}>
-      {/* Zoom Controls */}
-      <div className="absolute top-2 right-2 z-50 flex gap-2">
+    <div className={wrapperClasses} ref={containerRef}>
+      {/* View Mode Controls */}
+      <div className="absolute bottom-4 right-4 z-50 flex gap-2">
         <button 
-          onClick={() => setZoomLevel(prev => Math.min(prev + 0.1, 2.5))}
-          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
-          title="Zoom In"
+          onClick={() => onToggleExpand?.(false)}
+          className={`px-3 py-1.5 rounded text-xs font-bold transition-all shadow-lg backdrop-blur-sm border ${!isExpanded ? 'bg-[var(--accent-neon)] text-black border-[var(--accent-neon)]' : 'bg-black/60 text-white/70 border-white/20 hover:text-white'}`}
         >
-          <ZoomIn className="w-4 h-4" />
+          현재화면
         </button>
         <button 
-          onClick={() => setZoomLevel(prev => Math.max(prev - 0.1, 0.5))}
-          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
-          title="Zoom Out"
+          onClick={() => onToggleExpand?.(true)}
+          className={`px-3 py-1.5 rounded text-xs font-bold transition-all shadow-lg backdrop-blur-sm border ${isExpanded ? 'bg-[var(--accent-neon)] text-black border-[var(--accent-neon)]' : 'bg-black/60 text-white/70 border-white/20 hover:text-white'}`}
         >
-          <ZoomOut className="w-4 h-4" />
-        </button>
-        <button 
-          onClick={() => setZoomLevel(1)}
-          className="p-2 bg-black/50 hover:bg-black/70 border border-white/20 rounded-lg text-white transition-all backdrop-blur-sm"
-          title="Reset Zoom"
-        >
-          <Maximize2 className="w-4 h-4" />
+          전체화면
         </button>
       </div>
 
@@ -539,8 +536,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         style={{ 
           width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
           height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
-          transform: `scale(${finalScale})`,
-          marginBottom: (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (finalScale - 1)
+          transform: `scale(${scale})`,
+          marginBottom: isExpanded && window.innerWidth < 1024 ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
         }}
       >
         {/* Rail Markers (Diamonds) */}
