@@ -217,7 +217,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.4, 
+      friction: 0.15, // Reduced to prevent sticky walls on low speeds
+      frictionStatic: 0, // CRITICAL: Stop object sticking at 0 velocity limits
       restitution: WALL_BOUNCE, // Highly elastic cushions
       render: { visible: false } 
     };
@@ -235,13 +236,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.15;
+    const ballFriction = 0.05; // Normal roll friction
 
     if (gameType === '8ball') {
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
         restitution: 0.98,
         friction: ballFriction,
+        frictionStatic: 0,
         frictionAir: 0.008,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
@@ -261,6 +263,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             {
               restitution: 0.98,
               friction: ballFriction,
+              frictionStatic: 0,
               frictionAir: 0.008,
               label: `ball-${ballIdx}`,
               render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
@@ -276,6 +279,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
           restitution: 0.98,
           friction: ballFriction,
+          frictionStatic: 0,
           frictionAir: 0.008,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
