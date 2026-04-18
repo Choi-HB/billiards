@@ -241,10 +241,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const config = GAME_CONFIGS[gameType];
     const ballFriction = 0.005; // Practically no edge friction, let frictionAir handle deceleration
 
+    const ballRestitution = 0.9; // Lowered from 0.98 to prevent excessive bounding off cushions
+
     if (gameType === '8ball') {
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
-        restitution: 0.98,
+        restitution: ballRestitution,
         friction: ballFriction,
         frictionStatic: 0,
         frictionAir: 0.008,
@@ -264,7 +266,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             startY - (i * currentBallRadius) + (j * currentBallRadius * 2),
             currentBallRadius,
             {
-              restitution: 0.98,
+              restitution: ballRestitution,
               friction: ballFriction,
               frictionStatic: 0,
               frictionAir: 0.008,
@@ -280,7 +282,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // 3ball or 4ball
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
-          restitution: 0.98,
+          restitution: ballRestitution,
           friction: ballFriction,
           frictionStatic: 0,
           frictionAir: 0.008,
