@@ -19,7 +19,7 @@ import { GameState, GameType, AimData } from '../types';
 interface BilliardsTableProps {
   mode: 'practice' | 'game' | 'aimatch';
   gameType?: GameType;
-  onScore?: (points: number) => void;
+  onScore?: (points: number, ballLabel?: string) => void;
   onTurnEnd?: (scored: boolean) => void;
   onAimUpdate?: (data: AimData) => void;
   externalForce?: { x: number; y: number } | null;
@@ -447,10 +447,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 Matter.Body.setPosition(ball, { x: -1000, y: -1000 }); // Move far away
                 Matter.Body.setStatic(ball, true);
                 
-                // 8-ball scoring: Higher points for higher numbered balls
-                const ballNum = parseInt(ball.label.split('-')[1]) || 1;
-                const points = ballNum === 8 ? 50 : ballNum * 5;
-                onScoreRef.current?.(points);
+                // 8-ball scoring
+                const points = 1;
+                onScoreRef.current?.(points, ball.label);
                 scoredThisTurnRef.current = true;
                 setScorePopup(prev => ({ show: true, points, id: prev.id + 1 }));
               }

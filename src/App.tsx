@@ -56,7 +56,29 @@ export default function App() {
     setIsMuted(muted);
   };
 
-  const handleScore = useCallback((points: number) => {
+  const handleScore = useCallback((points: number, ballLabel?: string) => {
+    // 8-ball game-ending logic (Black Ball)
+    if (gameType === '8ball' && ballLabel === 'ball-8') {
+      if (mode === 'aimatch' && aiMatchActive && !matchResult) {
+        const isPlayer = currentTurn === 'player';
+        const currentScore = isPlayer ? playerGameScore : aiGameScore;
+        
+        // Target is 8 balls. Sinking 7 regular balls + 8-ball = win. Else loss (foul).
+        // For simplicity, 7 points is the threshold.
+        if (currentScore >= 7) {
+          setMatchResult(isPlayer ? 'win' : 'lose');
+        } else {
+          setMatchResult(isPlayer ? 'lose' : 'win');
+        }
+      } else if (mode === 'practice' || mode === 'game') {
+        if (score >= 7) {
+          setMatchResult('win'); // Practice complete!
+        } else {
+          setMatchResult('lose'); // Potted early
+        }
+      }
+    }
+
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
       const matchPoints = gameType === '8ball' ? 1 : points;
       if (currentTurn === 'player') {
@@ -65,10 +87,11 @@ export default function App() {
         setAiGameScore(prev => prev + matchPoints);
       }
     } else {
-      setScore(prev => prev + points);
+      const normalPoints = gameType === '8ball' ? 1 : points;
+      setScore(prev => prev + normalPoints);
       setConsecutiveScore(prev => prev + 1);
     }
-  }, [mode, aiMatchActive, currentTurn, matchResult, gameType]);
+  }, [mode, aiMatchActive, currentTurn, matchResult, gameType, playerGameScore, aiGameScore, score]);
 
   const handleTurnEnd = useCallback((scored: boolean) => {
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
@@ -309,10 +332,14 @@ export default function App() {
                       <div className="bg-[#1a1e23] border-4 border-[#2a1a0d] p-6 md:p-10 rounded-2xl shadow-[0_0_50px_rgba(34,197,94,0.3)] flex flex-col items-center max-w-md w-[95%] md:w-auto text-center">
                         <Trophy className={`w-16 h-16 md:w-20 md:h-20 mb-4 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`} />
                         <h2 className={`text-2xl md:text-4xl font-extrabold mb-2 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`}>
-                          {matchResult === 'win' ? 'PLAYER WINS!' : 'AI WINS!'}
+                          {mode === 'aimatch' 
+                            ? (matchResult === 'win' ? 'PLAYER WINS!' : 'AI WINS!')
+                            : (matchResult === 'win' ? 'TARGET ACHIEVED!' : 'FOUL / FAILED!')}
                         </h2>
                         <p className="text-[var(--text-secondary)] mb-8 text-sm">
-                          {matchResult === 'win' ? 'AI를 상대로 멋진 승리를 거두었습니다!' : '아쉽게도 AI에게 패배했습니다. 다시 도전해보세요!'}
+                          {mode === 'aimatch' 
+                            ? (matchResult === 'win' ? 'AI를 상대로 멋진 승리를 거두었습니다!' : '아쉽게도 AI에게 패배했습니다. 다시 도전해보세요!')
+                            : (matchResult === 'win' ? '성공적으로 미션을 완료했습니다!' : '조기 종료되었습니다. 다시 도전해보세요!')}
                         </p>
                         
                         <div className="flex gap-4 w-full">
@@ -408,10 +435,10 @@ export default function App() {
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                       <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 (Pocket-ball) 규칙:</p>
                       <ul className="list-disc pl-4 space-y-1">
-                        <li>내 턴에 고스트 볼(고스트 타겟)을 활용해 <strong>컬러 목적구들을 포켓(구멍)에 넣으세요.</strong></li>
+                        <li>내 턴에 고스트 볼(고스트 타겟)을 활용해 <strong>목적구들을 포켓(구멍)에 넣으세요.</strong></li>
                         <li>공을 포켓에 넣으면 1점을 획득하며 계속 공격권(턴)이 주어집니다.</li>
-                        <li>공을 넣지 못하거나 큐볼(흰 공)이 들어가면 AI에게 턴이 넘어갑니다.</li>
-                        <li>먼저 8점을 목표로 달성하는 플레이어가 단판승의 승자가 됩니다.</li>
+                        <li><strong>7점을 모은 후 검은색 8번 공을 넣으면 승리</strong>합니다! (단, 그 전에 8번 공을 넣으면 즉시 패배)</li>
+                        <li>공을 넣지 못하거나 흰 공(큐볼)이 들어가면 상대방에게 턴이 넘어갑니다.</li>
                       </ul>
                     </div>
                   )}
@@ -446,7 +473,7 @@ export default function App() {
                   오늘의 목표
                 </h4>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  {gameType === '8ball' && "포켓볼: 모든 목적구를 넣고 마지막에 검정색 8번 공을 넣으세요."}
+                  {gameType === '8ball' && "포켓볼: 목적구를 넣으면 1점씩 올라갑니다. 점수를 7점 모은 뒤 검은색 8번 공을 넣으면 승리하며, 그 전에 8번 공을 넣으면 패배(파울)로 처리됩니다."}
                   {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
                   {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
                 </p>
