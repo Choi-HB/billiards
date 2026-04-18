@@ -58,16 +58,17 @@ export default function App() {
 
   const handleScore = useCallback((points: number) => {
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
+      const matchPoints = gameType === '8ball' ? 1 : points;
       if (currentTurn === 'player') {
-        setPlayerGameScore(prev => prev + points);
+        setPlayerGameScore(prev => prev + matchPoints);
       } else {
-        setAiGameScore(prev => prev + points);
+        setAiGameScore(prev => prev + matchPoints);
       }
     } else {
       setScore(prev => prev + points);
       setConsecutiveScore(prev => prev + 1);
     }
-  }, [mode, aiMatchActive, currentTurn, matchResult]);
+  }, [mode, aiMatchActive, currentTurn, matchResult, gameType]);
 
   const handleTurnEnd = useCallback((scored: boolean) => {
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
@@ -97,6 +98,8 @@ export default function App() {
     setPlayerGameScore(0);
     setAiGameScore(0);
     setMatchResult(null);
+    setCurrentTurn('player');
+    setAiMatchActive(false);
     setResetKey(prev => prev + 1);
   }, []);
 
@@ -112,11 +115,16 @@ export default function App() {
     }
   }, [playerGameScore, aiGameScore, mode, aiMatchActive, gameType]);
 
-  // Reset scores when game type changes
+  // Reset states when game type or mode changes
   useEffect(() => {
     setScore(0);
     setConsecutiveScore(0);
-  }, [gameType]);
+    setAiMatchActive(false);
+    setPlayerGameScore(0);
+    setAiGameScore(0);
+    setMatchResult(null);
+    setCurrentTurn('player');
+  }, [gameType, mode]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
