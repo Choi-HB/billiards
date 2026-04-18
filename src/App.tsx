@@ -496,7 +496,11 @@ export default function App() {
                   </button>
                 ) : (
                   <button 
-                    onClick={() => { setAiMatchActive(false); handleReset(); }} 
+                    onClick={() => { 
+                      setAiMatchActive(false); 
+                      setCurrentTurn('player');
+                      handleReset(); 
+                    }} 
                     className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 border border-red-500/50 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
                   >
                     매치 포기
