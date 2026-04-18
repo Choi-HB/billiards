@@ -49,6 +49,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   // Refs for callbacks to prevent unnecessary engine re-creation
   const onScoreRef = useRef(onScore);
   const onTurnEndRef = useRef(onTurnEnd);
+  const currentTurnRef = useRef(currentTurn);
+  const modeRef = useRef(mode);
 
   useEffect(() => {
     onScoreRef.current = onScore;
@@ -57,6 +59,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   useEffect(() => {
     onTurnEndRef.current = onTurnEnd;
   }, [onTurnEnd]);
+
+  useEffect(() => {
+    currentTurnRef.current = currentTurn;
+  }, [currentTurn]);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   const getActiveCueBall = () => {
     if (gameType === '8ball') return ballsRef.current[0];
@@ -288,7 +298,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
         // Define active cue ball for tracking
         let activeCueLabel = 'cue-ball';
-        if (mode === 'aimatch' && currentTurn === 'ai' && (gameType === '3ball' || gameType === '4ball')) {
+        if (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai' && (gameType === '3ball' || gameType === '4ball')) {
             activeCueLabel = 'ball-yellow';
         }
 
