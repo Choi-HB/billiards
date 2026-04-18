@@ -210,6 +210,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     });
     engineRef.current = engine;
 
+    // VERY IMPORTANT: Modify Matter's internal resting threshold so low-speed balls bounce instead of stick
+    (Matter.Resolver as any)._restingThresh = 0.01;
+
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
@@ -217,8 +220,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.15, // Reduced to prevent sticky walls on low speeds
-      frictionStatic: 0, // CRITICAL: Stop object sticking at 0 velocity limits
+      friction: 0.0, // Eliminate edge friction completely so it doesn't kill tangent drift
+      frictionStatic: 0, 
       restitution: WALL_BOUNCE, // Highly elastic cushions
       render: { visible: false } 
     };
@@ -236,7 +239,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.05; // Normal roll friction
+    const ballFriction = 0.005; // Practically no edge friction, let frictionAir handle deceleration
 
     if (gameType === '8ball') {
       // Cue ball
@@ -457,7 +460,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // State Check
       const moving = balls.some(b => 
         b.render.visible !== false && 
-        (Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05)
+        (Math.abs(b.velocity.x) > 0.02 || Math.abs(b.velocity.y) > 0.02)
       );
 
       if (!moving && gameStateRef.current === 'moving') {
