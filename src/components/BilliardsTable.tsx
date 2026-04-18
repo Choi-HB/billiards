@@ -220,7 +220,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.0, // Eliminate edge friction completely so it doesn't kill tangent drift
+      friction: 0.2, // Essential for transferring angular "english"/"시네루" to linear momentum upon bounce
       frictionStatic: 0, 
       restitution: WALL_BOUNCE, // Highly elastic cushions
       render: { visible: false } 
@@ -239,7 +239,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.005; // Practically no edge friction, let frictionAir handle deceleration
+    const ballFriction = 0.15; // Increased so english (spin) grips the cushions and other balls
 
     const ballRestitution = 0.9; // Lowered from 0.98 to prevent excessive bounding off cushions
 
