@@ -6,7 +6,8 @@ import { soundManager } from '../lib/sound';
 import { 
   TABLE_WIDTH, 
   TABLE_HEIGHT, 
-  BALL_RADIUS, 
+  POCKET_BALL_RADIUS,
+  CAROM_BALL_RADIUS,
   POCKET_RADIUS, 
   BALL_COLORS, 
   POCKET_POSITIONS,
@@ -46,6 +47,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number }>({ show: false, points: 0, id: 0 });
   const [isAiAiming, setIsAiAiming] = useState(false);
   
+  const currentBallRadius = gameType === '8ball' ? POCKET_BALL_RADIUS : CAROM_BALL_RADIUS;
+
   // Refs for callbacks to prevent unnecessary engine re-creation
   const onScoreRef = useRef(onScore);
   const onTurnEndRef = useRef(onTurnEnd);
@@ -83,14 +86,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     let currRayX = Math.cos(targetAngle);
     let currRayY = Math.sin(targetAngle);
 
-    const minX = BALL_RADIUS;
-    const maxX = TABLE_WIDTH - BALL_RADIUS;
-    const minY = BALL_RADIUS;
-    const maxY = TABLE_HEIGHT - BALL_RADIUS;
+    const minX = currentBallRadius;
+    const maxX = TABLE_WIDTH - currentBallRadius;
+    const minY = currentBallRadius;
+    const maxY = TABLE_HEIGHT - currentBallRadius;
 
-    const otherBalls = ballsRef.current.filter(b => b !== cueBall);
+    const otherBalls = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
 
-    for (let bounce = 0; bounce < 5; bounce++) {
+    for (let bounce = 0; bounce < 8; bounce++) {
       let t = Infinity;
       let hitType: 'wall' | 'ball' = 'wall';
       let side = '';
@@ -115,10 +118,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         const ball = otherBalls[idx];
         const dx = ball.position.x - currX;
         const dy = ball.position.y - currY;
+        // Dot product to check if ball is in front of the ray
         const b = dx * currRayX + dy * currRayY;
         
         if (b > 0) {
-          const c = dx * dx + dy * dy - (BALL_RADIUS * 2) * (BALL_RADIUS * 2);
+          const c = dx * dx + dy * dy - (currentBallRadius * 2) * (currentBallRadius * 2);
           const disc = b * b - c;
           
           if (disc >= 0) {
@@ -137,19 +141,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       currY += currRayY * t;
       pts.push({ x: currX, y: currY });
 
+      // Stop trajectory right at the ball collision
       if (hitType === 'ball') {
-        // Break trajectory on ball hit to avoid showing false rebound physics
         break;
       }
 
-      currX -= currRayX * 0.01;
-      currY -= currRayY * 0.01;
+      // Small epsilon shift to prevent getting stuck in walls
+      currX -= currRayX * 0.1;
+      currY -= currRayY * 0.1;
 
       if (side === 'left' || side === 'right') currRayX *= -1;
       if (side === 'top' || side === 'bottom') currRayY *= -1;
       
-      currX += currRayX * 0.01;
-      currY += currRayY * 0.01;
+      currX += currRayX * 0.1;
+      currY += currRayY * 0.1;
     }
     return pts;
   };
@@ -233,7 +238,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
     if (gameType === '8ball') {
       // Cue ball
-      const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, BALL_RADIUS, {
+      const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
         restitution: 0.98,
         friction: 0.01,
         frictionAir: 0.008,
@@ -249,9 +254,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       for (let i = 0; i < 5; i++) {
         for (let j = 0; j <= i; j++) {
           const b = Matter.Bodies.circle(
-            startX + i * (BALL_RADIUS * 2),
-            startY - (i * BALL_RADIUS) + (j * BALL_RADIUS * 2),
-            BALL_RADIUS,
+            startX + i * (currentBallRadius * 2),
+            startY - (i * currentBallRadius) + (j * currentBallRadius * 2),
+            currentBallRadius,
             {
               restitution: 0.98,
               friction: 0.01,
@@ -267,7 +272,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     } else {
       // 3ball or 4ball
       config.balls.forEach(ballConfig => {
-        const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, BALL_RADIUS, {
+        const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
           restitution: 0.98,
           friction: 0.01,
           frictionAir: 0.008,
@@ -352,18 +357,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         
         // Shadow
         ctx.beginPath();
-        ctx.ellipse(x + 2, y + 4, BALL_RADIUS, BALL_RADIUS * 0.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + 2, y + 4, currentBallRadius, currentBallRadius * 0.8, 0, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
         ctx.fill();
 
         // Ball Body
         const gradient = ctx.createRadialGradient(
-          x - BALL_RADIUS / 2.5, 
-          y - BALL_RADIUS / 2.5, 
-          BALL_RADIUS / 10, 
+          x - currentBallRadius / 2.5, 
+          y - currentBallRadius / 2.5, 
+          currentBallRadius / 10, 
           x, 
           y, 
-          BALL_RADIUS
+          currentBallRadius
         );
         
         const baseColor = ball.render.fillStyle || '#fff';
@@ -372,7 +377,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         gradient.addColorStop(1, 'rgba(0,0,0,0.4)'); // Darker edge for 3D effect
 
         ctx.beginPath();
-        ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+        ctx.arc(x, y, currentBallRadius, 0, Math.PI * 2);
         ctx.fillStyle = gradient;
         ctx.fill();
       });
@@ -571,10 +576,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       const errorMargin = Math.PI / 180; // 1 degree
       const randomFactor = aiDifficulty === 'beginner' 
-          ? errorMargin * 12 
+          ? errorMargin * 4 
           : aiDifficulty === 'intermediate' 
-              ? errorMargin * 3 
-              : errorMargin * 0.2; // advanced
+              ? errorMargin * 1 
+              : errorMargin * 0.02; // advanced
 
       const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
       
@@ -595,8 +600,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                const distP = Math.hypot(dxP, dyP);
                
                // Ghost ball position for potting into pocket
-               const gx = target.position.x - (dxP / distP) * (BALL_RADIUS * 2);
-               const gy = target.position.y - (dyP / distP) * (BALL_RADIUS * 2);
+               const gx = target.position.x - (dxP / distP) * (currentBallRadius * 2);
+               const gy = target.position.y - (dyP / distP) * (currentBallRadius * 2);
 
                const dxC = gx - cueBall.position.x;
                const dyC = gy - cueBall.position.y;
@@ -608,12 +613,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                let cutAngle = Math.abs(angleToGhost - angleToPocket);
                if (cutAngle > Math.PI) cutAngle = 2 * Math.PI - cutAngle;
 
-               if (cutAngle < Math.PI / 3) {
-                   const score = 1000 - distC - (distP * 1.5) - (cutAngle * 200);
+               // Much stricter cut angle tolerance for better AI
+               if (cutAngle < Math.PI / 2.5) {
+                   // Prefer closer distance and smaller cut angle
+                   const score = 1000 - distC - (distP * 1.2) - (cutAngle * 300);
                    if (score > bestScore) {
                        bestScore = score;
                        bestAngle = angleToGhost;
-                       bestPower = distC + distP > 600 ? 18 : 12;
+                       // Better power scaling based on distance
+                       bestPower = Math.min(20, Math.max(10, (distC + distP) / 30));
                    }
                }
             });
@@ -627,31 +635,74 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               targetAngle = Math.atan2(target.position.y - cueBall.position.y, target.position.x - cueBall.position.x);
           }
         } else {
-          // 3-ball / 4-ball AI: Carom Hit
-          const t1 = targets[Math.floor(Math.random() * targets.length)];
-          const t2 = targets.find(t => t !== t1) || targets[0];
+          // 3-ball / 4-ball AI: Carom Hit aiming
           
-          const angle1 = Math.atan2(t1.position.y - cueBall.position.y, t1.position.x - cueBall.position.x);
-          const angle2 = Math.atan2(t2.position.y - cueBall.position.y, t2.position.x - cueBall.position.x);
-          
-          if (aiDifficulty === 'advanced' && t1 !== t2) {
-              let diff = angle2 - angle1;
-              while(diff < -Math.PI) diff += Math.PI * 2;
-              while(diff > Math.PI) diff -= Math.PI * 2;
-              
-              // Aim slightly off center to carom
-              targetAngle = angle1 + ((diff > 0 ? -1 : 1) * 0.08); 
-              powerAmt = 16;
+          let bestScore = -Infinity;
+          let bestAngle = 0;
+          let bestPower = 15;
+
+          // Find pair of remaining targets
+          for(let i=0; i<targets.length; i++) {
+             for(let j=0; j<targets.length; j++) {
+                if (i===j) continue;
+                const t1 = targets[i];
+                const t2 = targets[j];
+
+                // Calculate angle from cueball to t1
+                const dx1 = t1.position.x - cueBall.position.x;
+                const dy1 = t1.position.y - cueBall.position.y;
+                const dist1 = Math.hypot(dx1, dy1);
+                
+                // Angle from t1 to t2
+                const dx2 = t2.position.x - t1.position.x;
+                const dy2 = t2.position.y - t1.position.y;
+                const dist2 = Math.hypot(dx2, dy2);
+
+                const angle1 = Math.atan2(dy1, dx1);
+                const angle2 = Math.atan2(dy2, dx2);
+
+                let diff = angle2 - angle1;
+                while(diff < -Math.PI) diff += Math.PI * 2;
+                while(diff > Math.PI) diff -= Math.PI * 2;
+                
+                // Advanced carom ghost point shift calculation
+                // For a 90 degree cut, we'd aim at edge. We map the angle difference to an offset ratio.
+                const offsetRatio = Math.max(-1, Math.min(1, diff / (Math.PI / 2.5)));
+                
+                // Vector perpendicular to cue-target1 line
+                const pX = -Math.sin(angle1);
+                const pY = Math.cos(angle1);
+                
+                // Target the ghost ball surface
+                const ghostX = t1.position.x + pX * offsetRatio * (currentBallRadius * 1.5);
+                const ghostY = t1.position.y + pY * offsetRatio * (currentBallRadius * 1.5);
+
+                const dxGhost = ghostX - cueBall.position.x;
+                const dyGhost = ghostY - cueBall.position.y;
+                const angleToGhost = Math.atan2(dyGhost, dxGhost);
+
+                const score = 1000 - dist1 - dist2 - (Math.abs(diff) * 100);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestAngle = angleToGhost;
+                    bestPower = Math.min(20, Math.max(14, (dist1 + dist2) / 30));
+                }
+             }
+          }
+
+          if (bestScore !== -Infinity) {
+              targetAngle = bestAngle;
+              powerAmt = Math.min(bestPower, 20);
           } else {
-              targetAngle = angle1;
-              powerAmt = aiDifficulty === 'beginner' ? 20 : 14;
+              targetAngle = Math.atan2(targets[0].position.y - cueBall.position.y, targets[0].position.x - cueBall.position.x);
           }
         }
       }
 
       // Apply difficulty-based aiming noise
       targetAngle += (Math.random() - 0.5) * randomFactor;
-      forceAmt = (powerAmt / 20) * 0.06 + Math.random() * 0.01;
+      // Precision mapping forceAmt based on powerAmt to match player physics (power * 0.006)
+      forceAmt = powerAmt * 0.006;
 
       setAimAngle(targetAngle);
       setPower(powerAmt);
@@ -794,15 +845,21 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
             >
+            <defs>
+              <marker id="arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="rgba(255,255,255,0.8)" />
+              </marker>
+            </defs>
             {/* Multi-Cushion Trajectory Path */}
             {trajectory.slice(0, -1).map((p, i) => {
               const p2 = trajectory[i + 1];
               // Thickness and opacity decrease as bounces increase
               const strokeWidth = i === 0 ? 2.5 : i === 1 ? 2.0 : i === 2 ? 1.5 : 1.2;
               const strokeDasharray = i === 0 ? "" : i === 1 ? "10,5" : i === 2 ? "8,5" : "6,4";
+              const isLast = i === trajectory.length - 2;
               
               // Fade out based on i and power, but ensure some minimum visibility
-              const baseOpacity = i === 0 ? 0.9 : i === 1 ? 0.75 : i === 2 ? 0.6 : 0.45;
+              const baseOpacity = Math.max(0.2, 0.9 - (i * 0.15));
               const powerFactor = (power / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
               const opacity = baseOpacity * powerFactor;
               
@@ -816,9 +873,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                     stroke={`rgba(255, 255, 255, ${opacity})`}
                     strokeWidth={strokeWidth}
                     strokeDasharray={strokeDasharray}
+                    markerEnd={isLast ? "url(#arrowhead)" : ""}
                   />
                   {/* Small arrowhead/dot at the end of each cushion segment */}
-                  {i < trajectory.length - 1 && (
+                  {i < trajectory.length - 2 && (
                     <circle 
                       cx={p2.x} 
                       cy={p2.y} 
