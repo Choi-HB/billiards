@@ -466,6 +466,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       );
 
       if (!moving && gameStateRef.current === 'moving') {
+        gameStateRef.current = 'idle';
         onTurnEndRef.current?.(scoredThisTurnRef.current);
         setGameState('idle');
         shotEventsRef.current = [];
@@ -490,6 +491,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         x: externalForce.x * 0.5,
         y: externalForce.y * 0.5
       });
+      gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
     }
@@ -553,6 +555,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
+      gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
       setPower(0);
@@ -733,6 +736,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         
         soundManager.playCueHit(forceAmt * 200);
         Matter.Body.applyForce(cueBall, cueBall.position, force);
+        gameStateRef.current = 'moving';
         setGameState('moving');
         scoredThisTurnRef.current = false;
         setPower(0);
