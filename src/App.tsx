@@ -80,15 +80,25 @@ export default function App() {
     }
 
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
-      const matchPoints = gameType === '8ball' ? 1 : points;
-      if (currentTurn === 'player') {
-        setPlayerGameScore(prev => prev + matchPoints);
+      if (gameType === '8ball') {
+        if (currentTurn === 'player') {
+          setPlayerGameScore(prev => Math.min(7, prev + 1));
+        } else {
+          setAiGameScore(prev => Math.min(7, prev + 1));
+        }
       } else {
-        setAiGameScore(prev => prev + matchPoints);
+        if (currentTurn === 'player') {
+          setPlayerGameScore(prev => prev + points);
+        } else {
+          setAiGameScore(prev => prev + points);
+        }
       }
     } else {
-      const normalPoints = gameType === '8ball' ? 1 : points;
-      setScore(prev => prev + normalPoints);
+      if (gameType === '8ball') {
+        setScore(prev => Math.min(7, prev + 1));
+      } else {
+        setScore(prev => prev + points);
+      }
       setConsecutiveScore(prev => prev + 1);
     }
   }, [mode, aiMatchActive, currentTurn, matchResult, gameType, playerGameScore, aiGameScore, score]);
@@ -129,7 +139,12 @@ export default function App() {
   // AI Match Logic: End Match
   useEffect(() => {
     if (mode !== 'aimatch' || !aiMatchActive) return;
-    const targetScore = gameType === '8ball' ? 8 : 10;
+    
+    // In 8-ball, the win/loss condition is strictly determined by sinking the 8-ball in handleScore.
+    // So we skip auto-win based just on point values here.
+    if (gameType === '8ball') return;
+
+    const targetScore = 10; // For 3ball and 4ball
     
     if (playerGameScore >= targetScore) {
       setMatchResult('win');
@@ -227,7 +242,7 @@ export default function App() {
             {mode === 'aimatch' ? (
               <div className="flex flex-col gap-4">
                 <div className="flex justify-between bg-[var(--bg-color)] p-3 rounded border border-white/10">
-                  <StatGroup label="Target" value={gameType === '8ball' ? '8 Balls' : '10 Pts'} />
+                  <StatGroup label="Target" value={gameType === '8ball' ? '8번 볼(8)' : '10 Pts'} />
                   <StatGroup label="Turn" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} />
                 </div>
                 <div className="flex justify-between items-center text-center">

@@ -44,7 +44,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
   const [isRotated, setIsRotated] = useState(false);
-  const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number }>({ show: false, points: 0, id: 0 });
+  const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number, text?: string }>({ show: false, points: 0, id: 0 });
   const [isAiAiming, setIsAiAiming] = useState(false);
   
   const currentBallRadius = gameType === '8ball' ? POCKET_BALL_RADIUS : CAROM_BALL_RADIUS;
@@ -259,10 +259,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       const startX = 480;
       const startY = TABLE_HEIGHT / 2;
       let ballIdx = 1;
+      let rackPositionIndex = 0;
       for (let i = 0; i < 5; i++) {
         for (let j = 0; j <= i; j++) {
+          let assignedIdx = ballIdx;
+          // In standard 8-ball, the 8-ball is in the middle of the 3rd row (index 4 in 0-based layout: 0; 1,2; 3,4,5 => 4th)
+          // i=2, j=1 is the middle ball
+          if (i === 2 && j === 1) {
+             assignedIdx = 8;
+          } else if (ballIdx === 8) {
+             assignedIdx = 15; // Swap out the one that would have been 8
+          }
           const b = Matter.Bodies.circle(
-            startX + i * (currentBallRadius * 2),
+            startX + i * (currentBallRadius * 1.98), // Slightly tighter to ensure touching
             startY - (i * currentBallRadius) + (j * currentBallRadius * 2),
             currentBallRadius,
             {
@@ -270,12 +279,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               friction: ballFriction,
               frictionStatic: 0,
               frictionAir: 0.008,
-              label: `ball-${ballIdx}`,
-              render: { fillStyle: BALL_COLORS[ballIdx % BALL_COLORS.length] }
+              label: `ball-${assignedIdx}`,
+              render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[assignedIdx % BALL_COLORS.length] }
             }
           );
           balls.push(b);
           ballIdx++;
+          rackPositionIndex++;
         }
       }
     } else {
@@ -441,6 +451,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 soundManager.playPocketDrop();
                 Matter.Body.setPosition(ball, { x: 200, y: TABLE_HEIGHT / 2 });
                 Matter.Body.setVelocity(ball, { x: 0, y: 0 });
+                setScorePopup(prev => ({ show: true, points: 0, text: "파울! (흰 공 포켓)", id: prev.id + 1 }));
               } else if (ball.render.visible !== false) {
                 soundManager.playPocketDrop();
                 ball.render.visible = false;
@@ -449,9 +460,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 
                 // 8-ball scoring
                 const points = 1;
+                const ballNum = parseInt(ball.label.split('-')[1]) || 1;
+                const isBlack = ballNum === 8;
+                const popupText = isBlack ? "★ 8번 블랙볼! ★" : `목적구 포켓! (${ballNum}번)`;
+
                 onScoreRef.current?.(points, ball.label);
                 scoredThisTurnRef.current = true;
-                setScorePopup(prev => ({ show: true, points, id: prev.id + 1 }));
+                setScorePopup(prev => ({ show: true, points, text: popupText, id: prev.id + 1 }));
               }
             }
           });
@@ -786,9 +801,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               exit={{ opacity: 0, y: -50, scale: 1.2 }}
               className="absolute inset-0 m-auto flex flex-col items-center justify-center pointer-events-none z-[150]"
             >
-              <div className="bg-black/90 text-[var(--accent-neon)] px-12 py-8 rounded-3xl border border-[var(--accent-neon)] shadow-[0_0_50px_rgba(34,197,94,0.4)] flex flex-col items-center backdrop-blur-sm">
-                <span className="text-3xl font-bold mb-3 tracking-widest shadow-black drop-shadow-md">점수</span>
-                <span className="text-7xl font-black italic shadow-black drop-shadow-lg">+{scorePopup.points}</span>
+              <div className="bg-black/90 text-[var(--accent-neon)] px-12 py-8 rounded-3xl border border-[var(--accent-neon)] shadow-[0_0_50px_rgba(34,197,94,0.4)] flex flex-col items-center backdrop-blur-sm whitespace-nowrap">
+                {scorePopup.text ? (
+                  <span className="text-4xl md:text-5xl font-black shadow-black drop-shadow-md text-yellow-300">
+                    {scorePopup.text}
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-3xl font-bold mb-3 tracking-widest shadow-black drop-shadow-md">점수</span>
+                    <span className="text-7xl font-black italic shadow-black drop-shadow-lg">+{scorePopup.points}</span>
+                  </>
+                )}
               </div>
             </motion.div>
           )}
