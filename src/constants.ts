@@ -4,7 +4,7 @@ export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
 export const FRICTION = 0.0077; // Increased to 0.0077 as requested
-export const WALL_BOUNCE = 0.98; // Adjusted to 0.98 as requested
+export const WALL_BOUNCE = 0.95; // Adjusted to 0.95 as requested
 export const MAX_POWER = 80; // High power capacity maintained
 
 export const BALL_COLORS = [

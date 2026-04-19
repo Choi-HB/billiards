@@ -246,7 +246,7 @@ export default function App() {
   }, [gameType, mode, aiDifficulty, handleReset]);
 
   return (
-    <div className="h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
+    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
       {/* Header */}
       <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full">
         <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
@@ -414,10 +414,10 @@ export default function App() {
             </div>
           </main>
         ) : (
-          <main className={`flex-1 p-3 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-4 lg:gap-5 relative overflow-hidden select-none transition-all duration-500`}>
+          <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
             
-            {/* Top Game Navigation Bar */}
-            <div className={`col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar shrink-0`}>
+            {/* Top Game Navigation Bar (Mobile Horizontal, Desktop can be here too) */}
+            <div className={`col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar`}>
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton 
                   label="3구" 
@@ -473,7 +473,7 @@ export default function App() {
             </div>
 
             {/* AI Camera Monitor - Order 2 on Mobile */}
-          <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0 overflow-y-auto no-scrollbar`}>
+          <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               AI 카메라 모니터
             </div>
@@ -541,8 +541,8 @@ export default function App() {
             </div>
           </aside>
 
-        {/* Center: Table area */}
-        <div className={`flex flex-col items-center justify-start order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} w-full h-full min-h-0 overflow-hidden touch-none`}>
+        {/* Center: Table - Order 1 on Mobile (Top) */}
+        <div className={`flex flex-col items-center justify-center order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -550,7 +550,7 @@ export default function App() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="w-full h-full flex-grow overflow-y-auto no-scrollbar py-4"
+                className="w-full"
               >
                 <div className="mb-8 text-center max-w-2xl mx-auto">
                   <h2 className="text-3xl font-bold mb-2">당구의 과학을 배우세요</h2>
@@ -564,7 +564,7 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.05 }}
-                className="w-full h-full grid place-items-center relative"
+                className="w-full flex flex-col items-center relative"
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
@@ -754,7 +754,7 @@ export default function App() {
         )}
 
           {/* Game Control Panel - Order 1 on Mobile (Side Panel logic relocated partly to bar) */}
-          <aside className={`panel p-5 flex flex-col gap-5 order-5 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0 overflow-y-auto no-scrollbar`}>
+          <aside className={`panel p-5 flex flex-col gap-5 order-5 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               물리 제어 파라미터
             </div>

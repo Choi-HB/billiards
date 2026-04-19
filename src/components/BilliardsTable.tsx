@@ -272,23 +272,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     } else {
       setIsRotated(false);
       const containerWidth = containerRef.current.offsetWidth;
-      // Force 2:1 aspect ratio based on table constants (TABLE_WIDTH:TABLE_HEIGHT)
-      const containerHeight = containerWidth * (TABLE_HEIGHT / TABLE_WIDTH);
-      
-      const scaleX = containerWidth / fullTableWidth;
-      const scaleY = containerHeight / fullTableHeight;
-      
-      // Use the smaller scale to fit
-      setScale(Math.min(scaleX, scaleY));
+      setScale(Math.min(containerWidth / fullTableWidth, 1));
     }
   };
 
   useEffect(() => {
-    const observer = new ResizeObserver(handleResize);
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-    return () => observer.disconnect();
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, [isExpanded]);
 
   useEffect(() => {
