@@ -89,13 +89,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     let currY = cueBall.position.y;
     
     // Use physics-equivalent speeds for better path matching
-    const launchSpeed = (0.05 + (power / MAX_POWER) * 0.15) * 120; // Scale to match visual speed
-    let currVX = Math.cos(targetAngle) * launchSpeed;
-    let currVY = Math.sin(targetAngle) * launchSpeed;
+    let currentSpeed = (0.05 + (power / MAX_POWER) * 0.15) * 120; // Scale to match visual speed
+    let currVX = Math.cos(targetAngle) * currentSpeed;
+    let currVY = Math.sin(targetAngle) * currentSpeed;
     
     // Initial spin angular velocity
-    // Hit RIGHT side (userSpin > 0) -> Counter-Clockwise rotation (-) in standard top-down physics
-    let currentSpin = -userSpin * 0.3;
+    // Standard mapping: Right English (+userSpin) results in Rightward deflection on cushions.
+    let currentSpin = userSpin * 0.6;
 
     const minX = currentBallRadius;
     const maxX = TABLE_WIDTH - currentBallRadius;
@@ -117,18 +117,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       if (currRayX > 0.0001) {
         const tX = (maxX - currX) / currRayX;
-        if (tX > 0.01 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
+        if (tX > 0.001 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
       } else if (currRayX < -0.0001) {
         const tX = (minX - currX) / currRayX;
-        if (tX > 0.01 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
+        if (tX > 0.001 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
       }
 
       if (currRayY > 0.0001) {
         const tY = (maxY - currY) / currRayY;
-        if (tY > 0.01 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
+        if (tY > 0.001 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
       } else if (currRayY < -0.0001) {
         const tY = (minY - currY) / currRayY;
-        if (tY > 0.01 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
+        if (tY > 0.001 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
       }
 
       for (let idx = 0; idx < otherBalls.length; idx++) {
@@ -142,7 +142,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           const disc = b * b - c;
           if (disc >= 0) {
             const tBall = b - Math.sqrt(disc);
-            if (tBall > 0.01 && tBall < t) {
+            if (tBall > 0.001 && tBall < t) {
               t = tBall;
               hitType = 'ball';
             }
@@ -152,46 +152,67 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       if (t === Infinity) break;
 
+      // Apply rolling friction along the predicted segment
+      const steps = t / Math.max(1, currentSpeed);
+      const speedFactor = Math.pow(1 - FRICTION, steps);
+      currentSpeed *= speedFactor;
+      
+      // Stop prediction if speed drops too low
+      if (currentSpeed < 0.2) {
+         const stopSteps = Math.log(0.1 / (currentSpeed / speedFactor)) / Math.log(1 - FRICTION);
+         const stopDist = stopSteps * (currentSpeed / speedFactor);
+         currX += currRayX * Math.min(t, stopDist);
+         currY += currRayY * Math.min(t, stopDist);
+         pts.push({ x: currX, y: currY });
+         break;
+      }
+
       currX += currRayX * t;
       currY += currRayY * t;
       pts.push({ x: currX, y: currY });
 
       if (hitType === 'ball') {
         // Simple ball reflection for guide line
-        const ball = otherBalls.find(b => Math.hypot(b.position.x - currX, b.position.y - currY) < currentBallRadius * 2.1);
+        const ball = otherBalls.find(b => Math.hypot(b.position.x - currX, b.position.y - currY) < currentBallRadius * 2.2);
         if (ball) {
           const normalX = (currX - ball.position.x) / (currentBallRadius * 2);
           const normalY = (currY - ball.position.y) / (currentBallRadius * 2);
-          const dot = currVX * normalX + currVY * normalY;
-          currVX = currVX - 2 * dot * normalX;
-          currVY = currVY - 2 * dot * normalY;
+          const dot = (currRayX * currentSpeed) * normalX + (currRayY * currentSpeed) * normalY;
+          currVX = (currRayX * currentSpeed) - 2 * dot * normalX;
+          currVY = (currRayY * currentSpeed) - 2 * dot * normalY;
+          // Energy loss on collision
+          currentSpeed = Math.hypot(currVX, currVY) * 0.9;
         }
         if (gameType === '8ball') break; // Only 1 ball bounce in 8-ball guide
       } else {
         // Wall Bounce with Spin
         let wallNormal = { x: 0, y: 0 };
-        if (side === 'left') { wallNormal = { x: 1, y: 0 }; currVX = Math.abs(currVX) * WALL_BOUNCE; }
-        else if (side === 'right') { wallNormal = { x: -1, y: 0 }; currVX = -Math.abs(currVX) * WALL_BOUNCE; }
-        else if (side === 'top') { wallNormal = { x: 0, y: 1 }; currVY = Math.abs(currVY) * WALL_BOUNCE; }
-        else if (side === 'bottom') { wallNormal = { x: 0, y: -1 }; currVY = -Math.abs(currVY) * WALL_BOUNCE; }
+        if (side === 'left') { wallNormal = { x: 1, y: 0 }; currVX = Math.abs(currRayX * currentSpeed) * WALL_BOUNCE; currVY = currRayY * currentSpeed; }
+        else if (side === 'right') { wallNormal = { x: -1, y: 0 }; currVX = -Math.abs(currRayX * currentSpeed) * WALL_BOUNCE; currVY = currRayY * currentSpeed; }
+        else if (side === 'top') { wallNormal = { x: 0, y: 1 }; currVY = Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
+        else if (side === 'bottom') { wallNormal = { x: 0, y: -1 }; currVY = -Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
 
-        // Transfer spin to linear velocity (matching exactly physics logic at line 273)
+        // Transfer spin to linear velocity (matching exactly physics logic)
         if (Math.abs(currentSpin) > 0.005) {
           const tangentX = wallNormal.y;
           const tangentY = -wallNormal.x;
-          const spinEffect = currentSpin * 25.0; 
+          
+          // Speed-dependent spin effect to match new physics logic
+          const baseEffect = 0.35;
+          const spinEffect = currentSpin * baseEffect * currentSpeed; 
           
           currVX += tangentX * spinEffect;
           currVY += tangentY * spinEffect;
           
           // Spin decay on bounce
-          currentSpin *= 0.9;
+          currentSpin *= 0.85;
         }
+        currentSpeed = Math.hypot(currVX, currVY);
       }
 
       // Small epsilon shift
-      currX += (currVX / Math.hypot(currVX, currVY)) * 0.1;
-      currY += (currVY / Math.hypot(currVX, currVY)) * 0.1;
+      currX += (currVX / Math.max(0.1, currentSpeed)) * 0.1;
+      currY += (currVY / Math.max(0.1, currentSpeed)) * 0.1;
     }
     return pts;
   };
@@ -257,20 +278,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.05, // Reduced friction to prevent energy loss on cushion hit without spin
+      friction: 0, // Set to 0 to prevent redundant/conflicting friction-based spin logic
       frictionStatic: 0, 
       restitution: WALL_BOUNCE, 
       render: { visible: false } 
     };
     const walls = [
       // Top
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall' }),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-top' }),
       // Bottom
-      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall' }),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-bottom' }),
       // Left
-      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall' }),
+      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall-left' }),
       // Right
-      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall' }),
+      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT, { ...wallOptions, label: 'wall-right' }),
     ];
 
     // Balls
@@ -358,8 +379,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         }
 
         // --- 1. WALL COLLISION (Spin & Sound) ---
-        if (bodyA.label === 'wall' || bodyB.label === 'wall') {
-          const ball = bodyA.label === 'wall' ? bodyB : bodyA;
+        if (bodyA.label.startsWith('wall') || bodyB.label.startsWith('wall')) {
+          const ball = bodyA.label.startsWith('wall') ? bodyB : bodyA;
+          const wall = bodyA.label.startsWith('wall') ? bodyA : bodyB;
           
           soundManager.playWall(combinedVelocity);
 
@@ -371,30 +393,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           // Apply English/Spin (시네루) physics
           const spinValue = ball.angularVelocity || 0;
           if (Math.abs(spinValue) > 0.005) {
-                let wallNormal = pair.collision.normal;
+                let wallNormal = { x: 0, y: 0 };
+                if (wall.label === 'wall-left') wallNormal = { x: 1, y: 0 };
+                else if (wall.label === 'wall-right') wallNormal = { x: -1, y: 0 };
+                else if (wall.label === 'wall-top') wallNormal = { x: 0, y: 1 };
+                else if (wall.label === 'wall-bottom') wallNormal = { x: 0, y: -1 };
 
-                // Ensure normal points INTO the table for consistent tangent calculation
-                if (bodyB.label === 'wall') {
-                    wallNormal = Matter.Vector.neg(wallNormal);
+                if (wallNormal.x !== 0 || wallNormal.y !== 0) {
+                  const tangentX = wallNormal.y;
+                  const tangentY = -wallNormal.x;
+                  
+                  // Refined spin contribution: use a fraction of current speed
+                  // This prevents low-power shots from accelerating unnaturally
+                  const ballSpeed = Math.hypot(ball.velocity.x, ball.velocity.y);
+                  const baseEffect = 0.35; // 35% of energy can be diverted by max spin
+                  const spinEffect = spinValue * baseEffect * ballSpeed;
+                  
+                  Matter.Body.setVelocity(ball, {
+                      x: ball.velocity.x + tangentX * spinEffect,
+                      y: ball.velocity.y + tangentY * spinEffect
+                  });
+                  
+                  // Spin decay on cushion hit
+                  Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.85);
                 }
-                
-                // Spin-induced friction shift (English recoil)
-                // Tangent is perpendicular to normal (rotate 90 deg clockwise)
-                const tangentX = wallNormal.y;
-                const tangentY = -wallNormal.x;
-                
-                // multiplier for the side-kick effect strength
-                const spinEffect = spinValue * 25.0; 
-                
-                Matter.Body.setVelocity(ball, {
-                    x: ball.velocity.x + tangentX * spinEffect,
-                    y: ball.velocity.y + tangentY * spinEffect
-                });
-                
-                // Spin decay on cushion hit
-                Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.9);
           }
-          return;
         }
 
         // --- 2. BALL COLLISION (Scoring & sound) ---
@@ -464,6 +487,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         ctx.arc(x, y, currentBallRadius, 0, Math.PI * 2);
         ctx.fillStyle = gradient;
         ctx.fill();
+
+        // Ready indicator for cue ball when idle
+        if (gameStateRef.current === 'idle' && (ball.label === 'cue-ball' || (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai' && ball.label === 'ball-yellow'))) {
+           ctx.save();
+           ctx.beginPath();
+           ctx.arc(x, y, currentBallRadius + 4, 0, Math.PI * 2);
+           ctx.strokeStyle = '#22c55e';
+           ctx.lineWidth = 2;
+           ctx.setLineDash([5, 5]);
+           ctx.lineDashOffset = Date.now() / 50;
+           ctx.stroke();
+           
+           // Pulse effect
+           const pulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+           ctx.globalAlpha = pulse * 0.5;
+           ctx.shadowBlur = 15;
+           ctx.shadowColor = '#22c55e';
+           ctx.stroke();
+           ctx.restore();
+        }
       });
 
       // Check continuous scoring during movement
@@ -668,10 +711,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       };
       
       // Calculate spin (시네루) based on user selection + light random variation
-      // Real pool hit on RIGHT side (userSpin > 0) results in Counter-Clockwise rotation (Negative in Matter.js)
-      const spinFromUser = -userSpin * 0.3; 
+      // Consistent with trajectory prediction: Right on controller = Right English
+      const baseSpin = userSpin * 0.6;
       const randomDrift = (Math.random() - 0.5) * 0.04 * (power / MAX_POWER);
-      const sideSpin = spinFromUser + randomDrift;
+      const sideSpin = baseSpin + randomDrift;
       
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -687,13 +730,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     if (isDragging) {
       window.addEventListener('pointermove', handleGlobalPointerMove);
       window.addEventListener('pointerup', handleGlobalPointerUp);
+      
+      // Initial calculation if we just started dragging
+      const cueBall = getActiveCueBall();
+      if (cueBall) {
+        const pts = calculateTrajectoryPoints(cueBall, aimAngle);
+        setTrajectory(pts);
+      }
     }
 
     return () => {
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [isDragging, aimAngle, power, onAimUpdate]);
+  }, [isDragging, aimAngle, power, onAimUpdate, userSpin]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (gameState !== 'idle' || currentTurn === 'ai') return;
