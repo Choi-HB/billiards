@@ -1026,6 +1026,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             onPointerDown={handlePointerDown}
           />
 
+          {/* Active Ball Indicator (Ready to shoot signal) */}
+          {gameState === 'idle' && getActiveCueBall() && (currentTurn === 'player' || mode !== 'aimatch') && (
+            <svg 
+              className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
+              style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+            >
+              <motion.circle
+                cx={getActiveCueBall()!.position.x}
+                cy={getActiveCueBall()!.position.y}
+                r={currentBallRadius * 2.5}
+                fill="none"
+                stroke={currentTurn === 'ai' ? "rgba(255, 68, 68, 0.5)" : "rgba(0, 255, 157, 0.5)"}
+                strokeWidth="2"
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ 
+                  scale: [1, 1.4], 
+                  opacity: [0.5, 0] 
+                }}
+                transition={{ 
+                  duration: 2, 
+                  repeat: Infinity,
+                  ease: "easeOut" 
+                }}
+              />
+              <motion.circle
+                cx={getActiveCueBall()!.position.x}
+                cy={getActiveCueBall()!.position.y}
+                r={currentBallRadius + 4}
+                fill="none"
+                stroke={currentTurn === 'ai' ? "rgba(255, 68, 68, 0.8)" : "rgba(0, 255, 157, 0.8)"}
+                strokeWidth="2"
+                animate={{ opacity: [0.4, 1, 0.4] }}
+                transition={{ duration: 1.5, repeat: Infinity }}
+              />
+            </svg>
+          )}
+
           {/* Prediction Lines */}
           {(isDragging || isAiAiming) && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
