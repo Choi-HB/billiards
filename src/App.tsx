@@ -384,17 +384,8 @@ export default function App() {
           <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
           {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
-            <div className="flex items-center justify-between border-b border-[var(--accent-neon)]/20 pb-2">
-              <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider">
-                AI 카메라 모니터
-              </div>
-              <button 
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="text-[var(--text-secondary)] hover:text-[var(--accent-neon)] transition-all p-1"
-                title={isExpanded ? "축소" : "전체화면"}
-              >
-                {isExpanded ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-              </button>
+            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+              AI 카메라 모니터
             </div>
             
             <AIControl onGesture={handleAIGesture} />

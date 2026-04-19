@@ -269,11 +269,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                     // If spin is CW (>0), we want a Rightward push on Top wall.
                     // So push = Normal_rotated_90_CW * spinValue
                     
-                    const spinEffect = spinValue * 12.0; // Stronger "시네루" effect
-                    
                     // Rotate normal 90 degrees clockwise to get spin direction tangent
                     const tangentX = wallNormal.y;
                     const tangentY = -wallNormal.x;
+                    
+                    const spinEffect = spinValue * 22.0; // Increased 시네루 effect (from 12.0 to 22.0)
                     
                     Matter.Body.setVelocity(ball, {
                         x: ball.velocity.x + tangentX * spinEffect,
@@ -281,7 +281,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                     });
                     
                     // Grip friction: reduce spin slightly upon hitting cushion
-                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.4);
+                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.55); // Keep more spin (from 0.4 to 0.55)
                 }
             }
           });
@@ -648,9 +648,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       };
       
       // Calculate spin (시네루) based on mouse position relative to ball center could be complex
-      // For now, let's derive a simple spin from power and randomized "accidental" spin
-      // or just add a bit of spin based on drag speed
-      const sideSpin = (Math.random() - 0.5) * 0.12 * (power / 25);
+      // Increased randomized spin for more dramatic physical reactions
+      const sideSpin = (Math.random() - 0.5) * 0.25 * (power / 25);
       
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -870,9 +869,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         // AI Spin Strategy: Advanced AI uses more spin (English)
         let aiSpin = 0;
         if (aiDifficulty === 'advanced') {
-            aiSpin = (Math.random() - 0.5) * 0.3; // Advanced players use heavy spin
+            aiSpin = (Math.random() - 0.5) * 0.45; // Increased spin for advanced AI
         } else if (aiDifficulty === 'intermediate') {
-            aiSpin = (Math.random() - 0.5) * 0.15;
+            aiSpin = (Math.random() - 0.5) * 0.25;
         }
 
         soundManager.playCueHit(forceAmt * 200);
@@ -913,8 +912,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
           className="absolute z-[100] w-[36px] h-[36px] flex items-center justify-center text-white/40 hover:text-white transition-all bg-black/40 hover:bg-black/60 rounded-sm outline-none cursor-pointer"
           style={{
-            bottom: 4, 
-            right: 4,
+            ...(isRotated ? { top: 8, right: 8 } : { bottom: 8, right: 8 }),
             transform: isRotated ? 'rotate(-90deg)' : 'none'
           }}
           title={isExpanded ? "축소" : "전체화면"}
