@@ -26,6 +26,7 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
 import TheorySection from './components/TheorySection';
+import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
 import { soundManager } from './lib/sound';
 
@@ -383,7 +384,64 @@ export default function App() {
           </main>
         ) : (
           <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
-          {/* AI Camera Monitor - Order 2 on Mobile */}
+            
+            {/* Top Game Navigation Bar (Mobile Horizontal, Desktop can be here too) */}
+            <div className={`col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar`}>
+              <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
+                <GameTypeButton 
+                  label="3구" 
+                  active={gameType === '3ball'} 
+                  onClick={() => setGameType('3ball')} 
+                />
+                <GameTypeButton 
+                  label="4구" 
+                  active={gameType === '4ball'} 
+                  onClick={() => setGameType('4ball')} 
+                />
+                <GameTypeButton 
+                  label="포켓볼" 
+                  active={gameType === '8ball'} 
+                  onClick={() => setGameType('8ball')} 
+                />
+              </div>
+
+              {mode === 'aimatch' && (
+                <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
+                  <GameTypeButton label="초급" active={aiDifficulty === 'beginner'} onClick={() => setAiDifficulty('beginner')} />
+                  <GameTypeButton label="중급" active={aiDifficulty === 'intermediate'} onClick={() => setAiDifficulty('intermediate')} />
+                  <GameTypeButton label="고급" active={aiDifficulty === 'advanced'} onClick={() => setAiDifficulty('advanced')} />
+                </div>
+              )}
+
+              <div className="flex gap-2 ml-auto shrink-0">
+                {mode === 'aimatch' && !aiMatchActive && (
+                  <button 
+                    onClick={() => { 
+                      setAiMatchActive(true); 
+                      setPlayerGameScore(0);
+                      setAiGameScore(0);
+                      setMatchStartTime(Date.now());
+                      setElapsedScanTime(0);
+                      setFinalMatchTime(null);
+                      setCurrentTurn('player');
+                      setMatchResult(null);
+                      setResetKey(k => k + 1); 
+                    }} 
+                    className="px-4 py-2 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-[11px] font-bold rounded uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
+                  >
+                    AI 매치 시작
+                  </button>
+                )}
+                <button 
+                  onClick={handleReset}
+                  className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[11px] font-bold rounded uppercase tracking-widest transition-all shrink-0"
+                >
+                  초기화
+                </button>
+              </div>
+            </div>
+
+            {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               AI 카메라 모니터
@@ -662,108 +720,24 @@ export default function App() {
           </div>
         )}
 
-          {/* Game Modes Panel - Order 5 on Mobile (Bottom) */}
-          <aside className={`panel p-5 flex flex-col gap-4 order-5 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
+          {/* Game Control Panel - Order 1 on Mobile (Side Panel logic relocated partly to bar) */}
+          <aside className={`panel p-5 flex flex-col gap-5 order-5 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
-              게임 모드 선택
-            </div>
-            <div className="flex flex-col gap-2">
-              <GameTypeButton 
-                label="3구 (3-Ball)" 
-                active={gameType === '3ball'} 
-                onClick={() => setGameType('3ball')} 
-              />
-              <GameTypeButton 
-                label="4구 (4-Ball)" 
-                active={gameType === '4ball'} 
-                onClick={() => setGameType('4ball')} 
-              />
-              <GameTypeButton 
-                label="포켓볼 (Pocket-ball)" 
-                active={gameType === '8ball'} 
-                onClick={() => setGameType('8ball')} 
-              />
-            </div>
-
-            {mode === 'aimatch' && (
-              <>
-                <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
-                  AI 난이도 (Difficulty)
-                </div>
-                <div className="flex flex-col gap-2">
-                  <GameTypeButton label="초급 (Beginner)" active={aiDifficulty === 'beginner'} onClick={() => setAiDifficulty('beginner')} />
-                  <GameTypeButton label="중급 (Intermediate)" active={aiDifficulty === 'intermediate'} onClick={() => setAiDifficulty('intermediate')} />
-                  <GameTypeButton label="고급 (Advanced)" active={aiDifficulty === 'advanced'} onClick={() => setAiDifficulty('advanced')} />
-                </div>
-                {!aiMatchActive ? (
-                  <button 
-                    onClick={() => { 
-                      setAiMatchActive(true); 
-                      setPlayerGameScore(0);
-                      setAiGameScore(0);
-                      setMatchStartTime(Date.now());
-                      setElapsedScanTime(0);
-                      setFinalMatchTime(null);
-                      setCurrentTurn('player');
-                      setMatchResult(null);
-                      setResetKey(k => k + 1); 
-                    }} 
-                    className="mt-2 w-full py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-[12px] font-bold rounded uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
-                  >
-                    AI와 매치 시작!
-                  </button>
-                ) : (
-                  <button 
-                    onClick={() => { 
-                      setAiMatchActive(false); 
-                      setCurrentTurn('player');
-                      handleReset(); 
-                    }} 
-                    className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 border border-red-500/50 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
-                  >
-                    매치 포기
-                  </button>
-                )}
-              </>
-            )}
-
-            <button 
-              onClick={handleReset}
-              className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 text-[10px] font-bold rounded uppercase tracking-widest transition-all"
-            >
-              테이블 초기화 (Reset)
-            </button>
-
-            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
               물리 제어 파라미터
             </div>
             
-            <div className="flex flex-col gap-2 mt-2">
-              <div className="flex justify-between items-center text-[10px] text-[var(--text-secondary)] uppercase">
-                <span>시네루 (Spin)</span>
-                <span className={userSpin === 0 ? 'text-white' : 'text-[var(--accent-neon)]'}>
-                  {userSpin === 0 ? '무회전' : userSpin > 0 ? `우측 ${Math.abs(Math.round(userSpin * 100))}%` : `좌측 ${Math.abs(Math.round(userSpin * 100))}%`}
-                </span>
+            <div className="py-4">
+              <div className="text-[11px] text-[var(--text-secondary)] uppercase font-bold mb-4 flex items-center gap-2">
+                <Target className="w-4 h-4 text-[var(--accent-neon)]" />
+                SHOCK POINT (SPIN)
               </div>
-              <input 
-                type="range" 
-                min="-1" 
-                max="1" 
-                step="0.05"
-                value={userSpin}
-                onChange={(e) => setUserSpin(parseFloat(e.target.value))}
-                className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
-              />
-              <div className="flex justify-between text-[8px] text-[var(--text-secondary)] font-mono">
-                <span>LEFT</span>
-                <span>CENTER</span>
-                <span>RIGHT</span>
-              </div>
+              <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
 
-            <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
-            <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
-            <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
+            <div className="space-y-3">
+              <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
+              <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
+            </div>
 
             {aiMatchActive && !matchResult && (
               <div className="mt-4 p-4 bg-white/5 rounded-lg border border-[var(--accent-neon)]/30 animate-pulse">
@@ -819,10 +793,10 @@ function GameTypeButton({ label, active, onClick }: { label: string, active: boo
   return (
     <button 
       onClick={onClick}
-      className={`w-full px-3 py-2 rounded text-left text-xs font-bold transition-all border ${
+      className={`px-4 py-2 text-xs font-black uppercase tracking-widest transition-all rounded-md shrink-0 ${
         active 
-          ? 'bg-[var(--accent-neon)]/10 border-[var(--accent-neon)] text-[var(--accent-neon)]' 
-          : 'bg-white/5 border-transparent text-[var(--text-secondary)] hover:bg-white/10'
+          ? 'bg-[var(--accent-neon)] text-black shadow-[0_0_15px_rgba(0,255,204,0.4)] scale-105 z-10' 
+          : 'bg-white/5 text-[var(--text-secondary)] hover:bg-white/10 hover:text-white'
       }`}
     >
       {label}
