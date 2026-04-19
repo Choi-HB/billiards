@@ -542,7 +542,7 @@ export default function App() {
           </aside>
 
         {/* Center: Table area */}
-        <div className={`flex flex-col items-center justify-center order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden min-h-0 flex-1 touch-none`}>
+        <div className={`flex flex-col items-center justify-start order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} w-full h-full min-h-0 overflow-hidden touch-none`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -550,7 +550,7 @@ export default function App() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="w-full h-full overflow-y-auto no-scrollbar py-4"
+                className="w-full h-full flex-grow overflow-y-auto no-scrollbar py-4"
               >
                 <div className="mb-8 text-center max-w-2xl mx-auto">
                   <h2 className="text-3xl font-bold mb-2">당구의 과학을 배우세요</h2>
@@ -564,7 +564,7 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.05 }}
-                className="w-full h-full flex flex-col items-center justify-center relative min-h-0"
+                className="w-full h-full flex flex-col items-center justify-start relative"
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
