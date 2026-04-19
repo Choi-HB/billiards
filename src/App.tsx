@@ -118,16 +118,16 @@ export default function App() {
         }
       } else {
         if (currentTurn === 'player') {
-          setPlayerGameScore(prev => Math.max(0, prev + points));
+          setPlayerGameScore(prev => prev + points);
         } else {
-          setAiGameScore(prev => Math.max(0, prev + points));
+          setAiGameScore(prev => prev + points);
         }
       }
     } else {
       if (gameType === '8ball') {
         setScore(prev => Math.min(7, prev + 1));
       } else {
-        setScore(prev => Math.max(0, prev + points));
+        setScore(prev => prev + points);
       }
       setConsecutiveScore(prev => prev + 1);
     }

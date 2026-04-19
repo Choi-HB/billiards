@@ -435,20 +435,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           const hitRed1 = hitBalls.includes('ball-red-1');
           const hitRed2 = hitBalls.includes('ball-red-2');
           
-          // Check for foul: if first ball hit was opponent
+          // Check for foul: if ANY ball hit was opponent (not just first)
           const currentCueLabel = (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai') ? 'ball-yellow' : 'cue-ball';
           const opponentLabel = currentCueLabel === 'cue-ball' ? 'ball-yellow' : 'cue-ball';
           
-          const hitOpponentFirst = events.length > 0 && events[0].label === opponentLabel;
+          const hitOpponentAnytime = hitBalls.includes(opponentLabel);
           
-          if (hitOpponentFirst && !scoredThisTurnRef.current) {
+          if (hitOpponentAnytime && !scoredThisTurnRef.current) {
              scoredThisTurnRef.current = true;
              isFoulThisTurnRef.current = true; // Mark as foul to end turn
              onScoreRef.current?.(-1); // Deduct point for fouling (Paking)
-             setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 먼저 타격)", id: prev.id + 1 }));
+             setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 타격)", id: prev.id + 1 }));
           }
 
-          if (hitRed1 && hitRed2 && !hitOpponentFirst && !scoredThisTurnRef.current) {
+          if (hitRed1 && hitRed2 && !hitOpponentAnytime && !scoredThisTurnRef.current) {
             scoredThisTurnRef.current = true;
             isFoulThisTurnRef.current = false; // Successful score
             onScoreRef.current?.(1);
@@ -499,6 +499,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       if (!moving && gameStateRef.current === 'moving') {
         gameStateRef.current = 'idle';
+
+        // Additional 4-ball check for "no balls hit" (foul)
+        if (gameType === '4ball' && !scoredThisTurnRef.current) {
+          const events = shotEventsRef.current.filter(e => e.type === 'ball');
+          if (events.length === 0) {
+            scoredThisTurnRef.current = true;
+            isFoulThisTurnRef.current = true;
+            onScoreRef.current?.(-1); // Penalty for missing everything
+            setScorePopup(prev => ({ show: true, points: 0, text: "파울! (무득점 감점)", id: prev.id + 1 }));
+          }
+        }
+
         // Only keep turn if we scored and DID NOT foul
         const shouldKeepTurn = scoredThisTurnRef.current && !isFoulThisTurnRef.current;
         onTurnEndRef.current?.(shouldKeepTurn);
