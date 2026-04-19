@@ -53,6 +53,9 @@ export default function App() {
   const [volume, setVolume] = useState(0.5);
   const [isMuted, setIsMuted] = useState(false);
   const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
+  const [manualAimAngle, setManualAimAngle] = useState(0);
+  const [isGestureActive, setIsGestureActive] = useState(false);
+  const gestureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Apply volume changes
   useEffect(() => {
@@ -151,14 +154,42 @@ export default function App() {
     }
   }, [mode, aiMatchActive, matchResult]);
 
-  const handleAIGesture = useCallback((force: { x: number; y: number }) => {
-    setAiForce(force);
-    // Reset force after application
-    setTimeout(() => setAiForce(null), 100);
-  }, []);
+  const handleAIGesture = useCallback((type: string) => {
+    
+    if (type === 'Shoot') {
+      soundManager.play('collision');
+      const power = 150; // High power shot
+      const forceMag = power * 0.007; // Apply the same physics multiplier as mouse input
+      const angleRad = (manualAimAngle * Math.PI) / 180; // convert from degrees to radians
+      // Use angleRad for calculating force vector
+      setAiForce({
+        x: Math.cos(angleRad) * forceMag,
+        y: Math.sin(angleRad) * forceMag
+      });
+      setTimeout(() => setAiForce(null), 100);
+      setIsGestureActive(false);
+      if (gestureTimeoutRef.current) clearTimeout(gestureTimeoutRef.current);
+    } else if (type === 'Left') {
+      setManualAimAngle(prev => prev - 5); // 5 degrees left
+      setIsGestureActive(true);
+    } else if (type === 'Right') {
+      setManualAimAngle(prev => prev + 5); // 5 degrees right
+      setIsGestureActive(true);
+    }
+
+    if (type === 'Left' || type === 'Right') {
+      if (gestureTimeoutRef.current) clearTimeout(gestureTimeoutRef.current);
+      gestureTimeoutRef.current = setTimeout(() => {
+        setIsGestureActive(false);
+      }, 1500);
+    }
+  }, [manualAimAngle]);
 
   const handleAimUpdate = useCallback((data: AimData) => {
     setAimData(data);
+    if (data.angle !== undefined) {
+      setManualAimAngle(data.angle);
+    }
   }, []);
 
   const handleReset = useCallback(() => {
@@ -327,10 +358,10 @@ export default function App() {
                     지금 시작하기 <ChevronRight className="w-5 h-5" />
                   </button>
                   <button 
-                    onClick={() => setMode('theory')}
+                    onClick={() => setMode('game')}
                     className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest rounded border border-white/10 transition-all flex items-center gap-3"
                   >
-                    이론 학습하기
+                    AI 챌린지 시작
                   </button>
                 </motion.div>
                 
@@ -548,6 +579,8 @@ export default function App() {
                   currentTurn={currentTurn}
                   aiDifficulty={aiDifficulty}
                   userSpin={userSpin}
+                  manualAimAngle={manualAimAngle}
+                  isGestureActive={isGestureActive}
                 />
 
                 {/* Match Result Overlay */}

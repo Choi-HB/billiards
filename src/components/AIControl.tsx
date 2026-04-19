@@ -1,99 +1,293 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as tf from '@tensorflow/tfjs';
-import * as poseDetection from '@teachablemachine/pose';
-import { Camera, Video, AlertCircle } from 'lucide-react';
+import * as tmImage from '@teachablemachine/image';
+import { Video, VideoOff, RefreshCw, Zap, MoveLeft, MoveRight, ChevronUp, AlertCircle, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+const URL = "https://teachablemachine.withgoogle.com/models/b4ZExzNn8/";
 
 interface AIControlProps {
-  onGesture: (force: { x: number; y: number }) => void;
+  onGesture: (gesture: string) => void;
 }
 
 const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [model, setModel] = useState<any>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [prediction, setPrediction] = useState<string>('None');
+  const [model, setModel] = useState<tmImage.CustomMobileNet | null>(null);
+  const [webcam, setWebcam] = useState<tmImage.Webcam | null>(null);
+  const [prediction, setPrediction] = useState<{ className: string; probability: number }[]>([]);
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [lastGesture, setLastGesture] = useState<string>('Normal');
+  const [confidence, setConfidence] = useState<number>(0);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const requestRef = useRef<number>();
+  const cooldownRef = useRef<boolean>(false);
 
-  // Note: In a real app, you'd provide a model URL from Teachable Machine
-  // For this demo, we'll explain how to use it and provide a placeholder UI
-  const MODEL_URL = "https://teachablemachine.withgoogle.com/models/placeholder/";
+  const init = async () => {
+    try {
+      setIsLoading(true);
+      setCameraError(null);
+      
+      // Ensure TFJS is ready
+      await tf.ready();
+      
+      const modelURL = URL + "model.json";
+      const metadataURL = URL + "metadata.json";
 
+      const loadedModel = await tmImage.load(modelURL, metadataURL);
+      setModel(loadedModel);
+
+      const flip = true;
+      const newWebcam = new tmImage.Webcam(200, 200, flip);
+      await newWebcam.setup();
+      await newWebcam.play();
+      setWebcam(newWebcam);
+      setIsActive(true);
+    } catch (err) {
+      console.error("AI Control Init Error:", err);
+      setCameraError("카메라를 시작할 수 없습니다. HTTPS 환경 여부와 카메라 권한을 확인해주세요.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const predict = useCallback(async () => {
+    if (!webcam || !model) return;
+    
+    webcam.update();
+    const predictions = await model.predict(webcam.canvas);
+    setPrediction(predictions);
+
+    const topPrediction = predictions.reduce((prev, current) => 
+      (prev.probability > current.probability) ? prev : current
+    );
+
+    setConfidence(topPrediction.probability);
+
+    if (topPrediction.probability > 0.60 && !cooldownRef.current) {
+      handleGesture(topPrediction.className);
+    }
+  }, [webcam, model, onGesture]);
+
+  const loop = useCallback(async () => {
+    await predict();
+    requestRef.current = window.requestAnimationFrame(loop);
+  }, [predict]);
+
+  // Model Loop
   useEffect(() => {
-    const setupCamera = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        setStatus('ready');
-      } catch (err) {
-        console.error("Camera error:", err);
-        setStatus('error');
+    if (isActive && webcam && model) {
+      requestRef.current = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      if (requestRef.current) {
+        window.cancelAnimationFrame(requestRef.current);
       }
     };
+  }, [isActive, webcam, model, loop]);
 
-    setupCamera();
-  }, []);
-
-  const simulateGesture = (type: 'left' | 'right' | 'up') => {
-    let force = { x: 0, y: 0 };
-    if (type === 'left') force = { x: -0.05, y: 0 };
-    if (type === 'right') force = { x: 0.05, y: 0 };
-    if (type === 'up') force = { x: 0, y: -0.05 };
+  // Canvas Drawing
+  useEffect(() => {
+    if (!isActive || !webcam || !canvasRef.current) return;
     
-    setPrediction(type);
-    onGesture(force);
-    setTimeout(() => setPrediction('None'), 1000);
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    let drawRafId: number;
+    const draw = () => {
+      if (webcam.canvas) {
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(webcam.canvas, -canvas.width, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+      drawRafId = requestAnimationFrame(draw);
+    };
+    
+    draw();
+    return () => cancelAnimationFrame(drawRafId);
+  }, [isActive, webcam]);
+
+  const handleGesture = (className: string) => {
+    if (className === 'Normal') {
+      if (lastGesture !== 'Normal') setLastGesture('Normal');
+      return;
+    }
+    
+    setLastGesture(className);
+
+    onGesture(className);
+
+    cooldownRef.current = true;
+    const cooldownTime = className === 'Shoot' ? 800 : 200; // Fast repeat for Left/Right, slower for Shoot
+    setTimeout(() => {
+      cooldownRef.current = false;
+    }, cooldownTime);
+  };
+
+  const stop = () => {
+    if (webcam) {
+      webcam.stop();
+    }
+    setIsActive(false);
+    setModel(null);
+    setWebcam(null);
+  };
+
+  const simulateGesture = (className: string) => {
+    handleGesture(className);
+    setTimeout(() => setLastGesture('Normal'), 800);
   };
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-[#333] flex items-center justify-center">
-        <video 
-          ref={videoRef} 
-          autoPlay 
-          muted 
-          className="absolute inset-0 w-full h-full object-cover grayscale opacity-30"
-        />
-        
-        {/* Hand Skeleton Placeholder */}
-        <div className="w-[60%] h-[60%] border-2 border-dashed border-[var(--accent-neon)] rounded-full opacity-50 z-10" />
-        
-        <div className="absolute bottom-2 left-0 w-full text-center pointer-events-none z-20">
-          <span className="text-[8px] text-white uppercase tracking-wider">
-            RECOGNIZING: {prediction === 'None' ? 'WAITING...' : `${prediction.toUpperCase()} GESTURE`}
-          </span>
-        </div>
-
-        {status === 'loading' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-30">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[var(--accent-neon)]" />
+    <div className="flex flex-col gap-3 w-full">
+      <div className="relative aspect-square md:aspect-video bg-[#050505] rounded-lg overflow-hidden border border-[#222] shadow-[0_0_30px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center group">
+        {!isActive ? (
+          <div className="flex flex-col items-center gap-4 text-center p-6">
+            <div className="p-4 bg-white/5 rounded-full mb-2">
+              <Video className="w-10 h-10 text-[var(--text-secondary)]" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-sm font-bold text-white uppercase tracking-[0.2em]">Vision Processing Unit</h4>
+              <p className="text-[9px] text-[var(--text-secondary)] opacity-60">Initialize AI vision to enable gesture-based controls.</p>
+            </div>
+            {cameraError && (
+              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-3 rounded border border-red-500/30 max-w-[80%]">
+                <AlertCircle className="w-3 h-3 shrink-0" /> {cameraError}
+              </div>
+            )}
+            <button 
+              onClick={init}
+              disabled={isLoading}
+              className="mt-4 px-8 py-3 bg-[var(--accent-neon)] hover:bg-white text-black text-[11px] font-black rounded-sm uppercase tracking-[0.3em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_20px_rgba(34,197,94,0.3)] active:scale-95"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              Boot AI Monitor
+            </button>
           </div>
+        ) : (
+          <>
+            <canvas 
+              ref={canvasRef}
+              width={400} 
+              height={300} 
+              className="w-full h-full object-cover opacity-40 grayscale" 
+            />
+            
+            <div className="absolute top-4 left-4 flex flex-col gap-1.5 pointer-events-none">
+              <div className="flex items-center gap-2 bg-red-500 px-2 py-0.5 rounded-sm text-[8px] font-black text-white animate-pulse uppercase tracking-widest">
+                <div className="w-1.5 h-1.5 bg-white rounded-full" /> Live Tracking
+              </div>
+              <div className="bg-black/80 px-2 py-1 rounded text-[10px] font-mono text-[var(--accent-neon)] border border-[var(--accent-neon)]/30">
+                CONF: {(confidence * 100).toFixed(1)}%
+              </div>
+            </div>
+
+            <div className="absolute inset-0 border-[4px] border-[var(--accent-neon)]/10 pointer-events-none" />
+            <div className="absolute inset-8 border border-white/5 pointer-events-none rounded-xl" />
+
+            <AnimatePresence mode="wait">
+              {lastGesture !== 'Normal' && (
+                <motion.div 
+                  key={lastGesture}
+                  initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 1.1 }}
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                >
+                  <div className="flex flex-col items-center gap-4">
+                     <div className="w-20 h-20 rounded-full border-4 border-[var(--accent-neon)] flex items-center justify-center bg-[var(--accent-neon)]/10 shadow-[0_0_50px_rgba(34,197,94,0.5)]">
+                        {lastGesture === 'Left' && <MoveLeft className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === 'Right' && <MoveRight className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === 'Shoot' && <Zap className="w-10 h-10 text-[var(--accent-neon)]" />}
+                     </div>
+                     <span className="text-2xl font-black text-[var(--accent-neon)] uppercase tracking-[0.3em] drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]">
+                       {lastGesture}
+                     </span>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+              {/* Status Bar */}
+              <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end pointer-events-none">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[8px] text-white/40 uppercase font-bold tracking-widest">Neural Link State</span>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(i => (
+                      <div key={i} className={`w-3 h-1 rounded-full ${i <= (confidence * 5) ? 'bg-[var(--accent-neon)]' : 'bg-white/10'}`} />
+                    ))}
+                  </div>
+                </div>
+                <div className="text-[9px] font-mono text-white/50 bg-black/40 px-2 py-1 rounded backdrop-blur-sm">
+                  {lastGesture === 'Normal' ? 'SCANNING...' : 'ACTION TRIGGERED'}
+                </div>
+              </div>
+
+            <button 
+              onClick={stop}
+              className="absolute top-4 right-4 p-2 bg-black/50 hover:bg-red-500/80 rounded-lg text-white transition-all opacity-0 group-hover:opacity-100"
+            >
+              <VideoOff className="w-4 h-4" />
+            </button>
+          </>
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <button 
-          onClick={() => simulateGesture('left')}
-          className="p-2 bg-white/5 hover:bg-white/10 rounded border border-white/5 text-[9px] uppercase font-bold transition-colors"
-        >
-          Left
-        </button>
-        <button 
-          onClick={() => simulateGesture('up')}
-          className="p-2 bg-white/5 hover:bg-white/10 rounded border border-white/5 text-[9px] uppercase font-bold transition-colors"
-        >
-          Shoot
-        </button>
-        <button 
-          onClick={() => simulateGesture('right')}
-          className="p-2 bg-white/5 hover:bg-white/10 rounded border border-white/5 text-[9px] uppercase font-bold transition-colors"
-        >
-          Right
-        </button>
+      {/* Manual Controls Section */}
+      <div className="bg-white/5 rounded-xl p-4 border border-white/10">
+        <div className="flex justify-between items-center mb-3">
+          <span className="text-[10px] text-[var(--text-secondary)] uppercase font-bold tracking-[0.2em]">Manual Tactical Overrides</span>
+          <div className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[8px] text-white/40 uppercase">Secondary Input</div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <ControlButton 
+            icon={<MoveLeft className="w-5 h-5" />} 
+            label="Adjust Left" 
+            onClick={() => simulateGesture('Left')} 
+            active={lastGesture === 'Left'}
+          />
+          <ControlButton 
+            icon={<Zap className="w-5 h-5 text-yellow-400" />} 
+            label="Initiate Shoot" 
+            onClick={() => simulateGesture('Shoot')} 
+            active={lastGesture === 'Shoot'}
+            primary
+          />
+          <ControlButton 
+            icon={<MoveRight className="w-5 h-5" />} 
+            label="Adjust Right" 
+            onClick={() => simulateGesture('Right')} 
+            active={lastGesture === 'Right'}
+          />
+        </div>
       </div>
     </div>
   );
 };
 
+const ControlButton: React.FC<{ 
+  icon: React.ReactNode; 
+  label: string; 
+  onClick: () => void; 
+  active?: boolean;
+  primary?: boolean;
+}> = ({ icon, label, onClick, active, primary }) => (
+  <button 
+    onClick={onClick}
+    className={`flex flex-col items-center justify-center py-4 rounded-lg border-2 transition-all active:scale-95 ${
+      active 
+        ? 'bg-[var(--accent-neon)] border-[var(--accent-neon)] text-black' 
+        : primary 
+          ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/20 shadow-[0_4px_15px_rgba(234,179,8,0.1)]'
+          : 'bg-[#111] border-white/5 text-[var(--text-secondary)] hover:bg-white/5 hover:border-white/20'
+    }`}
+  >
+    {icon}
+    <span className="text-[10px] font-black uppercase mt-2 tracking-widest">{label}</span>
+  </button>
+);
 
 export default AIControl;

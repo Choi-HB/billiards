@@ -30,9 +30,25 @@ interface BilliardsTableProps {
   currentTurn?: 'player' | 'ai';
   aiDifficulty?: 'beginner' | 'intermediate' | 'advanced';
   userSpin?: number;
+  manualAimAngle?: number;
+  isGestureActive?: boolean;
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand, currentTurn = 'player', aiDifficulty = 'beginner', userSpin = 0 }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ 
+  mode, 
+  gameType = '8ball', 
+  onScore, 
+  onTurnEnd, 
+  onAimUpdate, 
+  externalForce, 
+  isExpanded = false, 
+  onToggleExpand, 
+  currentTurn = 'player', 
+  aiDifficulty = 'beginner', 
+  userSpin = 0,
+  manualAimAngle,
+  isGestureActive = false
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(1);
@@ -49,6 +65,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const [trajectory, setTrajectory] = useState<{ x: number, y: number }[]>([]);
   const [isRotated, setIsRotated] = useState(false);
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number, text?: string }>({ show: false, points: 0, id: 0 });
+
+  // Sync manual aim angle from parent
+  useEffect(() => {
+    if (manualAimAngle !== undefined && !isDragging) {
+      // Need to convert manualAimAngle from degrees (App.tsx UI) back to radians for drawing if needed,
+      // But App.tsx handleAimUpdate receives displayAngle (degrees) and keeps it. Let's trace back.
+      // Wait, handleAIGesture accesses manualAimAngle and treats it as radians: Math.cos(angle)
+      // BUT handleAimUpdate saves displayAngle (degrees) to manualAimAngle. This is a bug!
+      const angleRad = (manualAimAngle * Math.PI) / 180;
+      setAimAngle(angleRad);
+      
+      const cueBall = getActiveCueBall();
+      if (cueBall && gameState === 'idle') {
+        const pts = calculateTrajectoryPoints(cueBall, angleRad);
+        setTrajectory(pts);
+      }
+    }
+  }, [manualAimAngle, isDragging, gameState]);
   const [isAiAiming, setIsAiAiming] = useState(false);
   
   const currentBallRadius = gameType === '8ball' ? POCKET_BALL_RADIUS : CAROM_BALL_RADIUS;
@@ -83,13 +117,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     return ballsRef.current[0];
   };
 
-  const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number) => {
+  const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number, customPower?: number) => {
     const pts: { x: number, y: number }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
     let currX = cueBall.position.x;
     let currY = cueBall.position.y;
     
+    // If we are just rotating the angle, power might be 0. Set a default to show trajectory length.
+    const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
+
     // Use physics-equivalent speeds for better path matching
-    let currentSpeed = (0.05 + (power / MAX_POWER) * 0.15) * 120; // Scale to match visual speed
+    let currentSpeed = (0.05 + (activePower / MAX_POWER) * 0.15) * 120; // Scale to match visual speed
     let currVX = Math.cos(targetAngle) * currentSpeed;
     let currVY = Math.sin(targetAngle) * currentSpeed;
     
@@ -298,7 +335,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
     const ballFriction = 0.5; // Significant friction for spin/english
-    const ballRestitution = 0.9; 
+    const ballRestitution = 0.95; // Increased to make ball-to-ball collisions more elastic
 
     if (gameType === '8ball') {
       // Cue ball
@@ -306,7 +343,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         restitution: ballRestitution,
         friction: ballFriction,
         frictionStatic: 0,
-        frictionAir: 0.008,
+        frictionAir: FRICTION, // Synced with constants for trajectory calculation
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -335,7 +372,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               restitution: ballRestitution,
               friction: ballFriction,
               frictionStatic: 0,
-              frictionAir: 0.008,
+              frictionAir: FRICTION, // Synced with constants
               label: `ball-${assignedIdx}`,
               render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[(assignedIdx - 1) % BALL_COLORS.length] }
             }
@@ -352,7 +389,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           restitution: ballRestitution,
           friction: ballFriction,
           frictionStatic: 0,
-          frictionAir: 0.008,
+          frictionAir: FRICTION, // Synced with constants
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -642,17 +679,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
   // Handle external force (AI Gesture)
   useEffect(() => {
-    if (externalForce && engineRef.current && ballsRef.current[0]) {
-      const cueBall = ballsRef.current[0];
+    if (externalForce && engineRef.current) {
+      const cueBall = getActiveCueBall();
+      if (!cueBall) return;
+      
+      const power = 100; // Assuming Max power for AI currently
+
       Matter.Body.applyForce(cueBall, cueBall.position, {
-        x: externalForce.x * 0.5,
-        y: externalForce.y * 0.5
+        x: externalForce.x, 
+        y: externalForce.y
       });
+      // Apply correct spin using userSpin if available (simulate real shot behavior)
+      const forceMag = Math.hypot(externalForce.x, externalForce.y) / 0.007; // Reverse the mult to get power approx
+      const sideSpin = userSpin * 0.6 + (Math.random() - 0.5) * 0.04 * (forceMag / MAX_POWER);
+      Matter.Body.setAngularVelocity(cueBall, sideSpin);
+
       gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
     }
-  }, [externalForce]);
+  }, [externalForce, userSpin]);
 
   // Handle pointer events for aiming
   useEffect(() => {
@@ -1114,7 +1160,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           )}
 
           {/* Prediction Lines */}
-          {(isDragging || isAiAiming) && getActiveCueBall() && trajectory.length > 1 && (
+          {(isDragging || isAiAiming || isGestureActive) && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
@@ -1134,7 +1180,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               
               // Fade out based on i and power, but ensure some minimum visibility
               const baseOpacity = Math.max(0.2, 0.9 - (i * 0.15));
-              const powerFactor = (power / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
+              // Ensure visibility is high if we're not dragging (e.g. AI gesture rotation)
+              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? MAX_POWER * 0.5 : power;
+              const powerFactor = (activePower / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
               const opacity = baseOpacity * powerFactor;
               
               return (
@@ -1163,14 +1211,38 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             })}
 
             {/* Target Line (Power Indicator) */}
-            <line 
-              x1={getActiveCueBall()!.position.x}
-              y1={getActiveCueBall()!.position.y}
-              x2={getActiveCueBall()!.position.x + Math.cos(aimAngle) * (power * 10)}
-              y2={getActiveCueBall()!.position.y + Math.sin(aimAngle) * (power * 10)}
-              stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
-              strokeWidth="2"
-            />
+            {(() => {
+              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? MAX_POWER * 0.5 : power;
+              const powerPercent = Math.min(100, Math.round((activePower / MAX_POWER) * 100));
+              const cuePos = getActiveCueBall()!.position;
+              
+              return (
+                <g>
+                  <line 
+                    x1={cuePos.x}
+                    y1={cuePos.y}
+                    x2={cuePos.x + Math.cos(aimAngle) * (activePower * 10)}
+                    y2={cuePos.y + Math.sin(aimAngle) * (activePower * 10)}
+                    stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
+                    strokeWidth="2"
+                  />
+                  {/* Power text reading overlay near cue ball - adjusting position if near edge */}
+                  {activePower > 0 && (
+                    <text
+                      x={cuePos.x}
+                      y={cuePos.y < 60 ? cuePos.y + 40 : cuePos.y - 25}
+                      fill={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
+                      fontSize="14"
+                      fontWeight="bold"
+                      textAnchor="middle"
+                      style={{ textShadow: "0px 1px 3px rgba(0,0,0,0.9), 0px 0px 6px rgba(0,0,0,0.8)" }}
+                    >
+                      {powerPercent}%
+                    </text>
+                  )}
+                </g>
+              );
+            })()}
 
             {/* Angle Indicator */}
             <g transform={`translate(${getActiveCueBall()!.position.x + Math.cos(aimAngle) * 60}, ${getActiveCueBall()!.position.y + Math.sin(aimAngle) * 60})`}>
