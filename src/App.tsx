@@ -230,12 +230,6 @@ export default function App() {
             onClick={() => setMode('dashboard')} 
           />
           <NavItem 
-            icon={<BookOpen className="w-4 h-4" />}
-            label="이론 학습" 
-            active={mode === 'theory'} 
-            onClick={() => setMode('theory')} 
-          />
-          <NavItem 
             icon={<Target className="w-4 h-4" />}
             label="실전 연습" 
             active={mode === 'practice'} 
@@ -252,6 +246,12 @@ export default function App() {
             label="AI 챌린지" 
             active={mode === 'game'} 
             onClick={() => setMode('game')} 
+          />
+          <NavItem 
+            icon={<BookOpen className="w-4 h-4" />}
+            label="이론 학습" 
+            active={mode === 'theory'} 
+            onClick={() => setMode('theory')} 
           />
         </div>
 
