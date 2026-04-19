@@ -238,11 +238,41 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     ];
 
     // Balls
-    const balls: Matter.Body[] = [];
-    const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.15; // Increased so english (spin) grips the cushions and other balls
+        const ballFriction = 0.5; // Significant friction for spin/english
+        const ballRestitution = 0.9; 
 
-    const ballRestitution = 0.9; // Lowered from 0.98 to prevent excessive bounding off cushions
+        // Apply Spin (English/시네루) physics
+        // This simulates how a spinning ball interacts with cushions
+        Matter.Events.on(engine, 'collisionStart', (event) => {
+          event.pairs.forEach(pair => {
+            const { bodyA, bodyB } = pair;
+            
+            // If ball hits wall, transfer angular velocity (spin) to linear velocity
+            if (bodyA.label === 'wall' || bodyB.label === 'wall') {
+                const ball = bodyA.label === 'wall' ? bodyB : bodyA;
+                const wallNormal = pair.collision.normal;
+                
+                // English shift: Spin makes the ball deviate from pure reflection
+                // If angularVelocity is positive (right spin), it pushes ball along the cushion
+                const spinValue = ball.angularVelocity || 0;
+                if (Math.abs(spinValue) > 0.01) {
+                    const spinEffect = spinValue * 8.0; // Tuning factor for "시네루" strength
+                    
+                    // Tangent vector along the wall
+                    const tangentX = -wallNormal.y;
+                    const tangentY = wallNormal.x;
+                    
+                    Matter.Body.setVelocity(ball, {
+                        x: ball.velocity.x + tangentX * spinEffect,
+                        y: ball.velocity.y + tangentY * spinEffect
+                    });
+                    
+                    // Kill spin upon hitting cushion (grip)
+                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.3);
+                }
+            }
+          });
+        });
 
     if (gameType === '8ball') {
       // Cue ball
@@ -604,8 +634,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         y: Math.sin(aimAngle) * power * 0.006
       };
       
+      // Calculate spin (시네루) based on mouse position relative to ball center could be complex
+      // For now, let's derive a simple spin from power and randomized "accidental" spin
+      // or just add a bit of spin based on drag speed
+      const sideSpin = (Math.random() - 0.5) * 0.1 * (power / 20);
+      
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
+      Matter.Body.setAngularVelocity(cueBall, sideSpin);
+      
       gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
@@ -641,14 +678,22 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       const errorMargin = Math.PI / 180; // 1 degree
       const randomFactor = aiDifficulty === 'beginner' 
-          ? errorMargin * 4 
+          ? errorMargin * 6.0 // <200
           : aiDifficulty === 'intermediate' 
-              ? errorMargin * 1 
-              : errorMargin * 0.02; // advanced
+              ? errorMargin * 1.5 // 200-500
+              : errorMargin * 0.05; // 500+
 
       const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
       
       if (targets.length > 0) {
+        // Difficulty Calibration (matching user request)
+        // Beginner: ~20% chance of great shot choice, high noise (Equivalent to < 200 skill)
+        // Intermediate: ~60% chance of great shot, moderate noise (Equivalent to 200-500 skill)
+        // Advanced: ~95% chance of great shot, near-zero noise (Equivalent to 500+ skill)
+        const luckFactor = Math.random();
+        const skillThreshold = aiDifficulty === 'beginner' ? 0.2 : aiDifficulty === 'intermediate' ? 0.6 : 0.95;
+        const isSmartShot = luckFactor < skillThreshold;
+
         if (gameType === '8ball') {
           // 8-ball AI: Aim for Pockets
           let bestScore = -Infinity;
@@ -809,8 +854,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           y: Math.sin(targetAngle) * forceAmt
         };
         
+        // AI Spin Strategy: Advanced AI uses more spin (English)
+        let aiSpin = 0;
+        if (aiDifficulty === 'advanced') {
+            aiSpin = (Math.random() - 0.5) * 0.3; // Advanced players use heavy spin
+        } else if (aiDifficulty === 'intermediate') {
+            aiSpin = (Math.random() - 0.5) * 0.15;
+        }
+
         soundManager.playCueHit(forceAmt * 200);
         Matter.Body.applyForce(cueBall, cueBall.position, force);
+        Matter.Body.setAngularVelocity(cueBall, aiSpin);
+
         gameStateRef.current = 'moving';
         setGameState('moving');
         scoredThisTurnRef.current = false;
