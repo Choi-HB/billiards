@@ -188,25 +188,27 @@ export default function App() {
     }
   }, [playerGameScore, aiGameScore, mode, aiMatchActive, gameType]);
 
-  // Reset states when game type or mode changes
+  // Reset or restart match when mode, game type or difficulty changes
   useEffect(() => {
-    setScore(0);
-    setConsecutiveScore(0);
-    setAiMatchActive(false);
-    setPlayerGameScore(0);
-    setAiGameScore(0);
-    setMatchResult(null);
-    setCurrentTurn('player');
-  }, [gameType, mode]);
-
-  // Return to dashboard when level (difficulty) is changed
-  const prevDifficultyRef = useRef(aiDifficulty);
-  useEffect(() => {
-    if (prevDifficultyRef.current !== aiDifficulty) {
-      setMode('dashboard');
-      prevDifficultyRef.current = aiDifficulty;
+    // We only want to auto-restart if we are in AI Match or Challenge mode
+    if (mode === 'aimatch' || mode === 'game') {
+      // If difficulty changed while in a match, restart it automatically
+      // to avoid confusing UI states
+      setScore(0);
+      setConsecutiveScore(0);
+      setPlayerGameScore(0);
+      setAiGameScore(0);
+      setMatchResult(null);
+      setCurrentTurn('player');
+      setAiMatchActive(true); // Keep it active if we are in these modes
+      setResetKey(prev => prev + 1);
+      setMatchStartTime(Date.now());
+      setElapsedScanTime(0);
+      setFinalMatchTime(null);
+    } else {
+      handleReset();
     }
-  }, [aiDifficulty]);
+  }, [gameType, mode, aiDifficulty, handleReset]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
