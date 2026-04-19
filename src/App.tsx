@@ -51,6 +51,7 @@ export default function App() {
   const [finalMatchTime, setFinalMatchTime] = useState<number | null>(null);
   const [volume, setVolume] = useState(0.5);
   const [isMuted, setIsMuted] = useState(false);
+  const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
 
   // Apply volume changes
   useEffect(() => {
@@ -488,6 +489,7 @@ export default function App() {
                   onToggleExpand={setIsExpanded}
                   currentTurn={currentTurn}
                   aiDifficulty={aiDifficulty}
+                  userSpin={userSpin}
                 />
 
                 {/* Match Result Overlay */}
@@ -736,6 +738,29 @@ export default function App() {
               물리 제어 파라미터
             </div>
             
+            <div className="flex flex-col gap-2 mt-2">
+              <div className="flex justify-between items-center text-[10px] text-[var(--text-secondary)] uppercase">
+                <span>시네루 (Spin)</span>
+                <span className={userSpin === 0 ? 'text-white' : 'text-[var(--accent-neon)]'}>
+                  {userSpin === 0 ? '무회전' : userSpin > 0 ? `우측 ${Math.abs(Math.round(userSpin * 100))}%` : `좌측 ${Math.abs(Math.round(userSpin * 100))}%`}
+                </span>
+              </div>
+              <input 
+                type="range" 
+                min="-1" 
+                max="1" 
+                step="0.05"
+                value={userSpin}
+                onChange={(e) => setUserSpin(parseFloat(e.target.value))}
+                className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+              />
+              <div className="flex justify-between text-[8px] text-[var(--text-secondary)] font-mono">
+                <span>LEFT</span>
+                <span>CENTER</span>
+                <span>RIGHT</span>
+              </div>
+            </div>
+
             <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
             <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
             <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />

@@ -27,9 +27,10 @@ interface BilliardsTableProps {
   onToggleExpand?: (expand: boolean) => void;
   currentTurn?: 'player' | 'ai';
   aiDifficulty?: 'beginner' | 'intermediate' | 'advanced';
+  userSpin?: number;
 }
 
-const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand, currentTurn = 'player', aiDifficulty = 'beginner' }) => {
+const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball', onScore, onTurnEnd, onAimUpdate, externalForce, isExpanded = false, onToggleExpand, currentTurn = 'player', aiDifficulty = 'beginner', userSpin = 0 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(1);
@@ -252,28 +253,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             // If ball hits wall, transfer angular velocity (spin) to linear velocity
             if (bodyA.label === 'wall' || bodyB.label === 'wall') {
                 const ball = bodyA.label === 'wall' ? bodyB : bodyA;
-                const wallNormal = pair.collision.normal;
+                let wallNormal = pair.collision.normal;
+
+                // Matter's normal points from bodyA to bodyB. 
+                // We want the normal pointing INTO the table for consistent tangent calc.
+                if (bodyB.label === 'wall') {
+                    wallNormal = Matter.Vector.neg(wallNormal);
+                }
                 
                 // English shift: Spin makes the ball deviate from pure reflection
                 const spinValue = ball.angularVelocity || 0;
                 
-                if (Math.abs(spinValue) > 0.01) {
+                if (Math.abs(spinValue) > 0.005) {
                     // Logic for "Running" vs "Reverse" English:
-                    // A CW spin (positive angular velocity) on a ball moving towards a Top wall 
-                    // should result in a Rightward push (Running English if moving Right, 
-                    // Reverse English if moving Left).
-                    
-                    // The tangent vector logic:
-                    // Normal points away from wall into table.
-                    // For Top wall, Normal is {0, 1}. Tangent {1, 0} goes Right.
-                    // If spin is CW (>0), we want a Rightward push on Top wall.
-                    // So push = Normal_rotated_90_CW * spinValue
-                    
                     // Rotate normal 90 degrees clockwise to get spin direction tangent
                     const tangentX = wallNormal.y;
                     const tangentY = -wallNormal.x;
                     
-                    const spinEffect = spinValue * 22.0; // Increased 시네루 effect (from 12.0 to 22.0)
+                    const spinEffect = spinValue * 30.0; // Stronger 시네루 effect
                     
                     Matter.Body.setVelocity(ball, {
                         x: ball.velocity.x + tangentX * spinEffect,
@@ -281,7 +278,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                     });
                     
                     // Grip friction: reduce spin slightly upon hitting cushion
-                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.55); // Keep more spin (from 0.4 to 0.55)
+                    // We increase retention (from 0.55 to 0.85) to help 3-cushion shots maintain "tension"
+                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.85);
                 }
             }
           });
@@ -647,9 +645,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         y: Math.sin(aimAngle) * power * 0.007
       };
       
-      // Calculate spin (시네루) based on mouse position relative to ball center could be complex
-      // Increased randomized spin for more dramatic physical reactions
-      const sideSpin = (Math.random() - 0.5) * 0.25 * (power / 25);
+      // Calculate spin (시네루) based on user selection + light random variation
+      const spinFromUser = userSpin * 0.45; // Scale to reasonable rad/s
+      const randomDrift = (Math.random() - 0.5) * 0.04 * (power / 25);
+      const sideSpin = spinFromUser + randomDrift;
       
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
