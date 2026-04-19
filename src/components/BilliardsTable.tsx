@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { motion, AnimatePresence } from 'motion/react';
-import { Expand, Shrink } from 'lucide-react';
+import { Maximize, Minimize } from 'lucide-react';
 import { soundManager } from '../lib/sound';
 import { 
   TABLE_WIDTH, 
@@ -908,17 +908,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           marginBottom: isExpanded ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
         }}
       >
-        {/* Screen Toggle Button (Attached to table wood rail) */}
+        {/* Screen Toggle Button (YouTube Style Corners) */}
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
-          className="absolute z-[100] w-[48px] h-[48px] flex items-center justify-center text-white/50 hover:text-white transition-all bg-transparent outline-none drop-shadow-lg cursor-pointer"
+          className="absolute z-[100] w-[36px] h-[36px] flex items-center justify-center text-white/40 hover:text-white transition-all bg-black/40 hover:bg-black/60 rounded-sm outline-none cursor-pointer"
           style={{
-            ...(isRotated ? { top: 0, right: 0 } : { bottom: 0, right: 0 }),
+            bottom: 4, 
+            right: 4,
             transform: isRotated ? 'rotate(-90deg)' : 'none'
           }}
           title={isExpanded ? "축소" : "전체화면"}
         >
-          {isExpanded ? <Shrink className="w-7 h-7" /> : <Expand className="w-7 h-7" />}
+          {isExpanded ? <Minimize className="w-5 h-5 shrink-0" /> : <Maximize className="w-5 h-5 shrink-0" />}
         </button>
 
         {/* Score Popup Overlay */}

@@ -19,7 +19,9 @@ import {
   ScrollText,
   Volume2,
   VolumeX,
-  Play
+  Play,
+  Maximize,
+  Minimize
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
@@ -218,28 +220,33 @@ export default function App() {
           CUEMASTER
         </h1>
         
-        <div className="flex gap-1 md:gap-5 flex-1 overflow-x-auto items-center [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] whitespace-nowrap">
+        <div className="flex gap-1 md:gap-3 items-center mr-auto">
           <NavItem 
+            icon={<LayoutDashboard className="w-4 h-4" />}
             label="HOME" 
             active={mode === 'dashboard'} 
             onClick={() => setMode('dashboard')} 
           />
           <NavItem 
+            icon={<BookOpen className="w-4 h-4" />}
             label="이론 학습" 
             active={mode === 'theory'} 
             onClick={() => setMode('theory')} 
           />
           <NavItem 
+            icon={<Target className="w-4 h-4" />}
             label="실전 연습" 
             active={mode === 'practice'} 
             onClick={() => setMode('practice')} 
           />
           <NavItem 
-            label="AI 매치 (1:1)" 
+            icon={<Trophy className="w-4 h-4" />}
+            label="AI 매치" 
             active={mode === 'aimatch'} 
             onClick={() => setMode('aimatch')} 
           />
           <NavItem 
+            icon={<BrainCircuit className="w-4 h-4" />}
             label="AI 챌린지" 
             active={mode === 'game'} 
             onClick={() => setMode('game')} 
@@ -374,11 +381,20 @@ export default function App() {
             </div>
           </main>
         ) : (
-          <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:flex lg:flex-col' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
+          <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
           {/* AI Camera Monitor - Order 2 on Mobile */}
-          <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-3 shrink-0">
-            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
-              AI 카메라 모니터
+          <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
+            <div className="flex items-center justify-between border-b border-[var(--accent-neon)]/20 pb-2">
+              <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider">
+                AI 카메라 모니터
+              </div>
+              <button 
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="text-[var(--text-secondary)] hover:text-[var(--accent-neon)] transition-all p-1"
+                title={isExpanded ? "축소" : "전체화면"}
+              >
+                {isExpanded ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+              </button>
             </div>
             
             <AIControl onGesture={handleAIGesture} />
@@ -445,7 +461,7 @@ export default function App() {
           </aside>
 
         {/* Center: Table - Order 1 on Mobile (Top) */}
-        <div className={`flex flex-col items-center justify-center order-1 lg:order-2 overflow-hidden touch-none ${isExpanded ? 'lg:col-span-3' : ''}`}>
+        <div className={`flex flex-col items-center justify-center order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -547,7 +563,7 @@ export default function App() {
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="panel p-6 bg-[var(--accent-neon)]/5 border-l-4 border-[var(--accent-neon)] shadow-lg order-3 lg:col-span-3 lg:mt-5"
+            className={`panel p-6 bg-[var(--accent-neon)]/5 border-l-4 border-[var(--accent-neon)] shadow-lg order-3 ${isExpanded ? 'lg:order-4 lg:col-start-1 lg:mt-5' : 'lg:col-span-3 lg:mt-5'}`}
           >
             <div className="flex items-center gap-3 mb-3">
               <BrainCircuit className="w-6 h-6 text-[var(--accent-neon)]" />
@@ -576,7 +592,7 @@ export default function App() {
 
         {/* Instructions & Goals - Order 4 on Mobile */}
         {mode !== 'theory' && (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl order-4 lg:col-span-3">
+          <div className={`mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full order-4 ${isExpanded ? 'lg:order-5 lg:col-start-1' : 'lg:col-span-3 max-w-3xl'}`}>
             <div className="panel p-5">
               <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
                 <Info className="w-4 h-4 text-[var(--accent-neon)]" />
@@ -654,7 +670,7 @@ export default function App() {
         )}
 
           {/* Game Modes Panel - Order 5 on Mobile (Bottom) */}
-          <aside className="panel p-5 flex flex-col gap-4 order-5 lg:order-1 shrink-0">
+          <aside className={`panel p-5 flex flex-col gap-4 order-5 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
               게임 모드 선택
             </div>
@@ -758,15 +774,18 @@ export default function App() {
   );
 }
 
-function NavItem({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
+function NavItem({ icon, label, active, onClick }: { icon?: React.ReactNode, label: string, active: boolean, onClick: () => void }) {
   return (
     <div 
       onClick={onClick}
-      className={`px-4 py-2 rounded font-medium text-sm cursor-pointer transition-colors ${
-        active ? 'bg-[var(--accent-neon)] text-[var(--bg-color)]' : 'hover:bg-white/5 text-[var(--text-primary)]'
+      className={`px-3 py-1.5 rounded-full font-bold text-[11px] cursor-pointer transition-all flex items-center gap-2 whitespace-nowrap ${
+        active 
+          ? 'bg-[var(--accent-neon)] text-[var(--bg-color)] shadow-[0_0_10px_rgba(34,197,94,0.4)]' 
+          : 'hover:bg-white/5 text-[var(--text-secondary)] hover:text-white'
       }`}
     >
-      {label}
+      {icon}
+      <span>{label}</span>
     </div>
   )
 }
