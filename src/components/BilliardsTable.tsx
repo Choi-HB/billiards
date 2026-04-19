@@ -404,10 +404,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       });
 
       // Check continuous scoring during movement
-      if (gameStateRef.current === 'moving' && !scoredThisTurnRef.current) {
+      if (gameStateRef.current === 'moving') {
         if (gameType === '8ball') {
            // 8-ball is handled within the pocket logic directly below since we have access to it
-        } else if (gameType === '3ball') {
+        } else if (gameType === '3ball' && !scoredThisTurnRef.current) {
           const events = shotEventsRef.current;
           const hitBalls = events.filter(e => e.type === 'ball');
           
@@ -435,27 +435,29 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           const hitRed1 = hitBalls.includes('ball-red-1');
           const hitRed2 = hitBalls.includes('ball-red-2');
           
-          // Check for foul: if ANY ball hit was opponent (not just first)
           const currentCueLabel = (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai') ? 'ball-yellow' : 'cue-ball';
           const opponentLabel = currentCueLabel === 'cue-ball' ? 'ball-yellow' : 'cue-ball';
-          
           const hitOpponentAnytime = hitBalls.includes(opponentLabel);
           
+          // FOUL CHECK: Always active until the shot stops
           if (hitOpponentAnytime && !isFoulThisTurnRef.current) {
-             isFoulThisTurnRef.current = true; // Mark as foul to end turn
-             onScoreRef.current?.(-1); // Deduct point for fouling (Paking)
-             setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 타격)", id: prev.id + 1 }));
+             const alreadyScored = scoredThisTurnRef.current && !isFoulThisTurnRef.current;
              
-             // If we already marked scoredThisTurn as true (from red balls), 
-             // we need to make sure the popup still shows the foul instead of score.
+             isFoulThisTurnRef.current = true; 
              scoredThisTurnRef.current = true; 
+
+             // If we already added +1 for hitting reds, we must deduct 2 to reach -1 total.
+             const pointsToApply = alreadyScored ? -2 : -1;
+             onScoreRef.current?.(pointsToApply);
+             setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 타격)", id: prev.id + 1 }));
           }
 
+          // SCORE CHECK: Only if not already fouled and not already scored
           if (hitRed1 && hitRed2 && !hitOpponentAnytime && !scoredThisTurnRef.current) {
             scoredThisTurnRef.current = true;
-            isFoulThisTurnRef.current = false; // Successful score
+            isFoulThisTurnRef.current = false;
             onScoreRef.current?.(1);
-            setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
+            setScorePopup(prev => ({ show: true, points: 1, text: "득점 성공!", id: prev.id + 1 }));
           }
         }
       }
