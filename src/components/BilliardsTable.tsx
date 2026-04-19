@@ -255,22 +255,33 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const wallNormal = pair.collision.normal;
                 
                 // English shift: Spin makes the ball deviate from pure reflection
-                // If angularVelocity is positive (right spin), it pushes ball along the cushion
                 const spinValue = ball.angularVelocity || 0;
+                
                 if (Math.abs(spinValue) > 0.01) {
-                    const spinEffect = spinValue * 8.0; // Tuning factor for "시네루" strength
+                    // Logic for "Running" vs "Reverse" English:
+                    // A CW spin (positive angular velocity) on a ball moving towards a Top wall 
+                    // should result in a Rightward push (Running English if moving Right, 
+                    // Reverse English if moving Left).
                     
-                    // Tangent vector along the wall
-                    const tangentX = -wallNormal.y;
-                    const tangentY = wallNormal.x;
+                    // The tangent vector logic:
+                    // Normal points away from wall into table.
+                    // For Top wall, Normal is {0, 1}. Tangent {1, 0} goes Right.
+                    // If spin is CW (>0), we want a Rightward push on Top wall.
+                    // So push = Normal_rotated_90_CW * spinValue
+                    
+                    const spinEffect = spinValue * 12.0; // Stronger "시네루" effect
+                    
+                    // Rotate normal 90 degrees clockwise to get spin direction tangent
+                    const tangentX = wallNormal.y;
+                    const tangentY = -wallNormal.x;
                     
                     Matter.Body.setVelocity(ball, {
                         x: ball.velocity.x + tangentX * spinEffect,
                         y: ball.velocity.y + tangentY * spinEffect
                     });
                     
-                    // Kill spin upon hitting cushion (grip)
-                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.3);
+                    // Grip friction: reduce spin slightly upon hitting cushion
+                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.4);
                 }
             }
           });
@@ -603,7 +614,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       const dy = cueBall.position.y - mouseY;
       
       const newAngle = Math.atan2(dy, dx);
-      const newPower = Math.min(Math.hypot(dx, dy) / 5, 20);
+      const newPower = Math.min(Math.hypot(dx, dy) / 4, 25);
       
       setAimAngle(newAngle);
       setPower(newPower);
@@ -619,7 +630,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // Report aim data to parent
       onAimUpdate?.({
         angle: Math.round(displayAngle),
-        power: Math.round((newPower / 20) * 100)
+        power: Math.round((newPower / 25) * 100)
       });
     };
 
@@ -632,14 +643,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       if (!cueBall) return;
       
       const force = {
-        x: Math.cos(aimAngle) * power * 0.006,
-        y: Math.sin(aimAngle) * power * 0.006
+        x: Math.cos(aimAngle) * power * 0.007,
+        y: Math.sin(aimAngle) * power * 0.007
       };
       
       // Calculate spin (시네루) based on mouse position relative to ball center could be complex
       // For now, let's derive a simple spin from power and randomized "accidental" spin
       // or just add a bit of spin based on drag speed
-      const sideSpin = (Math.random() - 0.5) * 0.1 * (power / 20);
+      const sideSpin = (Math.random() - 0.5) * 0.12 * (power / 25);
       
       soundManager.playCueHit(power * 10);
       Matter.Body.applyForce(cueBall, cueBall.position, force);
@@ -733,7 +744,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                        bestScore = score;
                        bestAngle = angleToGhost;
                        // Better power scaling based on distance
-                       bestPower = Math.min(20, Math.max(10, (distC + distP) / 30));
+                       bestPower = Math.min(25, Math.max(12, (distC + distP) / 25));
                    }
                }
             });
@@ -741,7 +752,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
           if (bestScore !== -Infinity) {
               targetAngle = bestAngle;
-              powerAmt = bestPower;
+              powerAmt = Math.min(bestPower, 25);
           } else {
               const target = targetSet[Math.floor(Math.random() * targetSet.length)];
               targetAngle = Math.atan2(target.position.y - cueBall.position.y, target.position.x - cueBall.position.x);
@@ -820,14 +831,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 if (score > bestScore) {
                     bestScore = score;
                     bestAngle = angleToGhost;
-                    bestPower = Math.min(20, Math.max(14, (dist1 + dist2) / 30));
+                    bestPower = Math.min(25, Math.max(16, (dist1 + dist2) / 25));
                 }
              }
           }
 
           if (bestScore !== -Infinity) {
               targetAngle = bestAngle;
-              powerAmt = Math.min(bestPower, 20);
+              powerAmt = Math.min(bestPower, 25);
           } else {
               targetAngle = Math.atan2(targets[0].position.y - cueBall.position.y, targets[0].position.x - cueBall.position.x);
           }
@@ -836,8 +847,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       // Apply difficulty-based aiming noise
       targetAngle += (Math.random() - 0.5) * randomFactor;
-      // Precision mapping forceAmt based on powerAmt to match player physics (power * 0.006)
-      forceAmt = powerAmt * 0.006;
+      // Precision mapping forceAmt based on powerAmt to match player physics (power * 0.007)
+      forceAmt = powerAmt * 0.007;
 
       setAimAngle(targetAngle);
       setPower(powerAmt);

@@ -197,7 +197,7 @@ export default function App() {
     setAiGameScore(0);
     setMatchResult(null);
     setCurrentTurn('player');
-  }, [gameType, mode]);
+  }, [gameType, mode, aiDifficulty]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
