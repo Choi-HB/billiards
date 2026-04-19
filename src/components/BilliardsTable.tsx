@@ -272,7 +272,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     } else {
       setIsRotated(false);
       const containerWidth = containerRef.current.offsetWidth;
-      setScale(Math.min(containerWidth / fullTableWidth, 1));
+      const containerHeight = containerRef.current.offsetHeight;
+      const scaleX = containerWidth / fullTableWidth;
+      const scaleY = containerHeight / fullTableHeight;
+      setScale(Math.min(scaleX, scaleY, 1));
     }
   };
 

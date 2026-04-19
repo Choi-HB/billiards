@@ -142,28 +142,28 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
   };
 
   return (
-    <div className="flex flex-col gap-3 w-full">
-      <div className="relative aspect-square md:aspect-video min-h-[260px] bg-[#050505] rounded-lg overflow-hidden border border-[#333] shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center group">
+    <div className="flex flex-col gap-3 w-full h-fit">
+      <div className="relative w-full h-[240px] md:h-auto md:aspect-video bg-[#050505] rounded-lg overflow-hidden border border-[#333] shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center group shrink-0">
         {!isActive ? (
-          <div className="flex flex-col items-center gap-5 text-center p-8 w-full h-full bg-gradient-to-b from-[#0a0a0a] to-[#050505]">
-            <div className="p-5 bg-[var(--accent-neon)]/5 rounded-full mb-2 border border-[var(--accent-neon)]/10 animate-pulse">
-              <Video className="w-12 h-12 text-[var(--accent-neon)]" />
+          <div className="flex flex-col items-center justify-center gap-3 text-center p-4 w-full h-full bg-gradient-to-b from-[#0a0a0a] to-[#050505] overflow-y-auto no-scrollbar">
+            <div className="p-3 bg-[var(--accent-neon)]/5 rounded-full border border-[var(--accent-neon)]/10 animate-pulse shrink-0">
+              <Video className="w-8 h-8 text-[var(--accent-neon)]" />
             </div>
-            <div className="space-y-2">
-              <h4 className="text-base font-black text-white uppercase tracking-[0.25em] neon-text">Vision System Offline</h4>
-              <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[200px] mx-auto leading-relaxed">Activate neural-link AI monitor to enable advanced gesture-based tracking.</p>
+            <div className="space-y-1 shrink-0">
+              <h4 className="text-sm font-black text-white uppercase tracking-[0.15em] neon-text">Vision System Offline</h4>
+              <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[240px] mx-auto leading-tight">Activate neural-link AI monitor to enable gesture tracking.</p>
             </div>
             {cameraError && (
-              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-3 rounded border border-red-500/30 max-w-[90%]">
+              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-2 rounded border border-red-500/30 w-full max-w-[260px] shrink-0">
                 <AlertCircle className="w-3 h-3 shrink-0" /> {cameraError}
               </div>
             )}
             <button 
               onClick={init}
               disabled={isLoading}
-              className="mt-4 px-10 py-4 bg-[var(--accent-neon)] hover:bg-white text-black text-[12px] font-black rounded-sm uppercase tracking-[0.4em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_30px_rgba(34,197,94,0.4)] active:scale-95 hover:scale-105"
+              className="mt-2 px-6 py-3 bg-[var(--accent-neon)] hover:bg-white text-black text-[11px] font-black rounded-sm uppercase tracking-[0.2em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_20px_rgba(34,197,94,0.3)] active:scale-95 shrink-0"
             >
-              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
               Boot AI Monitor
             </button>
           </div>
