@@ -306,7 +306,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     engineRef.current = engine;
 
     // VERY IMPORTANT: Modify Matter's internal resting threshold so low-speed balls bounce instead of stick
-    (Matter.Resolver as any)._restingThresh = 0.01;
+    (Matter.Resolver as any)._restingThresh = 0.001;
 
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
@@ -480,7 +480,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       if (!engineRef.current || !canvasRef.current) return;
       
       // Update engine with sub-steps for better physical stability
-      const subSteps = 2;
+      const subSteps = 4; // Increased from 2 for better collision resolution at high speeds
       for (let i = 0; i < subSteps; i++) {
         Matter.Engine.update(engine, (1000 / 60) / subSteps);
       }
@@ -494,7 +494,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         const { x, y } = ball.position;
 
         // Boundary Safety Check: If ball somehow escaped, bring it back
-        if (x < -50 || x > TABLE_WIDTH + 50 || y < -50 || y > TABLE_HEIGHT + 50) {
+        if (x < -100 || x > TABLE_WIDTH + 100 || y < -100 || y > TABLE_HEIGHT + 100) {
+          console.warn("Ball escaped boundary, resetting:", ball.label);
           Matter.Body.setPosition(ball, { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT / 2 });
           Matter.Body.setVelocity(ball, { x: 0, y: 0 });
         }
@@ -608,20 +609,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       // Pocket Logic - ONLY for 8ball
       if (gameType === '8ball') {
         balls.forEach(ball => {
+          if (ball.render.visible === false) return;
+          
           POCKET_POSITIONS.forEach(pocket => {
             const dist = Math.hypot(ball.position.x - pocket.x, ball.position.y - pocket.y);
-            if (dist < POCKET_RADIUS) {
+            // Pocket detection: Increased precision. Radius 22 -> 18 to prevent grazing-pockets
+            if (dist < 18) {
               if (ball.label === 'cue-ball') {
                 soundManager.playPocketDrop();
                 Matter.Body.setPosition(ball, { x: 200, y: TABLE_HEIGHT / 2 });
                 Matter.Body.setVelocity(ball, { x: 0, y: 0 });
-                isFoulThisTurnRef.current = true; // Cue ball pocket is a foul
-                scoredThisTurnRef.current = true; // Finalize this turn
+                isFoulThisTurnRef.current = true;
+                scoredThisTurnRef.current = true;
                 setScorePopup(prev => ({ show: true, points: 0, text: "파울! (흰 공 포켓)", id: prev.id + 1 }));
-              } else if (ball.render.visible !== false) {
+              } else {
                 soundManager.playPocketDrop();
                 ball.render.visible = false;
-                Matter.Body.setPosition(ball, { x: -1000, y: -1000 }); // Move far away
+                Matter.Body.setPosition(ball, { x: -1000, y: -1000 });
                 Matter.Body.setStatic(ball, true);
                 
                 // 8-ball scoring
@@ -639,13 +643,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         });
       }
 
-      // State Check
+      // State Check: Refined threshold for smoother stops and better turn detection
       const moving = balls.some(b => 
         b.render.visible !== false && 
-        (Math.abs(b.velocity.x) > 0.02 || Math.abs(b.velocity.y) > 0.02)
+        (Math.hypot(b.velocity.x, b.velocity.y) > 0.005)
       );
 
       if (!moving && gameStateRef.current === 'moving') {
+        // Force all balls to a complete stop to prevent tiny creeping/vibration
+        balls.forEach(b => {
+          Matter.Body.setVelocity(b, { x: 0, y: 0 });
+          Matter.Body.setAngularVelocity(b, 0);
+        });
+
         gameStateRef.current = 'idle';
 
         // Additional carom check for "no balls hit" (foul)
@@ -752,8 +762,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       if (!cueBall) return;
       
       const force = {
-        x: Math.cos(aimAngle) * power * 0.007,
-        y: Math.sin(aimAngle) * power * 0.007
+        x: Math.cos(aimAngle) * power * 0.012,
+        y: Math.sin(aimAngle) * power * 0.012
       };
       
       // Calculate spin (시네루) based on user selection + light random variation
@@ -964,8 +974,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       // Apply difficulty-based aiming noise
       targetAngle += (Math.random() - 0.5) * randomFactor;
-      // Precision mapping forceAmt based on powerAmt to match player physics (power * 0.007)
-      forceAmt = powerAmt * 0.007;
+      // Precision mapping forceAmt based on powerAmt to match player physics (power * 0.012)
+      forceAmt = powerAmt * 0.012;
 
       setAimAngle(targetAngle);
       setPower(powerAmt);
@@ -1159,7 +1169,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             </svg>
           )}
 
-          {/* Prediction Lines */}
+          {/* Prediction Lines & Indicators */}
           {(isDragging || isAiAiming || isGestureActive) && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
@@ -1170,8 +1180,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 <polygon points="0 0, 6 2, 0 4" fill="rgba(255,255,255,0.8)" />
               </marker>
             </defs>
-            {/* Multi-Cushion Trajectory Path */}
-            {trajectory.slice(0, -1).map((p, i) => {
+            {/* Multi-Cushion Trajectory Path - Hide in Match Mode */}
+            {mode !== 'aimatch' && trajectory.slice(0, -1).map((p, i) => {
               const p2 = trajectory[i + 1];
               // Thickness and opacity decrease as bounces increase
               const strokeWidth = i === 0 ? 2.5 : i === 1 ? 2.0 : i === 2 ? 1.5 : 1.2;
@@ -1218,14 +1228,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               
               return (
                 <g>
-                  <line 
-                    x1={cuePos.x}
-                    y1={cuePos.y}
-                    x2={cuePos.x + Math.cos(aimAngle) * (activePower * 10)}
-                    y2={cuePos.y + Math.sin(aimAngle) * (activePower * 10)}
-                    stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
-                    strokeWidth="2"
-                  />
+                  {mode === 'aimatch' ? (
+                    <line 
+                      x1={cuePos.x}
+                      y1={cuePos.y}
+                      x2={cuePos.x + Math.cos(aimAngle) * 25}
+                      y2={cuePos.y + Math.sin(aimAngle) * 25}
+                      stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
+                      strokeWidth="2"
+                      markerEnd="url(#arrowhead)"
+                      style={{ opacity: 0.8 }}
+                    />
+                  ) : (
+                    <line 
+                      x1={cuePos.x}
+                      y1={cuePos.y}
+                      x2={cuePos.x + Math.cos(aimAngle) * (activePower * 10)}
+                      y2={cuePos.y + Math.sin(aimAngle) * (activePower * 10)}
+                      stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
+                      strokeWidth="2"
+                    />
+                  )}
                   {/* Power text reading overlay near cue ball - adjusting position if near edge */}
                   {activePower > 0 && (
                     <text
@@ -1244,30 +1267,32 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               );
             })()}
 
-            {/* Angle Indicator */}
-            <g transform={`translate(${getActiveCueBall()!.position.x + Math.cos(aimAngle) * 60}, ${getActiveCueBall()!.position.y + Math.sin(aimAngle) * 60})`}>
-              <circle 
-                r="20" 
-                fill="none" 
-                stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"} 
-                strokeWidth="1"
-                style={{ clipPath: 'polygon(50% 50%, 100% 0, 100% 100%)', opacity: 0.6 }}
-              />
-              <text 
-                textAnchor="middle"
-                dy=".3em"
-                fill={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
-                fontSize="10"
-                className="font-bold"
-                style={{ background: 'rgba(0,0,0,0.6)' }}
-              >
-                {(() => {
-                  let deg = (aimAngle * 180) / Math.PI;
-                  if (deg < 0) deg += 360;
-                  return Math.round(deg);
-                })()}°
-              </text>
-            </g>
+            {/* Angle Indicator - Hide in Match Mode */}
+            {mode !== 'aimatch' && (
+              <g transform={`translate(${getActiveCueBall()!.position.x + Math.cos(aimAngle) * 60}, ${getActiveCueBall()!.position.y + Math.sin(aimAngle) * 60})`}>
+                <circle 
+                  r="20" 
+                  fill="none" 
+                  stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"} 
+                  strokeWidth="1"
+                  style={{ clipPath: 'polygon(50% 50%, 100% 0, 100% 100%)', opacity: 0.6 }}
+                />
+                <text 
+                  textAnchor="middle"
+                  dy=".3em"
+                  fill={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
+                  fontSize="10"
+                  className="font-bold"
+                  style={{ background: 'rgba(0,0,0,0.6)' }}
+                >
+                  {(() => {
+                    let deg = (aimAngle * 180) / Math.PI;
+                    if (deg < 0) deg += 360;
+                    return Math.round(deg);
+                  })()}°
+                </text>
+              </g>
+            )}
           </svg>
         )}
         </div>

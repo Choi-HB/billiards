@@ -157,7 +157,7 @@ export default function App() {
   const handleAIGesture = useCallback((type: string) => {
     
     if (type === 'Shoot') {
-      soundManager.play('collision');
+      soundManager.playCueHit(150);
       const power = 150; // High power shot
       const forceMag = power * 0.007; // Apply the same physics multiplier as mouse input
       const angleRad = (manualAimAngle * Math.PI) / 180; // convert from degrees to radians

@@ -3,9 +3,9 @@ export const TABLE_HEIGHT = 350;
 export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
-export const FRICTION = 0.004; // Reduced from 0.008 to allow longer rolling
-export const WALL_BOUNCE = 0.98; // Increased from 0.95 for higher cushion elasticity
-export const MAX_POWER = 50; // Increased max power for stronger shots
+export const FRICTION = 0.0077; // Increased to 0.0077 as requested
+export const WALL_BOUNCE = 0.95; // Adjusted to 0.95 as requested
+export const MAX_POWER = 80; // High power capacity maintained
 
 export const BALL_COLORS = [
   '#FFD700', // 1 (Yellow)

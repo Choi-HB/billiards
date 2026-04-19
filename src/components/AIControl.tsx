@@ -143,27 +143,27 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
 
   return (
     <div className="flex flex-col gap-3 w-full">
-      <div className="relative aspect-square md:aspect-video bg-[#050505] rounded-lg overflow-hidden border border-[#222] shadow-[0_0_30px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center group">
+      <div className="relative aspect-square md:aspect-video min-h-[260px] bg-[#050505] rounded-lg overflow-hidden border border-[#333] shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center group">
         {!isActive ? (
-          <div className="flex flex-col items-center gap-4 text-center p-6">
-            <div className="p-4 bg-white/5 rounded-full mb-2">
-              <Video className="w-10 h-10 text-[var(--text-secondary)]" />
+          <div className="flex flex-col items-center gap-5 text-center p-8 w-full h-full bg-gradient-to-b from-[#0a0a0a] to-[#050505]">
+            <div className="p-5 bg-[var(--accent-neon)]/5 rounded-full mb-2 border border-[var(--accent-neon)]/10 animate-pulse">
+              <Video className="w-12 h-12 text-[var(--accent-neon)]" />
             </div>
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-white uppercase tracking-[0.2em]">Vision Processing Unit</h4>
-              <p className="text-[9px] text-[var(--text-secondary)] opacity-60">Initialize AI vision to enable gesture-based controls.</p>
+            <div className="space-y-2">
+              <h4 className="text-base font-black text-white uppercase tracking-[0.25em] neon-text">Vision System Offline</h4>
+              <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[200px] mx-auto leading-relaxed">Activate neural-link AI monitor to enable advanced gesture-based tracking.</p>
             </div>
             {cameraError && (
-              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-3 rounded border border-red-500/30 max-w-[80%]">
+              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-3 rounded border border-red-500/30 max-w-[90%]">
                 <AlertCircle className="w-3 h-3 shrink-0" /> {cameraError}
               </div>
             )}
             <button 
               onClick={init}
               disabled={isLoading}
-              className="mt-4 px-8 py-3 bg-[var(--accent-neon)] hover:bg-white text-black text-[11px] font-black rounded-sm uppercase tracking-[0.3em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_20px_rgba(34,197,94,0.3)] active:scale-95"
+              className="mt-4 px-10 py-4 bg-[var(--accent-neon)] hover:bg-white text-black text-[12px] font-black rounded-sm uppercase tracking-[0.4em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_30px_rgba(34,197,94,0.4)] active:scale-95 hover:scale-105"
             >
-              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
               Boot AI Monitor
             </button>
           </div>
@@ -173,8 +173,33 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
               ref={canvasRef}
               width={400} 
               height={300} 
-              className="w-full h-full object-cover opacity-40 grayscale" 
+              className="w-full h-full object-cover brightness-125 contrast-110" 
             />
+            
+            {/* Scanning Line Effect */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+               <motion.div 
+                 animate={{ y: [0, 300, 0] }}
+                 transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                 className="w-full h-[2px] bg-[var(--accent-neon)]/30 shadow-[0_0_10px_rgba(34,197,94,0.5)]"
+               />
+               
+               {/* Vignette */}
+               <div className="absolute inset-0 bg-radial-gradient(circle, transparent 70%, rgba(0,0,0,0.4) 100%)" />
+            </div>
+
+            {/* Guide overlay to help user position themselves */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="border-2 border-dashed border-[var(--accent-neon)]/20 w-[60%] h-[70%] rounded-2xl flex flex-col items-center justify-center gap-2">
+                <div className="w-4 h-4 border-t-2 border-l-2 border-[var(--accent-neon)] absolute top-0 left-0 rounded-tl-lg" />
+                <div className="w-4 h-4 border-t-2 border-r-2 border-[var(--accent-neon)] absolute top-0 right-0 rounded-tr-lg" />
+                <div className="w-4 h-4 border-b-2 border-l-2 border-[var(--accent-neon)] absolute bottom-0 left-0 rounded-bl-lg" />
+                <div className="w-4 h-4 border-b-2 border-r-2 border-[var(--accent-neon)] absolute bottom-0 right-0 rounded-br-lg" />
+                <p className="text-[10px] text-[var(--accent-neon)]/60 font-black uppercase tracking-[0.3em] bg-black/60 px-4 py-1.5 rounded-full backdrop-blur-md border border-[var(--accent-neon)]/20 shadow-2xl">
+                  Target Zone
+                </p>
+              </div>
+            </div>
             
             <div className="absolute top-4 left-4 flex flex-col gap-1.5 pointer-events-none">
               <div className="flex items-center gap-2 bg-red-500 px-2 py-0.5 rounded-sm text-[8px] font-black text-white animate-pulse uppercase tracking-widest">
