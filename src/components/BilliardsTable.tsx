@@ -238,8 +238,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     ];
 
     // Balls
-        const ballFriction = 0.5; // Significant friction for spin/english
-        const ballRestitution = 0.9; 
+    const balls: Matter.Body[] = [];
+    const config = GAME_CONFIGS[gameType];
+    const ballFriction = 0.5; // Significant friction for spin/english
+    const ballRestitution = 0.9; 
 
         // Apply Spin (English/시네루) physics
         // This simulates how a spinning ball interacts with cushions

@@ -24,11 +24,11 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
 import TheorySection from './components/TheorySection';
-import { AppMode, GameType, AimData, AIDifficulty } from './types';
+import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
 import { soundManager } from './lib/sound';
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>('practice');
+  const [mode, setMode] = useState<AppMode>('dashboard');
   const [gameType, setGameType] = useState<GameType>('3ball');
   const [score, setScore] = useState(0);
   const [consecutiveScore, setConsecutiveScore] = useState(0);
@@ -209,6 +209,11 @@ export default function App() {
         
         <div className="flex gap-1 md:gap-5 flex-1 overflow-x-auto items-center [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] whitespace-nowrap">
           <NavItem 
+            label="HOME" 
+            active={mode === 'dashboard'} 
+            onClick={() => setMode('dashboard')} 
+          />
+          <NavItem 
             label="이론 학습" 
             active={mode === 'theory'} 
             onClick={() => setMode('theory')} 
@@ -254,14 +259,111 @@ export default function App() {
           </div>
           
           <div className="flex items-center gap-2 text-xs font-bold">
-            <div className="w-2 h-2 bg-[var(--accent-neon)] rounded-full shadow-[0_0_8px_var(--accent-neon)]" />
-            AI ACTIVE
+            <div className={`w-2 h-2 ${mode === 'dashboard' ? 'bg-blue-400 shadow-[0_0_8px_#60a5fa]' : 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]'} rounded-full`} />
+            {mode === 'dashboard' ? 'SYSTEM READY' : 'AI ACTIVE'}
           </div>
         </div>
       </header>
 
         {/* Main Content */}
-        <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:flex lg:flex-col' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none`}>
+        {mode === 'dashboard' ? (
+          <main className="flex-1 flex flex-col items-center justify-center p-4 lg:p-8 relative overflow-hidden">
+            {/* Background Decorative Elements */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none overflow-hidden opacity-20">
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite]" style={{ top: '20%' }} />
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_1.5s]" style={{ top: '50%' }} />
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_3s]" style={{ top: '80%' }} />
+               <div className="absolute left-[30%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+               <div className="absolute left-[70%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+            </div>
+
+            <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10">
+              <div className="flex flex-col gap-6">
+                <motion.div
+                  initial={{ opacity: 0, x: -50 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.8 }}
+                >
+                  <span className="text-sm font-mono tracking-[0.4em] text-[var(--accent-neon)] uppercase mb-2 block">Premium Billiards Engine</span>
+                  <h2 className="text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
+                    MASTER<br/>
+                    <span className="text-[var(--accent-neon)]">THE TABLE.</span>
+                  </h2>
+                  <p className="text-lg text-[var(--text-secondary)] max-w-md leading-relaxed">
+                    AI 기반의 정밀 물리 시뮬레이션과 제스처 인식을 통해 실전 당구의 정수를 경험하세요. 이론부터 실전 매치까지, 당신의 당구 수지를 혁신합니다.
+                  </p>
+                </motion.div>
+
+                <motion.div 
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.4, duration: 0.6 }}
+                  className="flex flex-wrap gap-4 mt-4"
+                >
+                  <button 
+                    onClick={() => setMode('practice')}
+                    className="px-8 py-4 bg-[var(--accent-neon)] text-black font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_10px_30px_rgba(0,255,204,0.3)] hover:shadow-[0_15px_40px_rgba(255,255,255,0.4)] flex items-center gap-3"
+                  >
+                    지금 시작하기 <ChevronRight className="w-5 h-5" />
+                  </button>
+                  <button 
+                    onClick={() => setMode('theory')}
+                    className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest rounded border border-white/10 transition-all flex items-center gap-3"
+                  >
+                    이론 학습하기
+                  </button>
+                </motion.div>
+                
+                <div className="grid grid-cols-3 gap-8 mt-12 border-t border-white/10 pt-8 max-w-sm">
+                  <div className="flex flex-col">
+                    <span className="text-2xl font-bold font-mono">01.</span>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Physics</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-2xl font-bold font-mono">02.</span>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">AI Match</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-2xl font-bold font-mono">03.</span>
+                    <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Theory</span>
+                  </div>
+                </div>
+              </div>
+
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.8, rotate: 5 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                transition={{ delay: 0.2, duration: 1 }}
+                className="relative hidden lg:block"
+              >
+                <div className="aspect-[4/3] bg-[var(--table-green)] rounded-2xl shadow-[0_50px_100px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] border-[8px] border-[var(--table-wood)] relative overflow-hidden group">
+                  {/* Mock Table Illustration */}
+                  <div className="absolute top-1/4 left-1/4 w-12 h-12 bg-white rounded-full shadow-[0_0_20px_white] blur-[2px]" />
+                  <div className="absolute top-1/2 left-2/3 w-12 h-12 bg-red-600 rounded-full shadow-[0_0_30px_rgba(220,38,38,0.5)]" />
+                  <div className="absolute bottom-1/4 left-1/2 w-12 h-12 bg-yellow-400 rounded-full shadow-[0_0_30px_rgba(250,204,21,0.5)]" />
+                  
+                  {/* Decorative Scan Lines */}
+                  <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_2px,3px_100%] pointer-events-none" />
+                  
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                    <div className="p-6 border-2 border-[var(--accent-neon)] text-[var(--accent-neon)] font-black uppercase tracking-[0.5em] -rotate-12 translate-y-4 group-hover:translate-y-0 transition-transform">
+                      Play Now
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Floating HUD Elements */}
+                <div className="absolute -top-6 -right-6 p-4 panel border-[var(--accent-neon)] shadow-[0_0_20px_rgba(0,255,204,0.2)] animate-bounce-slow">
+                   <Target className="w-8 h-8 text-[var(--accent-neon)]" />
+                </div>
+                <div className="absolute -bottom-6 -left-6 p-4 panel border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.2)]">
+                   <Gamepad2 className="w-8 h-8 text-yellow-400" />
+                </div>
+              </motion.div>
+            </div>
+          </main>
+        ) : (
+          <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:flex lg:flex-col' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
           {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className="panel p-5 flex flex-col gap-4 order-2 lg:order-3 shrink-0">
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
@@ -635,6 +737,7 @@ export default function App() {
             </div>
           </aside>
         </main>
+      )}
 
       {/* Footer */}
       <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
