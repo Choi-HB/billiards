@@ -95,7 +95,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     
     // Initial spin angular velocity
     // Hit RIGHT side (userSpin > 0) -> Counter-Clockwise rotation (-) in standard top-down physics
-    let currentSpin = -userSpin * 0.15;
+    let currentSpin = -userSpin * 0.3;
 
     const minX = currentBallRadius;
     const maxX = TABLE_WIDTH - currentBallRadius;
@@ -179,7 +179,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         if (Math.abs(currentSpin) > 0.005) {
           const tangentX = wallNormal.y;
           const tangentY = -wallNormal.x;
-          const spinEffect = currentSpin * 45.0; 
+          const spinEffect = currentSpin * 25.0; 
           
           currVX += tangentX * spinEffect;
           currVY += tangentY * spinEffect;
@@ -384,7 +384,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const tangentY = -wallNormal.x;
                 
                 // multiplier for the side-kick effect strength
-                const spinEffect = spinValue * 45.0; 
+                const spinEffect = spinValue * 25.0; 
                 
                 Matter.Body.setVelocity(ball, {
                     x: ball.velocity.x + tangentX * spinEffect,
@@ -634,7 +634,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       const dy = cueBall.position.y - mouseY;
       
       const newAngle = Math.atan2(dy, dx);
-      const newPower = Math.min(Math.hypot(dx, dy) / 4, 25);
+      const newPower = Math.min(Math.hypot(dx, dy) / 4, MAX_POWER);
       
       setAimAngle(newAngle);
       setPower(newPower);
@@ -650,7 +650,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       // Report aim data to parent
       onAimUpdate?.({
         angle: Math.round(displayAngle),
-        power: Math.round((newPower / 25) * 100)
+        power: Math.round((newPower / MAX_POWER) * 100)
       });
     };
 
@@ -669,7 +669,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       
       // Calculate spin (시네루) based on user selection + light random variation
       // Real pool hit on RIGHT side (userSpin > 0) results in Counter-Clockwise rotation (Negative in Matter.js)
-      const spinFromUser = -userSpin * 0.45; 
+      const spinFromUser = -userSpin * 0.3; 
       const randomDrift = (Math.random() - 0.5) * 0.04 * (power / MAX_POWER);
       const sideSpin = spinFromUser + randomDrift;
       
@@ -765,7 +765,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                        bestScore = score;
                        bestAngle = angleToGhost;
                        // Better power scaling based on distance
-                       bestPower = Math.min(25, Math.max(12, (distC + distP) / 25));
+                       bestPower = Math.min(MAX_POWER, Math.max(12, (distC + distP) / MAX_POWER));
                    }
                }
             });
@@ -852,7 +852,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 if (score > bestScore) {
                     bestScore = score;
                     bestAngle = angleToGhost;
-                    bestPower = Math.min(25, Math.max(16, (dist1 + dist2) / 25));
+                    bestPower = Math.min(MAX_POWER, Math.max(16, (dist1 + dist2) / MAX_POWER));
                 }
              }
           }
