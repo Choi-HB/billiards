@@ -564,7 +564,7 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.05 }}
-                className="w-full h-full flex flex-col items-center justify-start relative"
+                className="w-full h-full grid place-items-center relative"
               >
                 <BilliardsTable 
                   key={`${gameType}-${resetKey}`}
