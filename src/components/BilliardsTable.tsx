@@ -429,11 +429,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
             }
           }
         } else if (gameType === '4ball') {
-          const hitBalls = shotEventsRef.current.filter(e => e.type === 'ball').map(e => e.label);
+          const events = shotEventsRef.current.filter(e => e.type === 'ball');
+          const hitBalls = events.map(e => e.label);
           const hitRed1 = hitBalls.includes('ball-red-1');
           const hitRed2 = hitBalls.includes('ball-red-2');
           
-          if (hitRed1 && hitRed2) {
+          // Check for foul: if first ball hit was opponent
+          const currentCueLabel = (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai') ? 'ball-yellow' : 'cue-ball';
+          const opponentLabel = currentCueLabel === 'cue-ball' ? 'ball-yellow' : 'cue-ball';
+          
+          const hitOpponentFirst = events.length > 0 && events[0].label === opponentLabel;
+          
+          if (hitOpponentFirst && !scoredThisTurnRef.current) {
+             scoredThisTurnRef.current = true;
+             onScoreRef.current?.(-1); // Deduct point for fouling (Paking)
+             setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 먼저 타격)", id: prev.id + 1 }));
+          }
+
+          if (hitRed1 && hitRed2 && !hitOpponentFirst && !scoredThisTurnRef.current) {
             scoredThisTurnRef.current = true;
             onScoreRef.current?.(1);
             setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
@@ -708,15 +721,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const dyGhost = ghostY - cueBall.position.y;
                 const angleToGhost = Math.atan2(dyGhost, dxGhost);
 
-                let score = 1000 - dist1 - dist2 - (Math.abs(diff) * 100);
+                let score = 2000 - dist1 - dist2 - (Math.abs(diff) * 100);
                 
-                // 4-ball AI logic: Prioritize hitting a red ball as the first target (t1)
-                // In Korean Billiards (4-ball), hitting your opponent's ball (yellow) first is often a foul or disadvantageous
+                // 4-ball AI logic: Strictly prioritize hitting both red balls (t1 and t2)
+                // Hitting the opponent's ball first is a foul. Hitting it second is not a score.
                 if (gameType === '4ball') {
-                   if (t1.label.startsWith('ball-red')) {
-                      score += 500; // Heavily weight first-hit on red
-                   } else if (t1.label === 'ball-yellow') {
-                      score -= 200; // Penalize hitting opponent's ball first
+                   const isT1Red = t1.label.startsWith('ball-red');
+                   const isT2Red = t2.label.startsWith('ball-red');
+                   const isT1Opponent = t1.label === 'cue-ball' || t1.label === 'ball-yellow';
+                   const isT2Opponent = t2.label === 'cue-ball' || t2.label === 'ball-yellow';
+
+                   if (isT1Red && isT2Red) {
+                      score += 3000; // Jackpot: Perfect carom path on two reds
+                   } else if (isT1Red) {
+                      score += 1000; // Good: Hitting a red first
+                   }
+                   
+                   if (isT1Opponent) {
+                      score -= 5000; // Forbidden: Primary target is opponent
+                   }
+                   if (isT2Opponent) {
+                      score -= 1000; // Undesirable: Secondary target is opponent
                    }
                 }
 
