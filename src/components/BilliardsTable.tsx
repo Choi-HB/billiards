@@ -37,6 +37,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
   const ballsRef = useRef<Matter.Body[]>([]);
   const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string }[]>([]);
   const scoredThisTurnRef = useRef(false);
+  const isFoulThisTurnRef = useRef(false);
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
@@ -442,12 +443,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           
           if (hitOpponentFirst && !scoredThisTurnRef.current) {
              scoredThisTurnRef.current = true;
+             isFoulThisTurnRef.current = true; // Mark as foul to end turn
              onScoreRef.current?.(-1); // Deduct point for fouling (Paking)
              setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 먼저 타격)", id: prev.id + 1 }));
           }
 
           if (hitRed1 && hitRed2 && !hitOpponentFirst && !scoredThisTurnRef.current) {
             scoredThisTurnRef.current = true;
+            isFoulThisTurnRef.current = false; // Successful score
             onScoreRef.current?.(1);
             setScorePopup(prev => ({ show: true, points: 1, id: prev.id + 1 }));
           }
@@ -464,6 +467,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 soundManager.playPocketDrop();
                 Matter.Body.setPosition(ball, { x: 200, y: TABLE_HEIGHT / 2 });
                 Matter.Body.setVelocity(ball, { x: 0, y: 0 });
+                isFoulThisTurnRef.current = true; // Cue ball pocket is a foul
+                scoredThisTurnRef.current = true; // Finalize this turn
                 setScorePopup(prev => ({ show: true, points: 0, text: "파울! (흰 공 포켓)", id: prev.id + 1 }));
               } else if (ball.render.visible !== false) {
                 soundManager.playPocketDrop();
@@ -494,7 +499,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
 
       if (!moving && gameStateRef.current === 'moving') {
         gameStateRef.current = 'idle';
-        onTurnEndRef.current?.(scoredThisTurnRef.current);
+        // Only keep turn if we scored and DID NOT foul
+        const shouldKeepTurn = scoredThisTurnRef.current && !isFoulThisTurnRef.current;
+        onTurnEndRef.current?.(shouldKeepTurn);
         setGameState('idle');
         shotEventsRef.current = [];
       }
@@ -585,6 +592,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
+      isFoulThisTurnRef.current = false;
       setPower(0);
     };
 

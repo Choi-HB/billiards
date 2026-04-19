@@ -18,7 +18,8 @@ import {
   Video,
   ScrollText,
   Volume2,
-  VolumeX
+  VolumeX,
+  Play
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import AIControl from './components/AIControl';
@@ -43,6 +44,9 @@ export default function App() {
   const [aiGameScore, setAiGameScore] = useState(0);
   const [currentTurn, setCurrentTurn] = useState<'player' | 'ai'>('player');
   const [matchResult, setMatchResult] = useState<'win' | 'lose' | null>(null);
+  const [matchStartTime, setMatchStartTime] = useState<number | null>(null);
+  const [elapsedScanTime, setElapsedScanTime] = useState(0);
+  const [finalMatchTime, setFinalMatchTime] = useState<number | null>(null);
   const [volume, setVolume] = useState(0.5);
   const [isMuted, setIsMuted] = useState(false);
 
@@ -50,6 +54,32 @@ export default function App() {
   useEffect(() => {
     soundManager.setVolume(volume);
   }, [volume]);
+
+  // AI Match Logic: Timer
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (aiMatchActive && !matchResult) {
+      if (!matchStartTime) {
+        setMatchStartTime(Date.now());
+        setFinalMatchTime(null);
+      }
+      interval = setInterval(() => {
+        if (matchStartTime) {
+          setElapsedScanTime(Date.now() - matchStartTime);
+        }
+      }, 100);
+    } else if (matchResult && matchStartTime && finalMatchTime === null) {
+      setFinalMatchTime(Date.now() - matchStartTime);
+    }
+    return () => clearInterval(interval);
+  }, [aiMatchActive, matchResult, matchStartTime, finalMatchTime]);
+
+  const formatTime = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
 
   const handleMuteToggle = () => {
     const muted = soundManager.toggleMute();
@@ -88,22 +118,24 @@ export default function App() {
         }
       } else {
         if (currentTurn === 'player') {
-          setPlayerGameScore(prev => prev + points);
+          setPlayerGameScore(prev => Math.max(0, prev + points));
         } else {
-          setAiGameScore(prev => prev + points);
+          setAiGameScore(prev => Math.max(0, prev + points));
         }
       }
     } else {
       if (gameType === '8ball') {
         setScore(prev => Math.min(7, prev + 1));
       } else {
-        setScore(prev => prev + points);
+        setScore(prev => Math.max(0, prev + points));
       }
       setConsecutiveScore(prev => prev + 1);
     }
   }, [mode, aiMatchActive, currentTurn, matchResult, gameType, playerGameScore, aiGameScore, score]);
 
   const handleTurnEnd = useCallback((scored: boolean) => {
+    // Treat fouls (negative points recorded) as not scoring to ensure turn changes
+    // The actual 'scored' flag from BilliardsTable indicates if any scoring/foul event happened
     if (mode === 'aimatch' && aiMatchActive && !matchResult) {
       if (!scored) {
         setCurrentTurn(prev => prev === 'player' ? 'ai' : 'player');
@@ -131,6 +163,9 @@ export default function App() {
     setPlayerGameScore(0);
     setAiGameScore(0);
     setMatchResult(null);
+    setMatchStartTime(null);
+    setElapsedScanTime(0);
+    setFinalMatchTime(null);
     setCurrentTurn('player');
     setAiMatchActive(false);
     setResetKey(prev => prev + 1);
@@ -345,38 +380,46 @@ export default function App() {
                       className="absolute inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl p-4"
                     >
                       <div className="bg-[#1a1e23] border-4 border-[#2a1a0d] p-6 md:p-10 rounded-2xl shadow-[0_0_50px_rgba(34,197,94,0.3)] flex flex-col items-center max-w-md w-[95%] md:w-auto text-center">
-                        <Trophy className={`w-16 h-16 md:w-20 md:h-20 mb-4 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`} />
-                        <h2 className={`text-2xl md:text-4xl font-extrabold mb-2 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`}>
-                          {mode === 'aimatch' 
-                            ? (matchResult === 'win' ? 'PLAYER WINS!' : 'AI WINS!')
-                            : (matchResult === 'win' ? 'TARGET ACHIEVED!' : 'FOUL / FAILED!')}
-                        </h2>
-                        <p className="text-[var(--text-secondary)] mb-8 text-sm">
-                          {mode === 'aimatch' 
-                            ? (matchResult === 'win' ? 'AI를 상대로 멋진 승리를 거두었습니다!' : '아쉽게도 AI에게 패배했습니다. 다시 도전해보세요!')
-                            : (matchResult === 'win' ? '성공적으로 미션을 완료했습니다!' : '조기 종료되었습니다. 다시 도전해보세요!')}
-                        </p>
-                        
-                        <div className="flex gap-4 w-full">
-                          <button 
-                            onClick={handleReset}
-                            className="flex-1 py-3 bg-[var(--text-secondary)]/10 hover:bg-[var(--text-secondary)]/20 text-white text-sm font-bold rounded transition-all"
-                          >
-                            닫기
-                          </button>
-                          <button 
-                            onClick={() => {
-                              setPlayerGameScore(0);
-                              setAiGameScore(0);
-                              setCurrentTurn('player');
-                              setMatchResult(null);
-                              setResetKey(k => k + 1); 
-                            }}
-                            className="flex-1 py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-sm font-bold rounded transition-all"
-                          >
-                            다시 시작
-                          </button>
-                        </div>
+                    <Trophy className={`w-16 h-16 md:w-20 md:h-20 mb-4 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`} />
+                    <h2 className={`text-2xl md:text-4xl font-extrabold mb-2 ${matchResult === 'win' ? 'text-[var(--accent-neon)]' : 'text-red-500'}`}>
+                      {mode === 'aimatch' 
+                        ? (matchResult === 'win' ? 'PLAYER WINS!' : 'AI WINS!')
+                        : (matchResult === 'win' ? 'TARGET ACHIEVED!' : 'FOUL / FAILED!')}
+                    </h2>
+                    {mode === 'aimatch' && finalMatchTime !== null && (
+                      <div className="text-white font-mono bg-white/10 px-4 py-1 rounded-full mb-4 text-sm border border-white/20">
+                        경기 시간: {formatTime(finalMatchTime)}
+                      </div>
+                    )}
+                    <p className="text-[var(--text-secondary)] mb-8 text-sm text-center">
+                      {mode === 'aimatch' 
+                        ? (matchResult === 'win' ? 'AI를 상대로 멋진 승리를 거두었습니다!' : '아쉽게도 AI에게 패배했습니다. 다시 도전해보세요!')
+                        : (matchResult === 'win' ? '성공적으로 미션을 완료했습니다!' : '조기 종료되었습니다. 다시 도전해보세요!')}
+                    </p>
+                    
+                    <div className="flex gap-4 w-full">
+                      <button 
+                        onClick={handleReset}
+                        className="flex-1 py-3 bg-[var(--text-secondary)]/10 hover:bg-[var(--text-secondary)]/20 text-white text-sm font-bold rounded transition-all"
+                      >
+                        닫기
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setPlayerGameScore(0);
+                          setAiGameScore(0);
+                          setMatchStartTime(Date.now());
+                          setElapsedScanTime(0);
+                          setFinalMatchTime(null);
+                          setCurrentTurn('player');
+                          setMatchResult(null);
+                          setResetKey(k => k + 1); 
+                        }}
+                        className="flex-1 py-3 bg-[var(--accent-neon)] hover:bg-[var(--accent-neon)]/80 text-black text-sm font-bold rounded transition-all"
+                      >
+                        다시 시작
+                      </button>
+                    </div>
                       </div>
                     </motion.div>
                   )}
@@ -536,6 +579,9 @@ export default function App() {
                       setAiMatchActive(true); 
                       setPlayerGameScore(0);
                       setAiGameScore(0);
+                      setMatchStartTime(Date.now());
+                      setElapsedScanTime(0);
+                      setFinalMatchTime(null);
                       setCurrentTurn('player');
                       setMatchResult(null);
                       setResetKey(k => k + 1); 
@@ -573,6 +619,16 @@ export default function App() {
             <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
             <StatGroup label="예상 반사각" value={`${aimData.angle}°`} />
             <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
+
+            {aiMatchActive && !matchResult && (
+              <div className="mt-4 p-4 bg-white/5 rounded-lg border border-[var(--accent-neon)]/30 animate-pulse">
+                <div className="text-[10px] text-[var(--accent-neon)] uppercase font-bold tracking-widest mb-1">매치 진행 시간</div>
+                <div className="text-2xl font-mono text-white flex items-center gap-2">
+                  <Play className="w-4 h-4 text-[var(--accent-neon)]" />
+                  {formatTime(elapsedScanTime)}
+                </div>
+              </div>
+            )}
 
             <div className="bg-white/5 p-3 rounded-lg border-l-2 border-[var(--accent-neon)] text-[11px] leading-relaxed text-[var(--text-secondary)]">
               <strong>Tip:</strong> {gameType === '8ball' ? '포켓에 공을 넣으세요.' : '쿠션을 활용하여 적구를 맞추세요.'}
