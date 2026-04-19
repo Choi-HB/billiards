@@ -7,15 +7,21 @@ export const FRICTION = 0.015;
 export const WALL_BOUNCE = 0.65; // Lowered to prevent excessive cushion bouncing
 
 export const BALL_COLORS = [
-  '#FFFFFF', // Cue
-  '#FFD700', // 1
-  '#0000FF', // 2
-  '#FF0000', // 3
-  '#800080', // 4
-  '#FFA500', // 5
-  '#008000', // 6
-  '#800000', // 7
-  '#000000', // 8
+  '#FFD700', // 1 (Yellow)
+  '#1E90FF', // 2 (Blue)
+  '#FF4500', // 3 (Red)
+  '#8A2BE2', // 4 (Purple)
+  '#FF8C00', // 5 (Orange)
+  '#228B22', // 6 (Green)
+  '#B22222', // 7 (Maroon)
+  '#000000', // 8 (Special Case ignored by array usually)
+  '#F0E68C', // 9 (Khaki/Yellow)
+  '#4682B4', // 10 (Steel Blue)
+  '#CD5C5C', // 11 (Indian Red)
+  '#9370DB', // 12 (Medium Purple)
+  '#F4A460', // 13 (Sandy Brown)
+  '#6B8E23', // 14 (Olive Drab)
+  '#800000', // 15 (Dark Red)
 ];
 
 export const POCKET_POSITIONS = [

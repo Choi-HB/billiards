@@ -280,7 +280,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
               frictionStatic: 0,
               frictionAir: 0.008,
               label: `ball-${assignedIdx}`,
-              render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[assignedIdx % BALL_COLORS.length] }
+              render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[(assignedIdx - 1) % BALL_COLORS.length] }
             }
           );
           balls.push(b);
@@ -708,7 +708,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                 const dyGhost = ghostY - cueBall.position.y;
                 const angleToGhost = Math.atan2(dyGhost, dxGhost);
 
-                const score = 1000 - dist1 - dist2 - (Math.abs(diff) * 100);
+                let score = 1000 - dist1 - dist2 - (Math.abs(diff) * 100);
+                
+                // 4-ball AI logic: Prioritize hitting a red ball as the first target (t1)
+                // In Korean Billiards (4-ball), hitting your opponent's ball (yellow) first is often a foul or disadvantageous
+                if (gameType === '4ball') {
+                   if (t1.label.startsWith('ball-red')) {
+                      score += 500; // Heavily weight first-hit on red
+                   } else if (t1.label === 'ball-yellow') {
+                      score -= 200; // Penalize hitting opponent's ball first
+                   }
+                }
+
                 if (score > bestScore) {
                     bestScore = score;
                     bestAngle = angleToGhost;
