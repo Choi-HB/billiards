@@ -441,11 +441,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
           
           const hitOpponentAnytime = hitBalls.includes(opponentLabel);
           
-          if (hitOpponentAnytime && !scoredThisTurnRef.current) {
-             scoredThisTurnRef.current = true;
+          if (hitOpponentAnytime && !isFoulThisTurnRef.current) {
              isFoulThisTurnRef.current = true; // Mark as foul to end turn
              onScoreRef.current?.(-1); // Deduct point for fouling (Paking)
              setScorePopup(prev => ({ show: true, points: 0, text: "파울! (상대 공 타격)", id: prev.id + 1 }));
+             
+             // If we already marked scoredThisTurn as true (from red balls), 
+             // we need to make sure the popup still shows the foul instead of score.
+             scoredThisTurnRef.current = true; 
           }
 
           if (hitRed1 && hitRed2 && !hitOpponentAnytime && !scoredThisTurnRef.current) {
@@ -500,8 +503,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
       if (!moving && gameStateRef.current === 'moving') {
         gameStateRef.current = 'idle';
 
-        // Additional 4-ball check for "no balls hit" (foul)
-        if (gameType === '4ball' && !scoredThisTurnRef.current) {
+        // Additional carom check for "no balls hit" (foul)
+        if ((gameType === '4ball' || gameType === '3ball') && !scoredThisTurnRef.current) {
           const events = shotEventsRef.current.filter(e => e.type === 'ball');
           if (events.length === 0) {
             scoredThisTurnRef.current = true;
