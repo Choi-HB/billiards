@@ -280,9 +280,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   };
 
   useEffect(() => {
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    const observer = new ResizeObserver(handleResize);
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+    return () => observer.disconnect();
   }, [isExpanded]);
 
   useEffect(() => {
