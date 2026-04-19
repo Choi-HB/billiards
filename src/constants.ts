@@ -3,8 +3,8 @@ export const TABLE_HEIGHT = 350;
 export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
-export const FRICTION = 0.015;
-export const WALL_BOUNCE = 0.65; // Lowered to prevent excessive cushion bouncing
+export const FRICTION = 0.008;
+export const WALL_BOUNCE = 0.95; // Highly elastic cushions for 3-cushion dynamics
 
 export const BALL_COLORS = [
   '#FFD700', // 1 (Yellow)

@@ -222,9 +222,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.2, // Essential for transferring angular "english"/"시네루" to linear momentum upon bounce
+      friction: 0.05, // Reduced friction to prevent energy loss on cushion hit without spin
       frictionStatic: 0, 
-      restitution: WALL_BOUNCE, // Highly elastic cushions
+      restitution: WALL_BOUNCE, 
       render: { visible: false } 
     };
     const walls = [
@@ -270,16 +270,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
                     const tangentX = wallNormal.y;
                     const tangentY = -wallNormal.x;
                     
-                    const spinEffect = spinValue * 30.0; // Stronger 시네루 effect
+                    const spinEffect = spinValue * 45.0; // Increased 시네루 recoil effect
                     
                     Matter.Body.setVelocity(ball, {
                         x: ball.velocity.x + tangentX * spinEffect,
                         y: ball.velocity.y + tangentY * spinEffect
                     });
                     
-                    // Grip friction: reduce spin slightly upon hitting cushion
-                    // We increase retention (from 0.55 to 0.85) to help 3-cushion shots maintain "tension"
-                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.85);
+                    // Maintain more spin after hit for 3-cushion complexity
+                    Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.9);
                 }
             }
           });
@@ -909,9 +908,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({ mode, gameType = '8ball
         {/* Screen Toggle Button (YouTube Style Corners) */}
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
-          className="absolute z-[100] w-[36px] h-[36px] flex items-center justify-center text-white/40 hover:text-white transition-all bg-black/40 hover:bg-black/60 rounded-sm outline-none cursor-pointer"
+          className="absolute z-[100] w-[36px] h-[36px] flex items-center justify-center text-white/60 hover:text-white transition-all bg-black/40 hover:bg-black/60 rounded-md outline-none cursor-pointer"
           style={{
-            ...(isRotated ? { top: 8, right: 8 } : { bottom: 8, right: 8 }),
+            ...(isRotated ? { top: 12, left: 12 } : { top: 12, right: 12 }),
             transform: isRotated ? 'rotate(-90deg)' : 'none'
           }}
           title={isExpanded ? "축소" : "전체화면"}
