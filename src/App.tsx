@@ -221,7 +221,7 @@ export default function App() {
           CUEMASTER
         </h1>
         
-        <div className="flex gap-1 md:gap-3 items-center mr-auto">
+        <div className="flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
           <NavItem 
             icon={<LayoutDashboard className="w-4 h-4" />}
             label="HOME" 
@@ -794,7 +794,7 @@ function NavItem({ icon, label, active, onClick }: { icon?: React.ReactNode, lab
   return (
     <div 
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-full font-bold text-[11px] cursor-pointer transition-all flex items-center gap-2 whitespace-nowrap ${
+      className={`px-3 py-1.5 rounded-full font-bold text-[11px] cursor-pointer transition-all flex items-center gap-2 whitespace-nowrap shrink-0 ${
         active 
           ? 'bg-[var(--accent-neon)] text-[var(--bg-color)] shadow-[0_0_10px_rgba(34,197,94,0.4)]' 
           : 'hover:bg-white/5 text-[var(--text-secondary)] hover:text-white'
