@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, 
@@ -197,7 +197,16 @@ export default function App() {
     setAiGameScore(0);
     setMatchResult(null);
     setCurrentTurn('player');
-  }, [gameType, mode, aiDifficulty]);
+  }, [gameType, mode]);
+
+  // Return to dashboard when level (difficulty) is changed
+  const prevDifficultyRef = useRef(aiDifficulty);
+  useEffect(() => {
+    if (prevDifficultyRef.current !== aiDifficulty) {
+      setMode('dashboard');
+      prevDifficultyRef.current = aiDifficulty;
+    }
+  }, [aiDifficulty]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
