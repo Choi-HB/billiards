@@ -43,9 +43,12 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
         if (!hasInitialized.current) return; // check if unmounted during load
         setModel(loadedModel);
 
-        const newWebcam = new tmPose.Webcam(400, 300, true);
+        const newWebcam = new tmPose.Webcam(320, 240, true);
+        console.log("AIControl: Setting up webcam (320x240)...");
         await newWebcam.setup();
+        console.log("AIControl: Webcam setup complete. Playing...");
         await newWebcam.play();
+        console.log("AIControl: Webcam playing.");
         
         if (!hasInitialized.current) {
           // Component unmounted while waiting for permissions
@@ -58,7 +61,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
         setIsActive(true);
       } catch (err) {
         console.error("AI Control Init Error:", err);
-        setCameraError("카메라를 시작할 수 없습니다. HTTPS 환경 여부와 카메라 권한을 허용해주세요.");
+        setCameraError("카메라를 시작할 수 없습니다. 권한 허용을 확인하시거나 '다시 시도'를 눌러주세요.");
       } finally {
         setIsLoading(false);
       }
@@ -82,26 +85,56 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     };
   }, []);
 
-  const predict = useCallback(async () => {
-    if (!webcam || !model) return;
-    
-    webcam.update();
-    const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
-    const predictions = await model.predict(posenetOutput);
-    
-    setPrediction(predictions);
-    setPoseData(pose);
-
-    const topPrediction = predictions.reduce((prev, current) => 
-      (prev.probability > current.probability) ? prev : current
-    );
-
-    setConfidence(topPrediction.probability);
-
-    if (topPrediction.probability > 0.45 && !cooldownRef.current) {
-      handleGesture(topPrediction.className);
+  const handleGesture = (className: string) => {
+    if (className === '손바닥(정지)') {
+      if (lastGesture !== '손바닥(정지)') setLastGesture('손바닥(정지)');
+      onGesture(className);
+      return;
     }
-  }, [webcam, model, onGesture]);
+    
+    setLastGesture(className);
+    onGesture(className);
+
+    cooldownRef.current = true;
+    const cooldownTime = className === '주먹(샷 실행)' ? 1500 : 200;
+    setTimeout(() => {
+      cooldownRef.current = false;
+    }, cooldownTime);
+  };
+
+  const simulateGesture = (type: string) => {
+    let mapping = '';
+    if (type === 'Left') mapping = '왼쪽(방향)';
+    else if (type === 'Right') mapping = '오른쪽(방향)';
+    else if (type === 'Shoot') mapping = '주먹(샷 실행)';
+    
+    if (mapping) handleGesture(mapping);
+  };
+
+  const predict = useCallback(async () => {
+    if (!webcam || !model || !webcam.canvas) return;
+    
+    try {
+      webcam.update();
+      const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+      const predictions = await model.predict(posenetOutput);
+      
+      setPrediction(predictions);
+      setPoseData(pose);
+
+      const topPrediction = predictions.reduce((prev, current) => 
+        (prev.probability > current.probability) ? prev : current
+      );
+
+      setConfidence(topPrediction.probability);
+
+      if (topPrediction.probability > 0.45 && !cooldownRef.current) {
+        handleGesture(topPrediction.className);
+      }
+    } catch (err) {
+      console.error("Prediction error:", err);
+    }
+  }, [webcam, model, handleGesture]);
 
   const loop = useCallback(async () => {
     await predict();
@@ -157,24 +190,6 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     return () => cancelAnimationFrame(drawRafId);
   }, [isActive, webcam, poseData]);
 
-  const handleGesture = (className: string) => {
-    if (className === '손바닥(정지)') {
-      if (lastGesture !== '손바닥(정지)') setLastGesture('손바닥(정지)');
-      onGesture(className); // Still notify App.tsx to clear active states if needed
-      return;
-    }
-    
-    setLastGesture(className);
-
-    onGesture(className);
-
-    cooldownRef.current = true;
-    const cooldownTime = className === '주먹(샷 실행)' ? 1500 : 200; // Fast repeat for directions/power, very slow for Shoot
-    setTimeout(() => {
-      cooldownRef.current = false;
-    }, cooldownTime);
-  };
-
   return (
     <div className="flex flex-col gap-3 w-full">
       <div className="relative aspect-square md:aspect-video min-h-[260px] bg-[#050505] rounded-lg overflow-hidden border border-[#333] shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center group">
@@ -188,8 +203,17 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
                 <div className="space-y-2">
                   <h4 className="text-base font-black text-red-500 uppercase tracking-[0.25em]">Camera Blocked</h4>
                   <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[200px] mx-auto leading-relaxed">
-                    카메라 접근 권한이 없거나 다른 앱에서 사용 중입니다. 권한을 허용하고 새로고침해주세요.
+                    카메라 접근 권한이 없거나 다른 앱에서 사용 중입니다.
                   </p>
+                  <button 
+                    onClick={() => {
+                      hasInitialized.current = false;
+                      window.location.reload();
+                    }}
+                    className="mt-2 px-4 py-2 bg-red-500 text-white text-[10px] font-bold rounded uppercase tracking-widest hover:bg-red-600 transition-colors"
+                  >
+                    다시 시도 / 새로고침
+                  </button>
                 </div>
               </div>
             ) : (

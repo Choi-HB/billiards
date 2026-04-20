@@ -653,11 +653,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         });
       }
 
-      // State Check: Refined threshold for smoother stops and better turn detection
-      const moving = balls.some(b => 
-        b.render.visible !== false && 
-        (Math.hypot(b.velocity.x, b.velocity.y) > 0.005)
-      );
+  // State Check: Refined threshold for smoother stops and better turn detection
+  const moving = balls.some(b => 
+    b.render.visible !== false && 
+    (Math.abs(b.velocity.x) > 0.01 || Math.abs(b.velocity.y) > 0.01)
+  );
 
       if (!moving && gameStateRef.current === 'moving') {
         // Force all balls to a complete stop to prevent tiny creeping/vibration
@@ -691,17 +691,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       });
     };
 
+    lastTimeRef.current = performance.now();
     const animId = requestAnimationFrame(run);
 
     return () => {
       isLoopActive = false;
       cancelAnimationFrame(animId);
-      Matter.Events.off(engine);
+      Matter.Composite.clear(engine.world, false);
       Matter.World.clear(engine.world, false);
       Matter.Engine.clear(engine);
       lastTimeRef.current = null;
     };
-  }, [gameType]);
+  }, [gameType, mode]);
 
   const lastAppliedForceId = useRef<number | null>(null);
 
@@ -714,11 +715,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       const power = 100; // Assuming Max power for AI currently
 
-      // Apply force - multiplied by 4 to compensate for sub-step attenuation
-      Matter.Body.applyForce(cueBall, cueBall.position, {
-        x: externalForce.x * 4, 
-        y: externalForce.y * 4
+      soundManager.playCueHit(aiCustomPower * 10);
+      
+      // Use setVelocity for instantaneous shot - more reliable across platforms
+      // Direct velocity scaling for better feel and reliability
+      // Scale: power 100 -> ~0.8 px/ms
+      const vMultiplier = 0.008;
+      Matter.Body.setVelocity(cueBall, {
+        x: (externalForce.x / 0.012) * vMultiplier, 
+        y: (externalForce.y / 0.012) * vMultiplier
       });
+
       // Apply correct spin using userSpin if available (simulate real shot behavior)
       const forceMag = Math.hypot(externalForce.x, externalForce.y) / 0.012; // Adjusted multiplier to match 0.012
       const sideSpin = userSpin * 0.6 + (Math.random() - 0.5) * 0.04 * (forceMag / MAX_POWER);
@@ -793,10 +800,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const sideSpin = baseSpin + randomDrift;
       
       soundManager.playCueHit(power * 10);
-      // Apply force - multiplied by 4 to compensate for sub-step attenuation
-      Matter.Body.applyForce(cueBall, cueBall.position, {
-        x: force.x * 4,
-        y: force.y * 4
+      
+      // Use setVelocity for instantaneous shot - more reliable across platforms
+      const vMultiplier = 0.008;
+      Matter.Body.setVelocity(cueBall, {
+        x: (force.x / 0.012) * vMultiplier,
+        y: (force.y / 0.012) * vMultiplier
       });
       Matter.Body.setAngularVelocity(cueBall, sideSpin);
       
