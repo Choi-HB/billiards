@@ -1,24 +1,25 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as tf from '@tensorflow/tfjs';
-import * as tmImage from '@teachablemachine/image';
+import * as tmPose from '@teachablemachine/pose';
 import { Video, VideoOff, RefreshCw, Zap, MoveLeft, MoveRight, ChevronUp, AlertCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-const URL = "https://teachablemachine.withgoogle.com/models/b4ZExzNn8/";
+const URL = "https://teachablemachine.withgoogle.com/models/a7YXSfT1s/";
 
 interface AIControlProps {
   onGesture: (gesture: string) => void;
 }
 
 const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
-  const [model, setModel] = useState<tmImage.CustomMobileNet | null>(null);
-  const [webcam, setWebcam] = useState<tmImage.Webcam | null>(null);
+  const [model, setModel] = useState<tmPose.CustomPoseNet | null>(null);
+  const [webcam, setWebcam] = useState<tmPose.Webcam | null>(null);
   const [prediction, setPrediction] = useState<{ className: string; probability: number }[]>([]);
   const [isActive, setIsActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [lastGesture, setLastGesture] = useState<string>('Normal');
   const [confidence, setConfidence] = useState<number>(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [poseData, setPoseData] = useState<tmPose.Pose | null>(null);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>();
@@ -35,11 +36,12 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
       const modelURL = URL + "model.json";
       const metadataURL = URL + "metadata.json";
 
-      const loadedModel = await tmImage.load(modelURL, metadataURL);
+      const loadedModel = await tmPose.load(modelURL, metadataURL);
       setModel(loadedModel);
 
+      const size = 200;
       const flip = true;
-      const newWebcam = new tmImage.Webcam(200, 200, flip);
+      const newWebcam = new tmPose.Webcam(size, size, flip);
       await newWebcam.setup();
       await newWebcam.play();
       setWebcam(newWebcam);
@@ -56,8 +58,11 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     if (!webcam || !model) return;
     
     webcam.update();
-    const predictions = await model.predict(webcam.canvas);
+    const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+    const predictions = await model.predict(posenetOutput);
+    
     setPrediction(predictions);
+    setPoseData(pose);
 
     const topPrediction = predictions.reduce((prev, current) => 
       (prev.probability > current.probability) ? prev : current
@@ -98,9 +103,23 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     let drawRafId: number;
     const draw = () => {
       if (webcam.canvas) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
         ctx.save();
-        ctx.scale(-1, 1);
-        ctx.drawImage(webcam.canvas, -canvas.width, 0, canvas.width, canvas.height);
+        // Calculate scaling ratio to fit webcam into target canvas
+        const scaleX = canvas.width / webcam.canvas.width;
+        const scaleY = canvas.height / webcam.canvas.height;
+        ctx.scale(scaleX, scaleY);
+
+        ctx.drawImage(webcam.canvas, 0, 0);
+        
+        // Draw Pose Keypoints and Skeleton if poseData is available
+        if (poseData) {
+          const minPartConfidence = 0.5;
+          tmPose.drawKeypoints(poseData.keypoints, minPartConfidence, ctx);
+          tmPose.drawSkeleton(poseData.keypoints, minPartConfidence, ctx);
+        }
+        
         ctx.restore();
       }
       drawRafId = requestAnimationFrame(draw);
@@ -108,7 +127,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     
     draw();
     return () => cancelAnimationFrame(drawRafId);
-  }, [isActive, webcam]);
+  }, [isActive, webcam, poseData]);
 
   const handleGesture = (className: string) => {
     if (className === 'Normal') {
@@ -262,7 +281,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
       </div>
 
       {/* Manual Controls Section */}
-      <div className="bg-white/5 rounded-xl p-4 border border-white/10">
+      <div className="bg-white/5 rounded-xl p-4 border border-white/10 mt-2">
         <div className="flex justify-between items-center mb-3">
           <span className="text-[10px] text-[var(--text-secondary)] uppercase font-bold tracking-[0.2em]">Manual Tactical Overrides</span>
           <div className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[8px] text-white/40 uppercase">Secondary Input</div>
@@ -289,9 +308,37 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
           />
         </div>
       </div>
+
+      {/* AI Gesture Guide */}
+      <div className="bg-white/5 rounded-xl p-4 border border-[var(--accent-neon)]/20 shadow-[0_0_15px_rgba(34,197,94,0.05)] mt-2">
+        <div className="flex justify-between items-center mb-3">
+          <span className="text-[10px] text-[var(--text-secondary)] uppercase font-bold tracking-[0.2em] flex items-center gap-2">
+            <Zap className="w-3 h-3 text-[var(--accent-neon)]" /> Gesture Command Guide
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+          <GestureGuideItem icon="✊" title="주먹" desc="샷 실행" />
+          <GestureGuideItem icon="👍" title="엄지" desc="파워 증가" />
+          <GestureGuideItem icon="👎" title="엄지 아래" desc="파워 감소" />
+          <GestureGuideItem icon="👉" title="손가락 방향" desc="방향 조절(좌/우)" />
+          <GestureGuideItem icon="✋" title="손바닥" desc="정지" />
+        </div>
+      </div>
     </div>
   );
 };
+
+const GestureGuideItem: React.FC<{ icon: string; title: string; desc: string }> = ({ icon, title, desc }) => (
+  <div className="flex items-center gap-2">
+    <div className="w-8 h-8 rounded-lg bg-black/40 border border-white/10 flex items-center justify-center text-lg shrink-0">
+      {icon}
+    </div>
+    <div className="flex flex-col">
+      <span className="text-[11px] text-white font-bold">{title}</span>
+      <span className="text-[9px] text-[var(--accent-neon)] opacity-80">{desc}</span>
+    </div>
+  </div>
+);
 
 const ControlButton: React.FC<{ 
   icon: React.ReactNode; 
