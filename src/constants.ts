@@ -5,7 +5,7 @@ export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
 export const FRICTION = 0.0074;
 export const WALL_BOUNCE = 0.98;
-export const MAX_POWER = 80; // High power capacity maintained
+export const MAX_POWER = 90;
 
 export const BALL_COLORS = [
   '#FFD700', // 1 (Yellow)
