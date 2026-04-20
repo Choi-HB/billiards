@@ -1039,14 +1039,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         {/* Screen Toggle Button (YouTube Style Corners) */}
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
-          className="absolute z-[100] w-[36px] h-[36px] flex items-center justify-center text-white/60 hover:text-white transition-all bg-black/40 hover:bg-black/60 rounded-md outline-none cursor-pointer"
+          className="absolute z-[100] w-[44px] h-[44px] flex items-center justify-center text-white/80 hover:text-white transition-all bg-black/60 hover:bg-black/80 rounded-lg outline-none cursor-pointer border-2 border-white/20 hover:border-white/40"
           style={{
             ...(isRotated ? { top: 12, left: 12 } : { top: 12, right: 12 }),
             transform: isRotated ? 'rotate(-90deg)' : 'none'
           }}
           title={isExpanded ? "축소" : "전체화면"}
         >
-          {isExpanded ? <Minimize className="w-5 h-5 shrink-0" /> : <Maximize className="w-5 h-5 shrink-0" />}
+          {isExpanded ? <Minimize className="w-7 h-7 shrink-0 stroke-[2.5]" /> : <Maximize className="w-7 h-7 shrink-0 stroke-[2.5]" />}
         </button>
 
         {/* Score Popup Overlay */}
