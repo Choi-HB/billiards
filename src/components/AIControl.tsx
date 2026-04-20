@@ -19,40 +19,68 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
   const [lastGesture, setLastGesture] = useState<string>('Normal');
   const [confidence, setConfidence] = useState<number>(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [poseData, setPoseData] = useState<tmPose.Pose | null>(null);
+  const [poseData, setPoseData] = useState<any | null>(null);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const requestRef = useRef<number>();
   const cooldownRef = useRef<boolean>(false);
 
-  const init = async () => {
-    try {
-      setIsLoading(true);
-      setCameraError(null);
-      
-      // Ensure TFJS is ready
-      await tf.ready();
-      
-      const modelURL = URL + "model.json";
-      const metadataURL = URL + "metadata.json";
+  const hasInitialized = useRef<boolean>(false);
 
-      const loadedModel = await tmPose.load(modelURL, metadataURL);
-      setModel(loadedModel);
+  useEffect(() => {
+    let activeWebcam: tmPose.Webcam | null = null;
+    
+    const startWebcam = async () => {
+      try {
+        setIsLoading(true);
+        setCameraError(null);
+        await tf.ready();
+        
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+        const loadedModel = await tmPose.load(modelURL, metadataURL);
+        
+        if (!hasInitialized.current) return; // check if unmounted during load
+        setModel(loadedModel);
 
-      const size = 200;
-      const flip = true;
-      const newWebcam = new tmPose.Webcam(size, size, flip);
-      await newWebcam.setup();
-      await newWebcam.play();
-      setWebcam(newWebcam);
-      setIsActive(true);
-    } catch (err) {
-      console.error("AI Control Init Error:", err);
-      setCameraError("카메라를 시작할 수 없습니다. HTTPS 환경 여부와 카메라 권한을 확인해주세요.");
-    } finally {
-      setIsLoading(false);
+        const newWebcam = new tmPose.Webcam(200, 200, true);
+        await newWebcam.setup();
+        await newWebcam.play();
+        
+        if (!hasInitialized.current) {
+          // Component unmounted while waiting for permissions
+          newWebcam.stop();
+          return;
+        }
+        
+        activeWebcam = newWebcam;
+        setWebcam(newWebcam);
+        setIsActive(true);
+      } catch (err) {
+        console.error("AI Control Init Error:", err);
+        setCameraError("카메라를 시작할 수 없습니다. HTTPS 환경 여부와 카메라 권한을 허용해주세요.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (!hasInitialized.current) {
+      hasInitialized.current = true;
+      startWebcam();
     }
-  };
+
+    return () => {
+      hasInitialized.current = false;
+      if (activeWebcam) {
+        activeWebcam.stop();
+      } else if (webcam) {
+        webcam.stop();
+      }
+      if (requestRef.current) {
+        window.cancelAnimationFrame(requestRef.current);
+      }
+    };
+  }, []);
 
   const predict = useCallback(async () => {
     if (!webcam || !model) return;
@@ -146,45 +174,41 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     }, cooldownTime);
   };
 
-  const stop = () => {
-    if (webcam) {
-      webcam.stop();
-    }
-    setIsActive(false);
-    setModel(null);
-    setWebcam(null);
-  };
-
-  const simulateGesture = (className: string) => {
-    handleGesture(className);
-    setTimeout(() => setLastGesture('Normal'), 800);
-  };
-
   return (
     <div className="flex flex-col gap-3 w-full">
       <div className="relative aspect-square md:aspect-video min-h-[260px] bg-[#050505] rounded-lg overflow-hidden border border-[#333] shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col items-center justify-center group">
         {!isActive ? (
-          <div className="flex flex-col items-center gap-5 text-center p-8 w-full h-full bg-gradient-to-b from-[#0a0a0a] to-[#050505]">
-            <div className="p-5 bg-[var(--accent-neon)]/5 rounded-full mb-2 border border-[var(--accent-neon)]/10 animate-pulse">
-              <Video className="w-12 h-12 text-[var(--accent-neon)]" />
-            </div>
-            <div className="space-y-2">
-              <h4 className="text-base font-black text-white uppercase tracking-[0.25em] neon-text">Vision System Offline</h4>
-              <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[200px] mx-auto leading-relaxed">Activate neural-link AI monitor to enable advanced gesture-based tracking.</p>
-            </div>
-            {cameraError && (
-              <div className="flex items-center gap-2 text-red-500 text-[9px] bg-red-500/10 p-3 rounded border border-red-500/30 max-w-[90%]">
-                <AlertCircle className="w-3 h-3 shrink-0" /> {cameraError}
+          <div className="flex flex-col items-center gap-5 text-center p-8 w-full h-full bg-gradient-to-b from-[#0a0a0a] to-[#050505] justify-center">
+            {cameraError ? (
+              <div className="flex flex-col items-center gap-3">
+                <div className="p-4 bg-red-500/10 rounded-full mb-2 border border-red-500/30">
+                  <VideoOff className="w-8 h-8 text-red-500" />
+                </div>
+                <div className="space-y-2">
+                  <h4 className="text-base font-black text-red-500 uppercase tracking-[0.25em]">Camera Blocked</h4>
+                  <p className="text-[10px] text-[var(--text-secondary)] opacity-80 max-w-[200px] mx-auto leading-relaxed">
+                    카메라 접근 권한이 없거나 다른 앱에서 사용 중입니다. 권한을 허용하고 새로고침해주세요.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-4">
+                <div className="relative p-5 bg-[var(--accent-neon)]/5 rounded-full mb-2 border border-[var(--accent-neon)]/10">
+                  <div className="absolute inset-0 border-2 border-[var(--accent-neon)] rounded-full animate-[spin_3s_linear_infinite] border-t-transparent border-l-transparent" />
+                  <Video className="w-8 h-8 text-[var(--accent-neon)] animate-pulse" />
+                </div>
+                <div className="space-y-2">
+                  <h4 className="text-base font-black text-white uppercase tracking-[0.25em] neon-text">인식 시스템 부팅 중...</h4>
+                  <div className="flex flex-col items-center justify-center gap-2 text-[10px] text-[var(--accent-neon)] font-mono">
+                    <div className="flex items-center gap-2 opacity-80">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>신경망 초기화 중</span>
+                    </div>
+                    <span className="text-white bg-white/10 px-3 py-1 rounded">카메라 접근 권한을 "허용"으로 설정해주세요</span>
+                  </div>
+                </div>
               </div>
             )}
-            <button 
-              onClick={init}
-              disabled={isLoading}
-              className="mt-4 px-10 py-4 bg-[var(--accent-neon)] hover:bg-white text-black text-[12px] font-black rounded-sm uppercase tracking-[0.4em] transition-all flex items-center gap-3 disabled:opacity-50 shadow-[0_0_30px_rgba(34,197,94,0.4)] active:scale-95 hover:scale-105"
-            >
-              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
-              Boot AI Monitor
-            </button>
           </div>
         ) : (
           <>

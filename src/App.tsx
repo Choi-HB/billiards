@@ -474,11 +474,15 @@ export default function App() {
 
             {/* AI Camera Monitor - Order 2 on Mobile */}
           <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
-            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
-              AI 카메라 모니터
-            </div>
-            
-            <AIControl onGesture={handleAIGesture} />
+            {mode === 'game' && (
+              <>
+                <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">
+                  AI 카메라 모니터
+                </div>
+                
+                <AIControl onGesture={handleAIGesture} />
+              </>
+            )}
 
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2 mt-4">
               게임 정보
@@ -509,9 +513,11 @@ export default function App() {
               </>
             )}
 
-            <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-              AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
-            </div>
+            {mode === 'game' && (
+              <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
+              </div>
+            )}
 
             {/* Mobile Sound Control */}
             <div className="md:hidden flex flex-col gap-2 mt-2">
