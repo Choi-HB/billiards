@@ -631,7 +631,7 @@ export default function App() {
                 className="w-full flex flex-col items-center relative"
               >
                 <BilliardsTable 
-                  key={`${gameType}-${resetKey}`}
+                  key={`${gameType}-${mode}-${resetKey}`}
                   mode={mode} 
                   gameType={gameType}
                   onScore={handleScore}

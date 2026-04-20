@@ -254,6 +254,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     return pts;
   };
 
+  const lastTimeRef = useRef<number | null>(null);
+
   // Move resize logic out of engine effect to easily bind to isExpanded
   const handleResize = () => {
     if (!containerRef.current) return;
@@ -476,13 +478,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     });
 
     // Custom Render Loop
-    const run = () => {
+    const run = (time: number) => {
       if (!engineRef.current || !canvasRef.current) return;
       
+      const deltaTime = lastTimeRef.current !== null ? time - lastTimeRef.current : 16.67;
+      lastTimeRef.current = time;
+
+      // Limit deltaTime to maintain stability (max 100ms)
+      const clampedDelta = Math.min(deltaTime, 100);
+
       // Update engine with sub-steps for better physical stability
-      const subSteps = 4; // Increased from 2 for better collision resolution at high speeds
+      const subSteps = 4;
       for (let i = 0; i < subSteps; i++) {
-        Matter.Engine.update(engine, (1000 / 60) / subSteps);
+        Matter.Engine.update(engine, clampedDelta / subSteps);
       }
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
