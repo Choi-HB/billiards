@@ -1173,7 +1173,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
 
           {/* Prediction Lines & Indicators */}
-          {(isDragging || isAiAiming || mode === 'game') && getActiveCueBall() && trajectory.length > 1 && (
+          {gameState === 'idle' && (isDragging || isAiAiming || mode === 'game') && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}

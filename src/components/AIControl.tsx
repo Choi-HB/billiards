@@ -43,7 +43,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
         if (!hasInitialized.current) return; // check if unmounted during load
         setModel(loadedModel);
 
-        const newWebcam = new tmPose.Webcam(200, 200, true);
+        const newWebcam = new tmPose.Webcam(400, 300, true);
         await newWebcam.setup();
         await newWebcam.play();
         
@@ -98,7 +98,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
 
     setConfidence(topPrediction.probability);
 
-    if (topPrediction.probability > 0.60 && !cooldownRef.current) {
+    if (topPrediction.probability > 0.45 && !cooldownRef.current) {
       handleGesture(topPrediction.className);
     }
   }, [webcam, model, onGesture]);

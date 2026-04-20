@@ -420,7 +420,7 @@ export default function App() {
             </div>
           </main>
         ) : (
-          <main className={`flex-1 p-4 lg:p-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-5 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
+          <main className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-4 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
             
             {/* Top Game Navigation Bar (Mobile Horizontal, Desktop can be here too) */}
             <div className={`col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar`}>
@@ -606,7 +606,7 @@ export default function App() {
           </aside>
 
         {/* Center: Table - Order 1 on Mobile (Top) */}
-        <div className={`flex flex-col items-center justify-center order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
+        <div className={`flex flex-col items-center justify-start pt-4 lg:pt-0 order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
