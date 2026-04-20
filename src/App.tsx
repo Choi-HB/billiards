@@ -505,6 +505,49 @@ export default function App() {
                     <span className="text-xl font-bold font-mono text-red-500">{aiGameScore}</span>
                   </div>
                 </div>
+
+                {/* 게임 규칙 안내 (Game Rules) moved to sidebar for ai match */}
+                <div className="bg-white/5 p-4 rounded-lg mt-2 border border-white/10">
+                  <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
+                    <ScrollText className="w-4 h-4 text-emerald-400" />
+                    게임 규칙 안내
+                  </h4>
+                  <div className="text-[10px] md:text-[11px] text-[var(--text-secondary)] leading-relaxed space-y-3">
+                    {gameType === '8ball' && (
+                      <div className="animate-in fade-in duration-300">
+                        <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 (Pocket-ball) 규칙:</p>
+                        <ul className="list-disc pl-3 space-y-1">
+                          <li>고스트 볼을 활용해 <strong>목적구들을 포켓에 넣으세요.</strong></li>
+                          <li>공을 넣으면 1점을 획득하며 계속 턴이 주어집니다.</li>
+                          <li><strong>7점을 모은 후 검은색 8번 공을 넣으면 승리</strong>합니다! (단, 그 전에 8번 공을 넣으면 패배)</li>
+                          <li>공을 못 넣거나 큐볼이 들어가면 턴이 넘어갑니다.</li>
+                        </ul>
+                      </div>
+                    )}
+                    {gameType === '3ball' && (
+                      <div className="animate-in fade-in duration-300">
+                        <p className="font-bold text-[var(--accent-neon)] mb-1">3구 (3-Ball) 규칙:</p>
+                        <ul className="list-disc pl-3 space-y-1">
+                          <li>큐볼을 쳐서 <strong>두 개의 목적구를 모두 맞춰야</strong> 합니다.</li>
+                          <li>두 번째 목적구 조준 전 <strong>당구대 쿠션(벽)을 3회 이상 거쳐야</strong> 1점으로 인정됩니다.</li>
+                          <li>득점 시 턴 유지, 실패 시 AI에게 넘어갑니다.</li>
+                          <li>10점 선취 시 승리합니다.</li>
+                        </ul>
+                      </div>
+                    )}
+                    {gameType === '4ball' && (
+                      <div className="animate-in fade-in duration-300">
+                        <p className="font-bold text-[var(--accent-neon)] mb-1">4구 (4-Ball) 규칙:</p>
+                        <ul className="list-disc pl-3 space-y-1">
+                          <li>큐볼로 <strong>목적구 2개를 연달아 맞추면</strong> 1점입니다.</li>
+                          <li>직구로 맞추면 되며 득점 성공 시 턴이 이어집니다.</li>
+                          <li>1개만 맞추거나 실패 시 턴이 종료됩니다.</li>
+                          <li>10점을 먼저 달성하면 승리합니다.</li>
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             ) : (
               <>
@@ -682,7 +725,7 @@ export default function App() {
 
         {/* Instructions & Goals - Order 4 on Mobile */}
         {mode !== 'theory' && (
-          <div className={`mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 w-full order-4 ${isExpanded ? 'lg:order-5 lg:col-start-1' : 'lg:col-span-3 max-w-3xl'}`}>
+          <div className={`mt-8 grid lg:col-span-3 w-full order-4 gap-4 ${mode === 'aimatch' ? 'grid-cols-1 max-w-3xl' : 'grid-cols-1 md:grid-cols-2 max-w-3xl'} ${isExpanded ? 'lg:order-5 lg:col-start-1 lg:max-w-none' : ''}`}>
             <div className="panel p-5">
               <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
                 <Info className="w-4 h-4 text-[var(--accent-neon)]" />
@@ -695,55 +738,15 @@ export default function App() {
                 <li className="flex items-center gap-2">
                   <ChevronRight className="w-3 h-3 min-w-[12px]" /> 클릭을 떼면 공이 발사됩니다.
                 </li>
-                <li className="flex items-center gap-2 md:hidden">
-                  <ChevronRight className="w-3 h-3 min-w-[12px]" /> 모바일에서는 카메라 모니터의 버튼으로 미세 조정이 가능합니다.
-                </li>
+                {mode === 'game' && (
+                  <li className="flex items-center gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 카메라에 손 동작을 보여 큐대를 제어할 수 있습니다.
+                  </li>
+                )}
               </ul>
             </div>
             
-            {mode === 'aimatch' ? (
-              <div className="panel p-5">
-                <h4 className="font-bold mb-3 flex items-center gap-2 text-sm">
-                  <ScrollText className="w-4 h-4 text-emerald-400" />
-                  게임 규칙 안내
-                </h4>
-                <div className="text-[11px] md:text-xs text-[var(--text-secondary)] leading-relaxed space-y-3">
-                  {gameType === '8ball' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                      <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 (Pocket-ball) 규칙:</p>
-                      <ul className="list-disc pl-4 space-y-1">
-                        <li>내 턴에 고스트 볼(고스트 타겟)을 활용해 <strong>목적구들을 포켓(구멍)에 넣으세요.</strong></li>
-                        <li>공을 포켓에 넣으면 1점을 획득하며 계속 공격권(턴)이 주어집니다.</li>
-                        <li><strong>7점을 모은 후 검은색 8번 공을 넣으면 승리</strong>합니다! (단, 그 전에 8번 공을 넣으면 즉시 패배)</li>
-                        <li>공을 넣지 못하거나 흰 공(큐볼)이 들어가면 상대방에게 턴이 넘어갑니다.</li>
-                      </ul>
-                    </div>
-                  )}
-                  {gameType === '3ball' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                      <p className="font-bold text-[var(--accent-neon)] mb-1">3구 (3-Ball) 규칙:</p>
-                      <ul className="list-disc pl-4 space-y-1">
-                        <li>내 큐볼을 쳐서 당구대에 있는 <strong>두 개의 목적구를 모두 맞춰야</strong> 합니다.</li>
-                        <li>단, 두 번째 목적구를 맞추기 전에 <strong>당구대 쿠션(벽)을 3회 이상 거쳐야</strong> 1점으로 인정되는 쓰리쿠션 룰이 적용됩니다.</li>
-                        <li>득점에 성공하면 턴이 유지되며, 실패 시 AI에게 넘어갑니다.</li>
-                        <li>포켓이 있는 테이블이라도 목적은 캐롬(당구공 맞추기)이며, 10점 선취 시 승리합니다.</li>
-                      </ul>
-                    </div>
-                  )}
-                  {gameType === '4ball' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                      <p className="font-bold text-[var(--accent-neon)] mb-1">4구 (4-Ball) 규칙:</p>
-                      <ul className="list-disc pl-4 space-y-1">
-                        <li>내 큐볼로 테이블 위의 <strong>나머지 목적구 중 2개를 맞추면</strong> 1점을 획득합니다.</li>
-                        <li>쿠션을 맞출 필요는 없으며 직구로 2개의 공을 연달아 맞추면 됩니다.</li>
-                        <li>득점에 성공하면 턴이 계속 이어지고 빈 공간을 치거나 1개만 맞추면 턴이 종료됩니다.</li>
-                        <li>미세한 각도 제어로 연타를 노려보세요. 10점을 먼저 달성하면 승리합니다.</li>
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
+            {mode !== 'aimatch' && (
               <div className="panel p-5">
                 <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
                   <Target className="w-4 h-4 text-yellow-400" />
