@@ -478,8 +478,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     });
 
     // Custom Render Loop
+    let isLoopActive = true;
     const run = (time: number) => {
-      if (!engineRef.current || !canvasRef.current) return;
+      if (!engineRef.current || !canvasRef.current || !isLoopActive) return;
       
       const deltaTime = lastTimeRef.current !== null ? time - lastTimeRef.current : 16.67;
       lastTimeRef.current = time;
@@ -488,6 +489,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const clampedDelta = Math.min(deltaTime, 100);
 
       // Update engine with sub-steps for better physical stability
+      // compensate for sub-steps by using consistent integration
       const subSteps = 4;
       for (let i = 0; i < subSteps; i++) {
         Matter.Engine.update(engine, clampedDelta / subSteps);
@@ -684,14 +686,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         shotEventsRef.current = [];
       }
 
-      requestAnimationFrame(run);
+      requestAnimationFrame((t) => {
+        if (isLoopActive) run(t);
+      });
     };
 
     const animId = requestAnimationFrame(run);
 
     return () => {
+      isLoopActive = false;
       cancelAnimationFrame(animId);
+      Matter.Events.off(engine);
+      Matter.World.clear(engine.world, false);
       Matter.Engine.clear(engine);
+      lastTimeRef.current = null;
     };
   }, [gameType]);
 
@@ -706,9 +714,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       const power = 100; // Assuming Max power for AI currently
 
+      // Apply force - multiplied by 4 to compensate for sub-step attenuation
       Matter.Body.applyForce(cueBall, cueBall.position, {
-        x: externalForce.x, 
-        y: externalForce.y
+        x: externalForce.x * 4, 
+        y: externalForce.y * 4
       });
       // Apply correct spin using userSpin if available (simulate real shot behavior)
       const forceMag = Math.hypot(externalForce.x, externalForce.y) / 0.012; // Adjusted multiplier to match 0.012
@@ -784,7 +793,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const sideSpin = baseSpin + randomDrift;
       
       soundManager.playCueHit(power * 10);
-      Matter.Body.applyForce(cueBall, cueBall.position, force);
+      // Apply force - multiplied by 4 to compensate for sub-step attenuation
+      Matter.Body.applyForce(cueBall, cueBall.position, {
+        x: force.x * 4,
+        y: force.y * 4
+      });
       Matter.Body.setAngularVelocity(cueBall, sideSpin);
       
       gameStateRef.current = 'moving';

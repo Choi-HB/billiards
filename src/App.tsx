@@ -158,7 +158,7 @@ export default function App() {
   const handleAIGesture = useCallback((type: string) => {
     if (type === '주먹(샷 실행)') {
       setIsGestureActive(false);
-      soundManager.playCueHit(aiCustomPower);
+      soundManager.playCueHit(aiCustomPower * 10);
       const forceMag = aiCustomPower * 0.012; // Apply the exact same physics multiplier as mouse input (0.012)
       const angleRad = (manualAimAngle * Math.PI) / 180;
       setAiForce({
