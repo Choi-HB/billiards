@@ -217,45 +217,17 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
               ref={canvasRef}
               width={400} 
               height={300} 
-              className="w-full h-full object-cover brightness-125 contrast-110" 
+              className="w-full h-full object-cover" 
             />
-            
-            {/* Scanning Line Effect */}
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-               <motion.div 
-                 animate={{ y: [0, 300, 0] }}
-                 transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                 className="w-full h-[2px] bg-[var(--accent-neon)]/30 shadow-[0_0_10px_rgba(34,197,94,0.5)]"
-               />
-               
-               {/* Vignette */}
-               <div className="absolute inset-0 bg-radial-gradient(circle, transparent 70%, rgba(0,0,0,0.4) 100%)" />
-            </div>
-
-            {/* Guide overlay to help user position themselves */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="border-2 border-dashed border-[var(--accent-neon)]/20 w-[60%] h-[70%] rounded-2xl flex flex-col items-center justify-center gap-2">
-                <div className="w-4 h-4 border-t-2 border-l-2 border-[var(--accent-neon)] absolute top-0 left-0 rounded-tl-lg" />
-                <div className="w-4 h-4 border-t-2 border-r-2 border-[var(--accent-neon)] absolute top-0 right-0 rounded-tr-lg" />
-                <div className="w-4 h-4 border-b-2 border-l-2 border-[var(--accent-neon)] absolute bottom-0 left-0 rounded-bl-lg" />
-                <div className="w-4 h-4 border-b-2 border-r-2 border-[var(--accent-neon)] absolute bottom-0 right-0 rounded-br-lg" />
-                <p className="text-[10px] text-[var(--accent-neon)]/60 font-black uppercase tracking-[0.3em] bg-black/60 px-4 py-1.5 rounded-full backdrop-blur-md border border-[var(--accent-neon)]/20 shadow-2xl">
-                  Target Zone
-                </p>
-              </div>
-            </div>
             
             <div className="absolute top-4 left-4 flex flex-col gap-1.5 pointer-events-none">
               <div className="flex items-center gap-2 bg-red-500 px-2 py-0.5 rounded-sm text-[8px] font-black text-white animate-pulse uppercase tracking-widest">
                 <div className="w-1.5 h-1.5 bg-white rounded-full" /> Live Tracking
               </div>
-              <div className="bg-black/80 px-2 py-1 rounded text-[10px] font-mono text-[var(--accent-neon)] border border-[var(--accent-neon)]/30">
+              <div className="bg-black/80 px-2 py-1 rounded text-[10px] font-mono text-white border border-white/20">
                 CONF: {(confidence * 100).toFixed(1)}%
               </div>
             </div>
-
-            <div className="absolute inset-0 border-[4px] border-[var(--accent-neon)]/10 pointer-events-none" />
-            <div className="absolute inset-8 border border-white/5 pointer-events-none rounded-xl" />
 
             <AnimatePresence mode="wait">
               {lastGesture !== '손바닥(정지)' && (

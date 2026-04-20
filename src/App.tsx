@@ -35,7 +35,7 @@ export default function App() {
   const [gameType, setGameType] = useState<GameType>('3ball');
   const [score, setScore] = useState(0);
   const [consecutiveScore, setConsecutiveScore] = useState(0);
-  const [aiForce, setAiForce] = useState<{ x: number; y: number } | null>(null);
+  const [aiForce, setAiForce] = useState<{ id: number; x: number; y: number } | null>(null);
   const [aimData, setAimData] = useState<AimData>({ angle: 0, power: 0 });
   const [resetKey, setResetKey] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -54,7 +54,7 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(false);
   const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
   const [manualAimAngle, setManualAimAngle] = useState(0);
-  const [aiCustomPower, setAiCustomPower] = useState(100);
+  const [aiCustomPower, setAiCustomPower] = useState(45);
   const [isGestureActive, setIsGestureActive] = useState(false);
   const gestureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -159,13 +159,13 @@ export default function App() {
     if (type === '주먹(샷 실행)') {
       setIsGestureActive(false);
       soundManager.playCueHit(aiCustomPower);
-      const forceMag = aiCustomPower * 0.007; // Apply the same physics multiplier as mouse input
+      const forceMag = aiCustomPower * 0.012; // Apply the exact same physics multiplier as mouse input (0.012)
       const angleRad = (manualAimAngle * Math.PI) / 180;
       setAiForce({
+        id: Date.now(),
         x: Math.cos(angleRad) * forceMag,
         y: Math.sin(angleRad) * forceMag
       });
-      setTimeout(() => setAiForce(null), 100);
       if (gestureTimeoutRef.current) clearTimeout(gestureTimeoutRef.current);
     } else if (type === '오른쪽(방향)') {
       setManualAimAngle(prev => prev + 2);
@@ -174,10 +174,10 @@ export default function App() {
       setManualAimAngle(prev => prev - 2);
       setIsGestureActive(true);
     } else if (type === '엄지(파워 증가)') {
-      setAiCustomPower(prev => Math.min(200, prev + 5));
+      setAiCustomPower(prev => Math.min(90, prev + 2.5));
       setIsGestureActive(true);
     } else if (type === '엄지 아래(파워 감소)') {
-      setAiCustomPower(prev => Math.max(10, prev - 5));
+      setAiCustomPower(prev => Math.max(5, prev - 2.5));
       setIsGestureActive(true);
     } else if (type === '손바닥(정지)') {
       setIsGestureActive(false);
@@ -570,8 +570,8 @@ export default function App() {
                 <div className="flex justify-between items-center bg-white/5 p-3 rounded border border-white/10">
                   <span className="text-xs text-[var(--text-secondary)] font-bold">현재 파워</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-mono text-[var(--accent-neon)] font-black">{aiCustomPower}</span>
-                    <span className="text-[10px] text-gray-500">/ 200</span>
+                    <span className="text-sm font-mono text-[var(--accent-neon)] font-black">{Math.round((aiCustomPower / 90) * 100)}</span>
+                    <span className="text-[10px] text-gray-500">%</span>
                   </div>
                 </div>
               </div>
@@ -797,7 +797,7 @@ export default function App() {
               <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
             </div>
 
-            {aiMatchActive && !matchResult && (
+            {aiMatchActive && !matchResult && mode !== 'game' && (
               <div className="mt-4 p-4 bg-white/5 rounded-lg border border-[var(--accent-neon)]/30 animate-pulse">
                 <div className="text-[10px] text-[var(--accent-neon)] uppercase font-bold tracking-widest mb-1">매치 진행 시간</div>
                 <div className="text-2xl font-mono text-white flex items-center gap-2">
