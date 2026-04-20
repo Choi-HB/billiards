@@ -16,7 +16,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
   const [prediction, setPrediction] = useState<{ className: string; probability: number }[]>([]);
   const [isActive, setIsActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [lastGesture, setLastGesture] = useState<string>('Normal');
+  const [lastGesture, setLastGesture] = useState<string>('손바닥(정지)');
   const [confidence, setConfidence] = useState<number>(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [poseData, setPoseData] = useState<any | null>(null);
@@ -158,8 +158,9 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
   }, [isActive, webcam, poseData]);
 
   const handleGesture = (className: string) => {
-    if (className === 'Normal') {
-      if (lastGesture !== 'Normal') setLastGesture('Normal');
+    if (className === '손바닥(정지)') {
+      if (lastGesture !== '손바닥(정지)') setLastGesture('손바닥(정지)');
+      onGesture(className); // Still notify App.tsx to clear active states if needed
       return;
     }
     
@@ -168,7 +169,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
     onGesture(className);
 
     cooldownRef.current = true;
-    const cooldownTime = className === 'Shoot' ? 800 : 200; // Fast repeat for Left/Right, slower for Shoot
+    const cooldownTime = className === '주먹(샷 실행)' ? 1500 : 200; // Fast repeat for directions/power, very slow for Shoot
     setTimeout(() => {
       cooldownRef.current = false;
     }, cooldownTime);
@@ -257,7 +258,7 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
             <div className="absolute inset-8 border border-white/5 pointer-events-none rounded-xl" />
 
             <AnimatePresence mode="wait">
-              {lastGesture !== 'Normal' && (
+              {lastGesture !== '손바닥(정지)' && (
                 <motion.div 
                   key={lastGesture}
                   initial={{ opacity: 0, y: 10, scale: 0.9 }}
@@ -267,12 +268,14 @@ const AIControl: React.FC<AIControlProps> = ({ onGesture }) => {
                 >
                   <div className="flex flex-col items-center gap-4">
                      <div className="w-20 h-20 rounded-full border-4 border-[var(--accent-neon)] flex items-center justify-center bg-[var(--accent-neon)]/10 shadow-[0_0_50px_rgba(34,197,94,0.5)]">
-                        {lastGesture === 'Left' && <MoveLeft className="w-10 h-10 text-[var(--accent-neon)]" />}
-                        {lastGesture === 'Right' && <MoveRight className="w-10 h-10 text-[var(--accent-neon)]" />}
-                        {lastGesture === 'Shoot' && <Zap className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === '왼쪽(방향)' && <MoveLeft className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === '오른쪽(방향)' && <MoveRight className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === '주먹(샷 실행)' && <Zap className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === '엄지(파워 증가)' && <ChevronUp className="w-10 h-10 text-[var(--accent-neon)]" />}
+                        {lastGesture === '엄지 아래(파워 감소)' && <ChevronUp className="w-10 h-10 text-[var(--accent-neon)] rotate-180" />}
                      </div>
-                     <span className="text-2xl font-black text-[var(--accent-neon)] uppercase tracking-[0.3em] drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]">
-                       {lastGesture}
+                     <span className="text-xl font-black text-[var(--accent-neon)] uppercase tracking-[0.1em] drop-shadow-[0_0_10px_rgba(34,197,94,0.8)] px-2 text-center bg-black/60 rounded">
+                       {lastGesture.replace(/주먹|엄지|아래|오른쪽|왼쪽|\(|\)/g, '')}
                      </span>
                   </div>
                 </motion.div>

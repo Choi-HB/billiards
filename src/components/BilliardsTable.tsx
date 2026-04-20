@@ -31,6 +31,7 @@ interface BilliardsTableProps {
   aiDifficulty?: 'beginner' | 'intermediate' | 'advanced';
   userSpin?: number;
   manualAimAngle?: number;
+  aiCustomPower?: number;
   isGestureActive?: boolean;
 }
 
@@ -47,6 +48,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   aiDifficulty = 'beginner', 
   userSpin = 0,
   manualAimAngle,
+  aiCustomPower = 100,
   isGestureActive = false
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1191,7 +1193,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               // Fade out based on i and power, but ensure some minimum visibility
               const baseOpacity = Math.max(0.2, 0.9 - (i * 0.15));
               // Ensure visibility is high if we're not dragging (e.g. AI gesture rotation)
-              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? MAX_POWER * 0.5 : power;
+              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? aiCustomPower : power;
               const powerFactor = (activePower / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
               const opacity = baseOpacity * powerFactor;
               
@@ -1222,7 +1224,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* Target Line (Power Indicator) */}
             {(() => {
-              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? MAX_POWER * 0.5 : power;
+              const activePower = (!isDragging && !isAiAiming && isGestureActive) ? aiCustomPower : power;
               const powerPercent = Math.min(100, Math.round((activePower / MAX_POWER) * 100));
               const cuePos = getActiveCueBall()!.position;
               

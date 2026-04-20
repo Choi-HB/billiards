@@ -54,6 +54,7 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(false);
   const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
   const [manualAimAngle, setManualAimAngle] = useState(0);
+  const [aiCustomPower, setAiCustomPower] = useState(100);
   const [isGestureActive, setIsGestureActive] = useState(false);
   const gestureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -155,35 +156,40 @@ export default function App() {
   }, [mode, aiMatchActive, matchResult]);
 
   const handleAIGesture = useCallback((type: string) => {
-    
-    if (type === 'Shoot') {
-      soundManager.playCueHit(150);
-      const power = 150; // High power shot
-      const forceMag = power * 0.007; // Apply the same physics multiplier as mouse input
-      const angleRad = (manualAimAngle * Math.PI) / 180; // convert from degrees to radians
-      // Use angleRad for calculating force vector
+    if (type === '주먹(샷 실행)') {
+      setIsGestureActive(false);
+      soundManager.playCueHit(aiCustomPower);
+      const forceMag = aiCustomPower * 0.007; // Apply the same physics multiplier as mouse input
+      const angleRad = (manualAimAngle * Math.PI) / 180;
       setAiForce({
         x: Math.cos(angleRad) * forceMag,
         y: Math.sin(angleRad) * forceMag
       });
       setTimeout(() => setAiForce(null), 100);
-      setIsGestureActive(false);
       if (gestureTimeoutRef.current) clearTimeout(gestureTimeoutRef.current);
-    } else if (type === 'Left') {
-      setManualAimAngle(prev => prev - 5); // 5 degrees left
+    } else if (type === '오른쪽(방향)') {
+      setManualAimAngle(prev => prev + 2);
       setIsGestureActive(true);
-    } else if (type === 'Right') {
-      setManualAimAngle(prev => prev + 5); // 5 degrees right
+    } else if (type === '왼쪽(방향)') {
+      setManualAimAngle(prev => prev - 2);
       setIsGestureActive(true);
+    } else if (type === '엄지(파워 증가)') {
+      setAiCustomPower(prev => Math.min(200, prev + 5));
+      setIsGestureActive(true);
+    } else if (type === '엄지 아래(파워 감소)') {
+      setAiCustomPower(prev => Math.max(10, prev - 5));
+      setIsGestureActive(true);
+    } else if (type === '손바닥(정지)') {
+      setIsGestureActive(false);
     }
 
-    if (type === 'Left' || type === 'Right') {
+    if (type !== '주먹(샷 실행)' && type !== '손바닥(정지)') {
       if (gestureTimeoutRef.current) clearTimeout(gestureTimeoutRef.current);
       gestureTimeoutRef.current = setTimeout(() => {
         setIsGestureActive(false);
       }, 1500);
     }
-  }, [manualAimAngle]);
+  }, [manualAimAngle, aiCustomPower]);
 
   const handleAimUpdate = useCallback((data: AimData) => {
     setAimData(data);
@@ -557,8 +563,17 @@ export default function App() {
             )}
 
             {mode === 'game' && (
-              <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                AI가 손동작을 감지하고 있습니다. 큐를 미는 동작을 취하면 공이 발사됩니다.
+              <div className="flex flex-col gap-2">
+                <div className="bg-white/5 p-3 rounded-lg border-l-2 border-yellow-400 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  AI가 손동작을 감지하고 있습니다. 주먹을 쥐어 '샷 실행'을 취하면 공이 발사됩니다.
+                </div>
+                <div className="flex justify-between items-center bg-white/5 p-3 rounded border border-white/10">
+                  <span className="text-xs text-[var(--text-secondary)] font-bold">현재 파워</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-mono text-[var(--accent-neon)] font-black">{aiCustomPower}</span>
+                    <span className="text-[10px] text-gray-500">/ 200</span>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -629,6 +644,7 @@ export default function App() {
                   aiDifficulty={aiDifficulty}
                   userSpin={userSpin}
                   manualAimAngle={manualAimAngle}
+                  aiCustomPower={aiCustomPower}
                   isGestureActive={isGestureActive}
                 />
 
