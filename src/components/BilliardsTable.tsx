@@ -125,8 +125,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // If we are just rotating the angle, power might be 0. Set a default to show trajectory length.
     const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
 
-    // Sync with physics multiplier (0.4 * 100)
-    let currentSpeed = (activePower / MAX_POWER) * 40; 
+    // Scale: power 100 -> velocity 100.0 px/frame (Balanced carom feel)
+    let currentSpeed = (activePower / MAX_POWER) * 100; 
     let currVX = Math.cos(targetAngle) * currentSpeed;
     let currVY = Math.sin(targetAngle) * currentSpeed;
     
@@ -230,20 +230,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         else if (side === 'top') { wallNormal = { x: 0, y: 1 }; currVY = Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
         else if (side === 'bottom') { wallNormal = { x: 0, y: -1 }; currVY = -Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
 
-        // Transfer spin to linear velocity (matching exactly physics logic)
+        // Transfer spin to linear velocity (Simplified and subtle)
         if (Math.abs(currentSpin) > 0.005) {
-          const tangentX = wallNormal.y;
-          const tangentY = -wallNormal.x;
+          let tangentX = 0;
+          let tangentY = 0;
+          if (side === 'top') tangentX = 1;
+          else if (side === 'bottom') tangentX = -1;
+          else if (side === 'left') tangentY = -1;
+          else if (side === 'right') tangentY = 1;
           
-          // Sync with physical baseEffect 0.85 and speedBoost 1.08
-          const baseEffect = 0.85;
+          // Moderate deflection (Subtle side spin effect)
+          const baseEffect = 0.5;
           const spinEffect = currentSpin * baseEffect * currentSpeed; 
-          const speedBoost = 1.08; 
-
-          currVX = (currVX + tangentX * spinEffect) * speedBoost;
-          currVY = (currVY + tangentY * spinEffect) * speedBoost;
           
-          // Consistent spin decay
+          // Subtle energy mechanics: Running vs Reverse impact reduced for consistency
+          const dot = (currVX * (tangentX * spinEffect)) + (currVY * (tangentY * spinEffect));
+          const isRunning = dot > 0;
+          const energyFactor = isRunning ? 1.02 : 0.98; // Much subtle boost/dampening
+
+          currVX = (currVX + tangentX * spinEffect) * energyFactor;
+          currVY = (currVY + tangentY * spinEffect) * energyFactor;
+          
           currentSpin *= 0.9;
         }
         currentSpeed = Math.hypot(currVX, currVY);
@@ -338,8 +345,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.05; // Reduced from 0.5 to prevent cushion-friction eating energy
-    const ballRestitution = 0.95; // Increased to make ball-to-ball collisions more elastic
+    const ballFriction = 0; // Set to 0 to let custom English logic handle tangential energy perfectly
+    const ballRestitution = 0.98; // High restitution for carom
 
     if (gameType === '8ball') {
       // Cue ball
@@ -431,36 +438,33 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             shotEventsRef.current.push({ type: 'cushion' });
           }
 
-          // Apply English/Spin (시네루) physics
+          // Apply English/Spin (시네루) physics (Simplified and subtle)
           const spinValue = ball.angularVelocity || 0;
           if (Math.abs(spinValue) > 0.005) {
-                let wallNormal = { x: 0, y: 0 };
-                if (wall.label === 'wall-left') wallNormal = { x: 1, y: 0 };
-                else if (wall.label === 'wall-right') wallNormal = { x: -1, y: 0 };
-                else if (wall.label === 'wall-top') wallNormal = { x: 0, y: 1 };
-                else if (wall.label === 'wall-bottom') wallNormal = { x: 0, y: -1 };
+                let tangent = { x: 0, y: 0 };
+                if (wall.label === 'wall-top') { tangent = { x: 1, y: 0 }; }
+                else if (wall.label === 'wall-bottom') { tangent = { x: -1, y: 0 }; }
+                else if (wall.label === 'wall-left') { tangent = { x: 0, y: -1 }; }
+                else if (wall.label === 'wall-right') { tangent = { x: 0, y: 1 }; }
 
-                if (wallNormal.x !== 0 || wallNormal.y !== 0) {
-                  const tangentX = wallNormal.y;
-                  const tangentY = -wallNormal.x;
-                  
-                  // Refined spin contribution: use a fraction of current speed
-                  // Powerful running English: significantly increases both angle and speed off cushion
+                if (tangent.x !== 0 || tangent.y !== 0) {
                   const ballSpeed = Math.hypot(ball.velocity.x, ball.velocity.y);
                   
-                  // baseEffect 0.85: High responsiveness to spin for professional carom feel
-                  const baseEffect = 0.85; 
+                  // baseEffect 0.5: Subtly change the angle
+                  const baseEffect = 0.5; 
                   const spinEffect = spinValue * baseEffect * ballSpeed;
                   
-                  // Acceleration from English: 1.08x provides a visible "kick"
-                  const speedBoost = 1.08; 
+                  // Running vs Reverse: Subtle influence on bounce power (2% change)
+                  const dot = (ball.velocity.x * (tangent.x * spinEffect)) + 
+                              (ball.velocity.y * (tangent.y * spinEffect));
+                  const isRunning = dot > 0;
+                  const energyFactor = isRunning ? 1.02 : 0.98;
 
                   Matter.Body.setVelocity(ball, {
-                      x: (ball.velocity.x + tangentX * spinEffect) * speedBoost,
-                      y: (ball.velocity.y + tangentY * spinEffect) * speedBoost
+                      x: (ball.velocity.x + tangent.x * spinEffect) * energyFactor,
+                      y: (ball.velocity.y + tangent.y * spinEffect) * energyFactor
                   });
                   
-                  // Spin decay: reduced decay (0.9 vs 0.85) to maintain effect through multi-cushion shots
                   Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.9);
                 }
           }
@@ -501,6 +505,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       for (let i = 0; i < subSteps; i++) {
         Matter.Engine.update(engine, clampedDelta / subSteps);
       }
+
+      // Apply active damping to help balls settle and prevent infinite moving states
+      balls.forEach(b => {
+        const speedSq = b.velocity.x * b.velocity.x + b.velocity.y * b.velocity.y;
+        if (speedSq < 0.16) { // Moderate threshold (0.4px/frame)
+          Matter.Body.setVelocity(b, { 
+            x: b.velocity.x * 0.93, 
+            y: b.velocity.y * 0.93 
+          });
+        }
+        if (Math.abs(b.angularVelocity) < 0.01) {
+          Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.9);
+        }
+      });
 
       ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
@@ -663,7 +681,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   // State Check: Refined threshold for smoother stops and better turn detection
   const moving = balls.some(b => 
     b.render.visible !== false && 
-    (Math.abs(b.velocity.x) > 0.01 || Math.abs(b.velocity.y) > 0.01)
+    (Math.abs(b.velocity.x) > 0.05 || Math.abs(b.velocity.y) > 0.05)
   );
 
       if (!moving && gameStateRef.current === 'moving') {
@@ -726,8 +744,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
-      // Scale: power 100 -> velocity 40.0 px/frame (Fast realistic level)
-      const vMultiplier = 0.4;
+      // Scale: power 100 -> velocity 100.0 px/frame (Balanced carom feel)
+      const vMultiplier = 1.0;
       Matter.Body.setVelocity(cueBall, {
         x: (externalForce.x / 0.012) * vMultiplier, 
         y: (externalForce.y / 0.012) * vMultiplier
@@ -803,7 +821,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       soundManager.playCueHit(power * 10);
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
-      const vMultiplier = 0.4;
+      const vMultiplier = 1.0;
       Matter.Body.setVelocity(cueBall, {
         x: (force.x / 0.012) * vMultiplier,
         y: (force.y / 0.012) * vMultiplier
