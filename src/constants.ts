@@ -3,8 +3,8 @@ export const TABLE_HEIGHT = 350;
 export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
-export const FRICTION = 0.0074;
-export const WALL_BOUNCE = 0.98;
+export const FRICTION = 0.0055; // Reduced from 0.0074 to allow balls to roll longer
+export const WALL_BOUNCE = 0.99; // Slightly increased for even better energy preservation
 export const MAX_POWER = 90;
 
 export const BALL_COLORS = [

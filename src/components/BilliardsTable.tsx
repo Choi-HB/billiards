@@ -125,14 +125,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // If we are just rotating the angle, power might be 0. Set a default to show trajectory length.
     const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
 
-    // Use physics-equivalent speeds for better path matching
-    let currentSpeed = (0.05 + (activePower / MAX_POWER) * 0.15) * 120; // Scale to match visual speed
+    // Sync with physics multiplier (0.4 * 100)
+    let currentSpeed = (activePower / MAX_POWER) * 40; 
     let currVX = Math.cos(targetAngle) * currentSpeed;
     let currVY = Math.sin(targetAngle) * currentSpeed;
     
     // Initial spin angular velocity
     // Standard mapping: Right English (+userSpin) results in Rightward deflection on cushions.
-    let currentSpin = userSpin * 0.6;
+    // 0.15 rad/frame is a strong but realistic visible spin effect
+    let currentSpin = userSpin === 0 ? 0 : userSpin * 0.15;
 
     const minX = currentBallRadius;
     const maxX = TABLE_WIDTH - currentBallRadius;
@@ -195,8 +196,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       currentSpeed *= speedFactor;
       
       // Stop prediction if speed drops too low
-      if (currentSpeed < 0.2) {
-         const stopSteps = Math.log(0.1 / (currentSpeed / speedFactor)) / Math.log(1 - FRICTION);
+      if (currentSpeed < 0.1) {
+         const stopSteps = Math.log(0.08 / (currentSpeed / speedFactor)) / Math.log(1 - FRICTION);
          const stopDist = stopSteps * (currentSpeed / speedFactor);
          currX += currRayX * Math.min(t, stopDist);
          currY += currRayY * Math.min(t, stopDist);
@@ -234,15 +235,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           const tangentX = wallNormal.y;
           const tangentY = -wallNormal.x;
           
-          // Speed-dependent spin effect to match new physics logic
-          const baseEffect = 0.35;
+          // Sync with physical baseEffect 0.85 and speedBoost 1.08
+          const baseEffect = 0.85;
           const spinEffect = currentSpin * baseEffect * currentSpeed; 
+          const speedBoost = 1.08; 
+
+          currVX = (currVX + tangentX * spinEffect) * speedBoost;
+          currVY = (currVY + tangentY * spinEffect) * speedBoost;
           
-          currVX += tangentX * spinEffect;
-          currVY += tangentY * spinEffect;
-          
-          // Spin decay on bounce
-          currentSpin *= 0.85;
+          // Consistent spin decay
+          currentSpin *= 0.9;
         }
         currentSpeed = Math.hypot(currVX, currVY);
       }
@@ -336,7 +338,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.5; // Significant friction for spin/english
+    const ballFriction = 0.05; // Reduced from 0.5 to prevent cushion-friction eating energy
     const ballRestitution = 0.95; // Increased to make ball-to-ball collisions more elastic
 
     if (gameType === '8ball') {
@@ -443,18 +445,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   const tangentY = -wallNormal.x;
                   
                   // Refined spin contribution: use a fraction of current speed
-                  // This prevents low-power shots from accelerating unnaturally
+                  // Powerful running English: significantly increases both angle and speed off cushion
                   const ballSpeed = Math.hypot(ball.velocity.x, ball.velocity.y);
-                  const baseEffect = 0.35; // 35% of energy can be diverted by max spin
+                  
+                  // baseEffect 0.85: High responsiveness to spin for professional carom feel
+                  const baseEffect = 0.85; 
                   const spinEffect = spinValue * baseEffect * ballSpeed;
                   
+                  // Acceleration from English: 1.08x provides a visible "kick"
+                  const speedBoost = 1.08; 
+
                   Matter.Body.setVelocity(ball, {
-                      x: ball.velocity.x + tangentX * spinEffect,
-                      y: ball.velocity.y + tangentY * spinEffect
+                      x: (ball.velocity.x + tangentX * spinEffect) * speedBoost,
+                      y: (ball.velocity.y + tangentY * spinEffect) * speedBoost
                   });
                   
-                  // Spin decay on cushion hit
-                  Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.85);
+                  // Spin decay: reduced decay (0.9 vs 0.85) to maintain effect through multi-cushion shots
+                  Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.9);
                 }
           }
         }
@@ -719,16 +726,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
-      // Scale: power 100 -> velocity 18.0 px/frame (strong break shot level)
-      const vMultiplier = 0.18;
+      // Scale: power 100 -> velocity 40.0 px/frame (Fast realistic level)
+      const vMultiplier = 0.4;
       Matter.Body.setVelocity(cueBall, {
         x: (externalForce.x / 0.012) * vMultiplier, 
         y: (externalForce.y / 0.012) * vMultiplier
       });
 
-      // Apply correct spin using userSpin if available (simulate real shot behavior)
-      const forceMag = Math.hypot(externalForce.x, externalForce.y) / 0.012; // Adjusted multiplier to match 0.012
-      const sideSpin = userSpin * 0.6 + (Math.random() - 0.5) * 0.04 * (forceMag / MAX_POWER);
+      // Apply correct spin using userSpin (Right slider = Right English = CW spin in engine)
+      // Exactly 0 at center as per user request
+      const sideSpin = userSpin === 0 ? 0 : (userSpin * 0.15);
       Matter.Body.setAngularVelocity(cueBall, sideSpin);
 
       gameStateRef.current = 'moving';
@@ -793,20 +800,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         y: Math.sin(aimAngle) * power * 0.012
       };
       
-      // Calculate spin (시네루) based on user selection + light random variation
-      // Consistent with trajectory prediction: Right on controller = Right English
-      const baseSpin = userSpin * 0.6;
-      const randomDrift = (Math.random() - 0.5) * 0.04 * (power / MAX_POWER);
-      const sideSpin = baseSpin + randomDrift;
-      
       soundManager.playCueHit(power * 10);
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
-      const vMultiplier = 0.18;
+      const vMultiplier = 0.4;
       Matter.Body.setVelocity(cueBall, {
         x: (force.x / 0.012) * vMultiplier,
         y: (force.y / 0.012) * vMultiplier
       });
+
+      // Apply correct spin using userSpin (Exactly 0 at center as per user request)
+      const sideSpin = userSpin === 0 ? 0 : (userSpin * 0.15);
       Matter.Body.setAngularVelocity(cueBall, sideSpin);
       
       gameStateRef.current = 'moving';
