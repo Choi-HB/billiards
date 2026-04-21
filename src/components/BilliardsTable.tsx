@@ -564,20 +564,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         // Ready indicator for cue ball when idle
         if (gameStateRef.current === 'idle' && (ball.label === 'cue-ball' || (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai' && ball.label === 'ball-yellow'))) {
            ctx.save();
+           // Smooth pulsing halo
+           const pulse = Math.sin(Date.now() / 300) * 0.2 + 0.8; // Oscillation between 0.6 and 1.0
+           
            ctx.beginPath();
-           ctx.arc(x, y, currentBallRadius + 4, 0, Math.PI * 2);
+           ctx.arc(x, y, currentBallRadius + 2 + (pulse * 4), 0, Math.PI * 2);
            ctx.strokeStyle = '#22c55e';
            ctx.lineWidth = 2;
-           ctx.setLineDash([5, 5]);
-           ctx.lineDashOffset = Date.now() / 50;
-           ctx.stroke();
-           
-           // Pulse effect
-           const pulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
-           ctx.globalAlpha = pulse * 0.5;
-           ctx.shadowBlur = 15;
+           ctx.globalAlpha = (1 - pulse) + 0.2; // Inverse alpha for fade out effect
+           ctx.shadowBlur = 10 * pulse;
            ctx.shadowColor = '#22c55e';
            ctx.stroke();
+           
+           // Inner glow
+           ctx.beginPath();
+           ctx.arc(x, y, currentBallRadius + 2, 0, Math.PI * 2);
+           ctx.strokeStyle = '#22c55e';
+           ctx.lineWidth = 1;
+           ctx.globalAlpha = 0.5 * pulse;
+           ctx.stroke();
+           
            ctx.restore();
         }
       });
@@ -1285,14 +1291,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 <g>
                   {mode === 'aimatch' ? (
                     <line 
-                      x1={cuePos.x}
-                      y1={cuePos.y}
-                      x2={cuePos.x + Math.cos(aimAngle) * 25}
-                      y2={cuePos.y + Math.sin(aimAngle) * 25}
+                      x1={trajectory[0].x}
+                      y1={trajectory[0].y}
+                      x2={trajectory[1].x}
+                      y2={trajectory[1].y}
                       stroke={currentTurn === 'ai' ? "var(--error-color, #ff4444)" : "var(--accent-neon)"}
-                      strokeWidth="2"
+                      strokeWidth="2.5"
                       markerEnd="url(#arrowhead)"
-                      style={{ opacity: 0.8 }}
+                      style={{ opacity: 0.9 }}
                     />
                   ) : (
                     <line 
