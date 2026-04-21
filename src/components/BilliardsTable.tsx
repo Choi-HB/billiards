@@ -719,8 +719,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
-      // Scale: power 100 -> ~0.8 px/ms
-      const vMultiplier = 0.008;
+      // Scale: power 100 -> velocity 18.0 px/frame (strong break shot level)
+      const vMultiplier = 0.18;
       Matter.Body.setVelocity(cueBall, {
         x: (externalForce.x / 0.012) * vMultiplier, 
         y: (externalForce.y / 0.012) * vMultiplier
@@ -802,7 +802,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       soundManager.playCueHit(power * 10);
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
-      const vMultiplier = 0.008;
+      const vMultiplier = 0.18;
       Matter.Body.setVelocity(cueBall, {
         x: (force.x / 0.012) * vMultiplier,
         y: (force.y / 0.012) * vMultiplier

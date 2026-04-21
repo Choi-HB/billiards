@@ -209,6 +209,7 @@ export default function App() {
     setFinalMatchTime(null);
     setCurrentTurn('player');
     setAiMatchActive(false);
+    setAiForce(null);
     setResetKey(prev => prev + 1);
   }, []);
 
