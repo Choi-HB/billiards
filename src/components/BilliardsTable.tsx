@@ -19,7 +19,7 @@ import {
 import { GameState, GameType, AimData } from '../types';
 
 interface BilliardsTableProps {
-  mode: 'practice' | 'game' | 'aimatch';
+  mode: 'practice' | 'aimatch';
   gameType?: GameType;
   onScore?: (points: number, ballLabel?: string) => void;
   onTurnEnd?: (scored: boolean) => void;
@@ -31,8 +31,6 @@ interface BilliardsTableProps {
   aiDifficulty?: 'beginner' | 'intermediate' | 'advanced';
   userSpin?: number;
   manualAimAngle?: number;
-  aiCustomPower?: number;
-  isGestureActive?: boolean;
 }
 
 const BilliardsTable: React.FC<BilliardsTableProps> = ({ 
@@ -48,8 +46,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   aiDifficulty = 'beginner', 
   userSpin = 0,
   manualAimAngle,
-  aiCustomPower = 100,
-  isGestureActive = false
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -76,13 +72,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       const cueBall = getActiveCueBall();
       if (cueBall && gameState === 'idle') {
-        // Pass aiCustomPower if we are in game mode playing with gestures
-        const customActivePower = (mode === 'game') ? aiCustomPower : power;
-        const pts = calculateTrajectoryPoints(cueBall, angleRad, customActivePower);
+        const pts = calculateTrajectoryPoints(cueBall, angleRad, power);
         setTrajectory(pts);
       }
     }
-  }, [manualAimAngle, isDragging, gameState, mode, aiCustomPower, power]);
+  }, [manualAimAngle, isDragging, gameState, power]);
   const [isAiAiming, setIsAiAiming] = useState(false);
   
   const currentBallRadius = gameType === '8ball' ? POCKET_BALL_RADIUS : CAROM_BALL_RADIUS;
@@ -564,24 +558,22 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         // Ready indicator for cue ball when idle
         if (gameStateRef.current === 'idle' && (ball.label === 'cue-ball' || (modeRef.current === 'aimatch' && currentTurnRef.current === 'ai' && ball.label === 'ball-yellow'))) {
            ctx.save();
-           // Smooth pulsing halo
-           const pulse = Math.sin(Date.now() / 300) * 0.2 + 0.8; // Oscillation between 0.6 and 1.0
+           // Smooth pulsing halo - Optimized: removed shadowBlur for performance
+           const pulse = Math.sin(Date.now() / 300) * 0.2 + 0.8; 
            
            ctx.beginPath();
-           ctx.arc(x, y, currentBallRadius + 2 + (pulse * 4), 0, Math.PI * 2);
+           ctx.arc(x, y, currentBallRadius + 2 + (pulse * 6), 0, Math.PI * 2);
            ctx.strokeStyle = '#22c55e';
            ctx.lineWidth = 2;
-           ctx.globalAlpha = (1 - pulse) + 0.2; // Inverse alpha for fade out effect
-           ctx.shadowBlur = 10 * pulse;
-           ctx.shadowColor = '#22c55e';
+           ctx.globalAlpha = (1 - pulse) * 0.4 + 0.1;
            ctx.stroke();
            
-           // Inner glow
+           // Inner aura
            ctx.beginPath();
-           ctx.arc(x, y, currentBallRadius + 2, 0, Math.PI * 2);
+           ctx.arc(x, y, currentBallRadius + 4, 0, Math.PI * 2);
            ctx.strokeStyle = '#22c55e';
-           ctx.lineWidth = 1;
-           ctx.globalAlpha = 0.5 * pulse;
+           ctx.lineWidth = 1.5;
+           ctx.globalAlpha = 0.3 * pulse;
            ctx.stroke();
            
            ctx.restore();
@@ -728,25 +720,30 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     return () => {
       isLoopActive = false;
       cancelAnimationFrame(animId);
-      Matter.Composite.clear(engine.world, false);
-      Matter.World.clear(engine.world, false);
-      Matter.Engine.clear(engine);
+      
+      if (engineRef.current) {
+        Matter.Composite.clear(engineRef.current.world, false);
+        Matter.World.clear(engineRef.current.world, false);
+        Matter.Engine.clear(engineRef.current);
+        engineRef.current = null;
+      }
+      ballsRef.current = [];
       lastTimeRef.current = null;
     };
   }, [gameType, mode]);
 
   const lastAppliedForceId = useRef<number | null>(null);
 
-  // Handle external force (AI Gesture)
+  // Handle external force (AI Match logic)
   useEffect(() => {
     if (externalForce && engineRef.current && lastAppliedForceId.current !== externalForce.id) {
       lastAppliedForceId.current = externalForce.id;
       const cueBall = getActiveCueBall();
       if (!cueBall) return;
       
-      const power = 100; // Assuming Max power for AI currently
+      const shotPower = 100; // Use provided power context if necessary
 
-      soundManager.playCueHit(aiCustomPower * 10);
+      soundManager.playCueHit(shotPower * 10);
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
@@ -827,6 +824,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       soundManager.playCueHit(power * 10);
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
+      // Scale: power 100 -> velocity 100.0 px/frame (Balanced carom feel)
       const vMultiplier = 1.0;
       Matter.Body.setVelocity(cueBall, {
         x: (force.x / 0.012) * vMultiplier,
@@ -867,9 +865,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     setIsDragging(true);
   };
 
+  const isAiThinkingRef = useRef(false);
+
   useEffect(() => {
-    if (currentTurn === 'ai' && gameState === 'idle' && mode === 'aimatch') {
+    if (mode === 'aimatch' && currentTurn === 'ai' && gameState === 'idle' && !isAiThinkingRef.current) {
       // AI Turn Logic
+      isAiThinkingRef.current = true;
       const cueBall = getActiveCueBall();
       if (!cueBall) return;
       
@@ -1072,9 +1073,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         setGameState('moving');
         scoredThisTurnRef.current = false;
         setPower(0);
+        isAiThinkingRef.current = false; // Reset for next AI turn
       }, 1500);
 
-      return () => clearTimeout(shootTimer);
+      return () => {
+        clearTimeout(shootTimer);
+        isAiThinkingRef.current = false;
+      };
     }
   }, [currentTurn, gameState, mode, aiDifficulty, gameType]);
 
@@ -1231,7 +1236,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
 
           {/* Prediction Lines & Indicators */}
-          {gameState === 'idle' && (isDragging || isAiAiming || mode === 'game') && getActiveCueBall() && trajectory.length > 1 && (
+          {gameState === 'idle' && (isDragging || isAiAiming) && getActiveCueBall() && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
@@ -1251,10 +1256,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               
               // Fade out based on i and power, but ensure some minimum visibility
               const baseOpacity = Math.max(0.2, 0.9 - (i * 0.15));
-              // Ensure visibility is high if we're not dragging (e.g. AI gesture active)
-              const activePower = (!isDragging && !isAiAiming && mode === 'game') ? aiCustomPower : power;
-              const powerFactor = (activePower / 20) * 0.7 + 0.3; // 0.3 to 1.0 range
-              const opacity = baseOpacity * powerFactor;
+              // Ensure visibility is high if we're not dragging
+              const activePower = power;
+              const powerFactor = Math.max(power, MAX_POWER * 0.5) / MAX_POWER;
+              const opacity = baseOpacity * (power > 0 ? (powerFactor * 0.7 + 0.3) : 0.6);
               
               return (
                 <g key={i}>
@@ -1283,7 +1288,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* Target Line (Power Indicator) */}
             {(() => {
-              const activePower = (!isDragging && !isAiAiming && mode === 'game') ? aiCustomPower : power;
+              const activePower = power;
               const powerPercent = Math.min(100, Math.round((activePower / MAX_POWER) * 100));
               const cuePos = getActiveCueBall()!.position;
               
@@ -1365,13 +1370,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             <div className="flex justify-between mb-2">
               <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Shot Power</p>
               <p className="text-[10px] font-mono text-[var(--accent-neon)]">
-                {Math.round((((!isDragging && mode === 'game') ? aiCustomPower : power) / MAX_POWER) * 100)}%
+                {Math.round((power / MAX_POWER) * 100)}%
               </p>
             </div>
             <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
               <motion.div 
                 className="h-full bg-[var(--accent-neon)]"
-                animate={{ width: `${(((!isDragging && mode === 'game') ? aiCustomPower : power) / MAX_POWER) * 100}%` }}
+                animate={{ width: `${(power / MAX_POWER) * 100}%` }}
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
               />
             </div>
