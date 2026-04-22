@@ -52,11 +52,18 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(false);
   const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
   const [manualAimAngle, setManualAimAngle] = useState(0);
+  const [gameState, setGameState] = useState<GameState>('idle');
 
   // Apply volume changes
   useEffect(() => {
     soundManager.setVolume(volume);
   }, [volume]);
+
+  // Reset aim on game or mode switch
+  useEffect(() => {
+    setManualAimAngle(0);
+    setAimData({ angle: 0, power: 0 });
+  }, [mode, gameType, resetKey]);
 
   // AI Match Logic: Timer
   useEffect(() => {
@@ -169,6 +176,8 @@ export default function App() {
     setCurrentTurn('player');
     setAiMatchActive(false);
     setAiForce(null);
+    setManualAimAngle(0);
+    setAimData({ angle: 0, power: 0 });
     setResetKey(prev => prev + 1);
   }, []);
 
@@ -530,6 +539,7 @@ export default function App() {
                   onScore={handleScore}
                   onTurnEnd={handleTurnEnd}
                   onAimUpdate={handleAimUpdate}
+                  onStateChange={setGameState}
                   externalForce={aiForce}
                   isExpanded={isExpanded}
                   onToggleExpand={setIsExpanded}
@@ -650,6 +660,22 @@ export default function App() {
               <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
               <StatGroup label="타격 강도 (Power)" value={`${aimData.power}%`} />
             </div>
+
+            <button
+              onClick={() => {
+                const event = new CustomEvent('app-shoot');
+                window.dispatchEvent(event);
+              }}
+              disabled={gameState !== 'idle' || currentTurn === 'ai'}
+              className={`w-full py-4 rounded-xl font-black text-lg tracking-[0.2em] transition-all flex items-center justify-center gap-3 shadow-lg 
+                ${gameState === 'idle' && currentTurn === 'player'
+                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.02] active:scale-95 shadow-[0_10px_20px_rgba(34,197,94,0.3)]'
+                  : 'bg-white/5 text-white/20 cursor-not-allowed opacity-50'
+                }`}
+            >
+              <Target className="w-6 h-6" />
+              SHOOT
+            </button>
 
             {aiMatchActive && !matchResult && (
               <div className="mt-4 p-4 bg-white/5 rounded-lg border border-[var(--accent-neon)]/30 animate-pulse">

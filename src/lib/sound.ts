@@ -59,24 +59,51 @@ class SoundManager {
     this.init();
     if (!this.ctx || !this.masterGain || this.muted) return;
     
-    const vol = Math.min(velocity / 10, 1);
-    if (vol < 0.05) return;
+    // Extremely deep, soft "cushion" thump
+    const vol = Math.min(velocity / 12, 1);
+    if (vol < 0.03) return;
 
     const osc = this.ctx.createOscillator();
+    const noise = this.ctx.createBufferSource();
+    const noiseGain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(150, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.08);
+    // 1. Very Deep Fundamental Thump
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(85, this.ctx.currentTime); // Start low
+    osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.15); // Drop to sub-bass
 
-    gain.gain.setValueAtTime(vol * 0.5, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+    // 2. Barely audible, heavily muffled noise for 'Felt' texturing
+    const bufferSize = this.ctx.sampleRate * 0.15;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    noise.buffer = buffer;
+
+    // Filter almost all high end out
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(150, this.ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.1);
+
+    noiseGain.gain.setValueAtTime(vol * 0.08, this.ctx.currentTime); // Whisper quiet noise
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+
+    // Very soft attack
+    gain.gain.setValueAtTime(0, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(vol * 0.35, this.ctx.currentTime + 0.025); // slow 25ms attack
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2); // long subtle fade
 
     osc.connect(gain);
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(gain);
     gain.connect(this.masterGain);
 
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.08);
+    osc.start(this.ctx.currentTime);
+    noise.start(this.ctx.currentTime);
+    osc.stop(this.ctx.currentTime + 0.25);
+    noise.stop(this.ctx.currentTime + 0.25);
   }
 
   playCueHit(velocity: number) {

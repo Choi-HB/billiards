@@ -6,11 +6,11 @@
 }
 
 :root {
-  --bg-color: #0f1115;
-  --table-green: #245c31;
+  --bg-color: #0c1117;
+  --table-green: #2e7d32; /* Vibrant Billiard Green */
   --table-border: #3d2110;
   --table-wood: #5c3218;
-  --accent-neon: #00ffcc;
+  --accent-neon: #4ade80; /* Green neon */
   --text-primary: #ffffff;
   --text-secondary: #a0a0a0;
   --panel-bg: rgba(20, 25, 30, 0.9);
