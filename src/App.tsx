@@ -221,7 +221,7 @@ export default function App() {
   }, [gameType, mode, aiDifficulty, handleReset]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
+    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden touch-none">
       {/* Header */}
       <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full">
         <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
@@ -666,9 +666,9 @@ export default function App() {
                 const event = new CustomEvent('app-shoot');
                 window.dispatchEvent(event);
               }}
-              disabled={gameState !== 'idle' || currentTurn === 'ai'}
+              disabled={gameState !== 'idle' || currentTurn === 'ai' || isExpanded}
               className={`w-full py-4 rounded-xl font-black text-lg tracking-[0.2em] transition-all flex items-center justify-center gap-3 shadow-lg 
-                ${gameState === 'idle' && currentTurn === 'player'
+                ${gameState === 'idle' && currentTurn === 'player' && !isExpanded
                   ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.02] active:scale-95 shadow-[0_10px_20px_rgba(34,197,94,0.3)]'
                   : 'bg-white/5 text-white/20 cursor-not-allowed opacity-50'
                 }`}
@@ -693,6 +693,34 @@ export default function App() {
           </aside>
         </main>
       )}
+
+      {/* Mobile Sticky Action Bar */}
+      <div className={`md:hidden fixed bottom-0 left-0 z-[200] w-full px-6 pb-8 pt-10 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none ${isExpanded ? 'hidden' : ''}`}>
+        <AnimatePresence>
+          {gameState === 'idle' && currentTurn === 'player' && mode !== 'dashboard' && !isExpanded && (
+            <motion.div
+              initial={{ y: 50, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 50, opacity: 0 }}
+              className="pointer-events-auto"
+            >
+              <button
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  soundManager.playClick(); // Provide haptic/sound feedback
+                  const event = new CustomEvent('app-shoot');
+                  window.dispatchEvent(event);
+                }}
+                className="w-full bg-[var(--accent-neon)] text-black font-black py-4 rounded-xl shadow-[0_15px_40px_rgba(34,197,94,0.6)] flex items-center justify-center gap-3 active:scale-95 transition-transform border-2 border-white/20"
+              >
+                <Target className="w-7 h-7" />
+                <span className="text-xl tracking-[0.3em] uppercase">SHOOT</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Footer */}
       <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">

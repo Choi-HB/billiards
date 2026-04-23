@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { motion, AnimatePresence } from 'motion/react';
-import { Maximize, Minimize } from 'lucide-react';
+import { Maximize, Minimize, Target } from 'lucide-react';
 import { soundManager } from '../lib/sound';
 import { 
   TABLE_WIDTH, 
@@ -58,6 +58,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string }[]>([]);
   const scoredThisTurnRef = useRef(false);
   const isFoulThisTurnRef = useRef(false);
+  const lastAimUpdateRef = useRef<number>(0);
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
@@ -68,19 +69,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [isRotated, setIsRotated] = useState(false);
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number, text?: string }>({ show: false, points: 0, id: 0 });
 
+  const lastReportedAngleRef = useRef<number | null>(null);
+
   // Sync manual aim angle from parent (Only during player turn)
   useEffect(() => {
+    // Only update internal state from prop if we are NOT dragging and the prop has actually changed 
+    // from what we last reported to the parent. This prevents "snap-back" where the parent's
+    // slightly stale throttled state overwrites the final precise drag position.
     if (manualAimAngle !== undefined && !isDragging && (currentTurn === 'player' || mode !== 'aimatch')) {
-      const angleRad = (manualAimAngle * Math.PI) / 180;
-      setAimAngle(angleRad);
-      
-      const cueBall = getActiveCueBall();
-      if (cueBall && gameState === 'idle') {
-        const pts = calculateTrajectoryPoints(cueBall, angleRad, power);
-        setTrajectory(pts);
+      if (manualAimAngle !== lastReportedAngleRef.current) {
+        const angleRad = (manualAimAngle * Math.PI) / 180;
+        setAimAngle(angleRad);
+        
+        const cueBall = getActiveCueBall();
+        if (cueBall && gameState === 'idle') {
+          const pts = calculateTrajectoryPoints(cueBall, angleRad, power);
+          setTrajectory(pts);
+        }
+        lastReportedAngleRef.current = manualAimAngle;
       }
     }
   }, [manualAimAngle, isDragging, gameState, power, currentTurn, mode]);
+
   const [isAiAiming, setIsAiAiming] = useState(false);
   
   useEffect(() => {
@@ -112,11 +122,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   }, [mode]);
 
   const getActiveCueBall = () => {
-    if (gameType === '8ball') return ballsRef.current[0];
-    if (currentTurn === 'ai' && mode === 'aimatch') {
-      return ballsRef.current.find(b => b.label === 'ball-yellow') || ballsRef.current[0];
+    const balls = ballsRef.current;
+    if (!balls || balls.length === 0) return null;
+
+    if (gameType === '8ball') {
+      return balls.find(b => b.label === 'cue-ball') || balls[0];
     }
-    return ballsRef.current[0];
+    
+    // In Carom (3-ball/4-ball), AI typically uses the yellow ball, Player uses white (cue-ball).
+    if (mode === 'aimatch' && currentTurn === 'ai') {
+      return balls.find(b => b.label === 'ball-yellow') || balls.find(b => b.label === 'cue-ball') || balls[0];
+    }
+    
+    // Player turn or Practice mode
+    return balls.find(b => b.label === 'cue-ball') || balls[0];
   };
 
   const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number, customPower?: number) => {
@@ -252,6 +271,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       currX += (currVX / Math.max(0.1, currentSpeed)) * 0.1;
       currY += (currVY / Math.max(0.1, currentSpeed)) * 0.1;
     }
+    
+    // Ensure at least one line segment is visible even if no hits predicted
+    if (pts.length < 2) {
+       pts.push({
+         x: cueBall.position.x + Math.cos(targetAngle) * 100,
+         y: cueBall.position.y + Math.sin(targetAngle) * 100
+       });
+    }
+    
     return pts;
   };
 
@@ -267,11 +295,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const isPortrait = window.innerHeight > window.innerWidth;
       setIsRotated(isPortrait);
       
-      const scaleX = window.innerWidth / (isPortrait ? fullTableHeight : fullTableWidth);
-      const scaleY = window.innerHeight / (isPortrait ? fullTableWidth : fullTableHeight);
+      // Account for SHOOT button height in expanded view (approx 120px buffer)
+      const uiBuffer = 120;
+      const availableWidth = window.innerWidth - 40;
+      const availableHeight = window.innerHeight - uiBuffer;
       
-      // Leave a small margin (0.95 factor) so it doesn't clip exact edges on some screens
-      setScale(Math.min(scaleX, scaleY) * 0.95);
+      const scaleX = availableWidth / (isPortrait ? fullTableHeight : fullTableWidth);
+      const scaleY = availableHeight / (isPortrait ? fullTableWidth : fullTableHeight);
+      
+      setScale(Math.min(scaleX, scaleY, 1.5)); // Max scale 1.5 to prevent pixelation
     } else {
       setIsRotated(false);
       const containerWidth = containerRef.current.offsetWidth;
@@ -299,14 +331,39 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     gameStateRef.current = gameState;
   }, [gameState]);
 
+  // Hook to handle snapping cue stick to closest rail after turn passes back to player
+  const prevGameStateRef = useRef(gameState);
+  useEffect(() => {
+    if (prevGameStateRef.current !== 'idle' && gameState === 'idle' && currentTurn === 'player') {
+      const cueBall = getActiveCueBall();
+      if (cueBall && onAimUpdate) {
+        const { x, y } = cueBall.position;
+        const distLeft = x;
+        const distRight = TABLE_WIDTH - x;
+        const distTop = y;
+        const distBottom = TABLE_HEIGHT - y;
+        const minDist = Math.min(distLeft, distRight, distTop, distBottom);
+
+        let newAngle = 0;
+        if (minDist === distLeft) newAngle = 0;
+        else if (minDist === distRight) newAngle = Math.PI;
+        else if (minDist === distTop) newAngle = Math.PI / 2;
+        else if (minDist === distBottom) newAngle = -Math.PI / 2;
+
+        onAimUpdate({ angle: newAngle, power: 0 }); // Provide safe default angle (facing away from closest rail)
+      }
+    }
+    prevGameStateRef.current = gameState;
+  }, [gameState, currentTurn, onAimUpdate]);
+
   useEffect(() => {
     if (!canvasRef.current) return;
 
     const engine = Matter.Engine.create({
       gravity: { x: 0, y: 0 },
       enableSleeping: false, // Must be false or balls ignore manual velocity application from rest
-      positionIterations: 12, 
-      velocityIterations: 12  
+      positionIterations: 20, 
+      velocityIterations: 20  
     });
     engineRef.current = engine;
 
@@ -317,10 +374,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.0, // Prevent wall from 'catching' or 'pulling' the ball due to friction
+      friction: 0.15, // Increased from 0.05 to further prevent "sliding" along cushions
       frictionStatic: 0.0, 
+      frictionAir: 0.0,
       restitution: WALL_BOUNCE, 
-      render: { visible: false } 
+      render: { visible: false },
+      slop: 0.01 // Increased slightly to prevent "stuck" physics issues at low speeds
     };
     const walls = [
       // Top
@@ -336,19 +395,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.05; 
-    const ballRestitution = BALL_RESTITUTION; // Carom restitution for realistic hits
+    const ballFriction = 0.01; // Further reduced for "gliding" feel
+    const ballRestitution = BALL_RESTITUTION; 
     
-    // Normal frictionAir
-    const engineFriction = FRICTION;
+    // Low air friction to keep momentum longer
+    const engineFriction = FRICTION * 0.8; 
 
     if (gameType === '8ball') {
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
         restitution: ballRestitution,
-        friction: ballFriction,
-        frictionStatic: 0,
+        friction: 0.01,
+        frictionStatic: 0.01,
         frictionAir: engineFriction, 
+        slop: 0.005,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -375,9 +435,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             currentBallRadius,
             {
               restitution: ballRestitution,
-              friction: ballFriction,
-              frictionStatic: 0,
+              friction: 0.01,
+              frictionStatic: 0.01,
               frictionAir: engineFriction, 
+              slop: 0.01,
               label: `ball-${assignedIdx}`,
               render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[(assignedIdx - 1) % BALL_COLORS.length] }
             }
@@ -392,9 +453,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
           restitution: ballRestitution,
-          friction: ballFriction,
-          frictionStatic: 0,
+          friction: 0.01,
+          frictionStatic: 0.01,
           frictionAir: engineFriction, 
+          slop: 0.01,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -447,32 +509,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           // Track cushion hits for effect
           const hitPos = { x: ball.position.x, y: ball.position.y };
           
-          let bumpX = 0;
-          let bumpY = 0;
-          const bumpForce = 0.5; // slight speed to bounce off
+          shotEventsRef.current.push({ 
+            type: 'cushion', 
+            label: wall.label,
+            timestamp: now, 
+            x: hitPos.x, 
+            y: hitPos.y 
+          });
 
           if (wall.label === 'wall-top') {
             hitPos.y = 0;
-            bumpY = bumpForce;
           }
           else if (wall.label === 'wall-bottom') {
             hitPos.y = TABLE_HEIGHT;
-            bumpY = -bumpForce;
           }
           else if (wall.label === 'wall-left') {
             hitPos.x = 0;
-            bumpX = bumpForce;
           }
           else if (wall.label === 'wall-right') {
             hitPos.x = TABLE_WIDTH;
-            bumpX = -bumpForce;
           }
-
-          // Apply anti-stick bump
-          Matter.Body.setVelocity(ball, { 
-            x: ball.velocity.x + bumpX, 
-            y: ball.velocity.y + bumpY 
-          });
 
           // Push cushion event with coordinates for visual pulse
           shotEventsRef.current.push({ 
@@ -547,7 +603,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       // Apply active damping to ensure balls come to a clean stop smoothly
       balls.forEach(b => {
         const speedSq = b.velocity.x * b.velocity.x + b.velocity.y * b.velocity.y;
-        if (speedSq > 0 && speedSq < 0.05) { // Threshold for clean stop
+        // Even lower threshold (0.001) to prevent "magnet sticking" effect at cushions
+        if (speedSq > 0 && speedSq < 0.001) { 
           Matter.Body.setVelocity(b, { x: 0, y: 0 });
           Matter.Body.setAngularVelocity(b, 0);
         }
@@ -727,7 +784,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   // State Check: Refined threshold for smoother stops and better turn detection
   const moving = balls.some(b => 
     b.render.visible !== false && 
-    (Math.abs(b.velocity.x) > 0.1 || Math.abs(b.velocity.y) > 0.1)
+    (Math.abs(b.velocity.x) > 0.01 || Math.abs(b.velocity.y) > 0.01)
   );
 
       if (!moving && gameStateRef.current === 'moving') {
@@ -821,6 +878,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     }
   }, [externalForce, userSpin]);
 
+  // Refs for real-time aiming values to avoid re-binding listeners every frame
+  const aimValuesRef = useRef({ angle: aimAngle, power: power });
+  useEffect(() => {
+    aimValuesRef.current = { angle: aimAngle, power: power };
+  }, [aimAngle, power]);
+
   // Handle pointer events for aiming
   useEffect(() => {
     const handleGlobalPointerMove = (e: PointerEvent) => {
@@ -850,34 +913,59 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setPower(newPower);
 
       // Multi-Cushion & Ball Collision Trajectory Calculation
-      const pts = calculateTrajectoryPoints(cueBall, newAngle);
+      const pts = calculateTrajectoryPoints(cueBall, newAngle, newPower);
       setTrajectory(pts);
 
       // Convert angle to 0-360 range
       let displayAngle = (newAngle * 180) / Math.PI;
       if (displayAngle < 0) displayAngle += 360;
 
-      // Report aim data to parent
-      onAimUpdate?.({
-        angle: Math.round(displayAngle),
-        power: Math.round((newPower / MAX_POWER) * 100)
-      });
+      // Report aim data to parent with throttling
+      const now = Date.now();
+      if (now - lastAimUpdateRef.current > 32) { // Throttle slightly more to allow final release sync to be primary
+        const roundedAngle = Math.round(displayAngle);
+        onAimUpdate?.({
+          angle: roundedAngle,
+          power: Math.round((newPower / MAX_POWER) * 100)
+        });
+        lastReportedAngleRef.current = roundedAngle;
+        lastAimUpdateRef.current = now;
+      }
     };
 
     const handleGlobalPointerUp = () => {
       if (!isDragging) return;
       setIsDragging(false);
-      // Keep trajectory and power for manual SHOOT button
+      
+      // Report final aim state to parent explicitly on release
+      const cueBall = getActiveCueBall();
+      if (cueBall) {
+        // Use latest values from ref for final report
+        const finalAngle = aimValuesRef.current.angle;
+        const finalPower = aimValuesRef.current.power;
+        
+        let displayAngle = (finalAngle * 180) / Math.PI;
+        while (displayAngle < 0) displayAngle += 360;
+        while (displayAngle >= 360) displayAngle -= 360;
+
+        const roundedAngle = Math.round(displayAngle);
+        onAimUpdate?.({
+          angle: roundedAngle,
+          power: Math.round((finalPower / MAX_POWER) * 100)
+        });
+        lastReportedAngleRef.current = roundedAngle;
+      }
     };
 
     if (isDragging) {
+      // Use pointer events for cross-platform stability
       window.addEventListener('pointermove', handleGlobalPointerMove);
       window.addEventListener('pointerup', handleGlobalPointerUp);
       
       // Initial calculation if we just started dragging
       const cueBall = getActiveCueBall();
       if (cueBall) {
-        const pts = calculateTrajectoryPoints(cueBall, aimAngle);
+        const pts = calculateTrajectoryPoints(cueBall, aimValuesRef.current.angle, aimValuesRef.current.power);
         setTrajectory(pts);
       }
     }
@@ -886,7 +974,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [isDragging, aimAngle, power, onAimUpdate, userSpin]);
+  }, [isDragging, onAimUpdate, isRotated, scale, gameType]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (gameState !== 'idle' || currentTurn === 'ai') return;
@@ -1118,16 +1206,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center w-screen h-screen touch-none" 
+    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center overflow-auto p-4 touch-none" 
     : "relative flex flex-col items-center w-full max-w-full";
 
   return (
     <div className={wrapperClasses} ref={containerRef}>
       {/* Outer Wooden Table Frame */}
       <div 
-        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300"
+        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto"
+        onPointerDown={handlePointerDown}
         style={{ 
-          transformOrigin: isExpanded ? 'center' : 'top center',
+          transformOrigin: 'center',
           width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
           height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
           transform: isRotated ? `scale(${scale}) rotate(90deg)` : `scale(${scale})`,
@@ -1178,7 +1267,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           <React.Fragment key={`h-${i}`}>
             {/* Top Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5]"
+              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
               style={{ 
                 left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, 
                 top: RAIL_WIDTH_VAL / 2 - 4,
@@ -1187,7 +1276,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             />
             {/* Bottom Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5]"
+              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
               style={{ 
                 left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, 
                 bottom: RAIL_WIDTH_VAL / 2 - 4,
@@ -1201,7 +1290,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           <React.Fragment key={`v-${i}`}>
             {/* Left Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5]"
+              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
               style={{ 
                 top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, 
                 left: RAIL_WIDTH_VAL / 2 - 4,
@@ -1210,7 +1299,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             />
             {/* Right Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5]"
+              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
               style={{ 
                 top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, 
                 right: RAIL_WIDTH_VAL / 2 - 4,
@@ -1246,17 +1335,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             ref={canvasRef} 
             width={TABLE_WIDTH} 
             height={TABLE_HEIGHT}
-            className="absolute top-0 left-0 z-20 touch-none"
-            onPointerDown={handlePointerDown}
+            className="absolute top-0 left-0 z-40 touch-none"
           />
 
-          {/* Rubber Cushions (z-30 to overlap balls slightly for 3D depth) */}
-          <div className="absolute top-0 left-0 w-full h-[10px] bg-gradient-to-b from-[#0a1e12] to-[#123620] z-[30] shadow-[0_4px_8px_rgba(0,0,0,0.4)] pointer-events-none border-b border-[#2a6842]/30" />
-          <div className="absolute bottom-0 left-0 w-full h-[10px] bg-gradient-to-t from-[#0a1e12] to-[#123620] z-[30] shadow-[0_-4px_8px_rgba(0,0,0,0.4)] pointer-events-none border-t border-[#2a6842]/30" />
-          <div className="absolute top-0 left-0 h-full w-[10px] bg-gradient-to-r from-[#0a1e12] to-[#123620] z-[30] shadow-[4px_0_8px_rgba(0,0,0,0.4)] pointer-events-none border-r border-[#2a6842]/30" />
-          <div className="absolute top-0 right-0 h-full w-[10px] bg-gradient-to-l from-[#0a1e12] to-[#123620] z-[30] shadow-[-4px_0_8px_rgba(0,0,0,0.4)] pointer-events-none border-l border-[#2a6842]/30" />
+          {/* Rubber Cushion Visuals (moved to background z-10 so balls appear ON TOP) */}
+          <div className="absolute top-0 left-0 w-full h-[8px] bg-gradient-to-b from-[#0a1e12] to-[#123620] z-10 pointer-events-none opacity-80" />
+          <div className="absolute bottom-0 left-0 w-full h-[8px] bg-gradient-to-t from-[#0a1e12] to-[#123620] z-10 pointer-events-none opacity-80" />
+          <div className="absolute top-0 left-0 h-full w-[8px] bg-gradient-to-r from-[#0a1e12] to-[#123620] z-10 pointer-events-none opacity-80" />
+          <div className="absolute top-0 right-0 h-full w-[8px] bg-gradient-to-l from-[#0a1e12] to-[#123620] z-10 pointer-events-none opacity-80" />
 
-          {/* Active Ball Indicator (Ready to shoot signal) */}
+        </div>
+
+        {/* Aim UI Overlay Container - Moved outside Inner Table to prevent clipping by overflow-hidden and allow overlap onto rails */}
+        <div 
+          className="absolute z-[100] pointer-events-none"
+          style={{ 
+            top: RAIL_WIDTH_VAL, 
+            left: RAIL_WIDTH_VAL,
+            width: TABLE_WIDTH,
+            height: TABLE_HEIGHT
+          }}
+        >
+          {/* Active Ball Indicator (Ready to shoot signal) - Stays inside usually, but moved here for consistent layering */}
           {gameState === 'idle' && getActiveCueBall() && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
@@ -1293,170 +1393,129 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             </svg>
           )}
 
-            {/* Cue Stick Visualization */}
-            {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking) && (
-              <div 
-                className="absolute pointer-events-none z-40"
-                style={{
-                  left: getActiveCueBall()?.position.x || 0,
-                  top: getActiveCueBall()?.position.y || 0,
-                  width: 440,
-                  height: 12,
-                  /* Position perfectly centered vertically, and jutting out to the left */
-                  marginTop: -6,  
-                  marginLeft: -440 - (currentBallRadius + 4) + (isStriking ? 12 : 0),
-                  /* Transform origin is perfectly on the right-edge center, which sits exactly at the cue ball center via margin */
-                  transformOrigin: `calc(100% + ${currentBallRadius + 4 - (isStriking ? 12 : 0)}px) 50%`,
-                  transform: `rotate(${aimAngle * (180 / Math.PI)}deg)`,
-                  transition: isStriking ? 'margin-left 0.08s cubic-bezier(0.4, 0, 1, 1)' : 'none'
-                }}
-              >
-                <svg width="440" height="12" viewBox="0 0 440 12" className="drop-shadow-md">
-                  <defs>
-                    <linearGradient id="cue-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#000000" />
-                      <stop offset="35%" stopColor="#1a1a1a" />
-                      <stop offset="45%" stopColor="#3d2616" />
-                      <stop offset="70%" stopColor="#8b5e34" />
-                      <stop offset="100%" stopColor="#d6b085" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M6,0 L432,3.5 L432,8.5 L6,12 Q0,12 0,6 Q0,0 6,0 Z" fill="url(#cue-grad)"/>
-                  <rect x="432" y="3.5" width="5" height="5" fill="#f8f8f8"/>
-                  <path d="M437,3.5 Q441,6 437,8.5 Z" fill="#2563eb"/>
-                </svg>
-              </div>
-            )}
+          {/* Cue Stick Visualization - High Z-index with shadow for 3D depth */}
+          {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking) && (
+            <div 
+              className="absolute pointer-events-none z-50"
+              style={{
+                left: getActiveCueBall()?.position.x || 0,
+                top: getActiveCueBall()?.position.y || 0,
+                width: 500, // Slightly longer cue
+                height: 14, // Slightly thicker for realism
+                marginTop: -7,  
+                marginLeft: -500 - (currentBallRadius + 6) + (isStriking ? 12 : 0),
+                transformOrigin: `calc(100% + ${currentBallRadius + 6 - (isStriking ? 12 : 0)}px) 50%`,
+                transform: `rotate(${aimAngle * (180 / Math.PI)}deg)`,
+                transition: isStriking ? 'margin-left 0.1s cubic-bezier(0.4, 0, 1, 1)' : 'none',
+                filter: 'drop-shadow(0 15px 15px rgba(0,0,0,0.6))' // Bigger shadow for height illusion
+              }}
+            >
+              <svg width="500" height="14" viewBox="0 0 500 14" className="drop-shadow-xl">
+                <defs>
+                  <linearGradient id="cue-grad-better" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0a0a0a" />
+                    <stop offset="35%" stopColor="#2c1b0e" />
+                    <stop offset="50%" stopColor="#5d4037" />
+                    <stop offset="85%" stopColor="#8d6e63" />
+                    <stop offset="100%" stopColor="#bcaaa4" />
+                  </linearGradient>
+                </defs>
+                <path d="M8,0 L492,4 L492,10 L8,14 Q0,14 0,7 Q0,0 8,0 Z" fill="url(#cue-grad-better)" stroke="#3e2723" strokeWidth="0.5"/>
+                <rect x="492" y="4" width="6" height="6" fill="#f8f8f8"/>
+                <path d="M498,4 Q504,7 498,10 Z" fill="#1e88e5"/>
+              </svg>
+            </div>
+          )}
 
-            {/* Prediction Lines & Indicators */}
-            {gameState === 'idle' && getActiveCueBall() && (power > 0 || isAiAiming) && trajectory.length > 1 && (
-              <svg 
-                className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
-                style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
-              >
+          {/* Prediction Lines & Indicators */}
+          {gameState === 'idle' && getActiveCueBall() && (isDragging || power > 0 || isAiAiming) && trajectory.length > 1 && (
+            <svg 
+              className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
+              style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
+            >
               <defs>
                 <marker id="arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
                   <polygon points="0 0, 6 2, 0 4" fill="white" />
-                </marker>
-                <marker id="arrowhead-current" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
-                  <polygon points="0 0, 6 2, 0 4" fill="currentColor" />
                 </marker>
                 <marker id="arrowhead-red" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
                   <polygon points="0 0, 6 2, 0 4" fill="#ff4444" />
                 </marker>
               </defs>
               
-              {/* Ghost Ball at first collision point */}
+              {/* Ghost Ball */}
               {trajectory.length > 1 && trajectory[1].hitType === 'ball' && (
-                <g>
-                  <circle 
-                    cx={trajectory[1].x} 
-                    cy={trajectory[1].y} 
-                    r={currentBallRadius} 
-                    fill="rgba(56, 189, 248, 0.15)"
-                    stroke="rgba(56, 189, 248, 0.4)"
-                    strokeWidth="1.5"
-                    strokeDasharray="4,2"
-                  />
-                  {/* Impact Spot */}
-                  <line 
-                    x1={trajectory[0].x}
-                    y1={trajectory[0].y}
-                    x2={trajectory[1].x}
-                    y2={trajectory[1].y}
-                    stroke="rgba(255, 255, 255, 0.2)"
-                    strokeWidth="1"
-                    strokeDasharray="2,2"
-                  />
-                </g>
+                <circle 
+                  cx={trajectory[1].x} 
+                  cy={trajectory[1].y} 
+                  r={currentBallRadius} 
+                  fill="rgba(255, 255, 255, 0.1)"
+                  stroke="rgba(255, 255, 255, 0.3)"
+                  strokeWidth="1.5"
+                  strokeDasharray="4,2"
+                />
               )}
 
               {/* Trajectory Path */}
               {trajectory.slice(0, -1).map((p, i) => {
                 const p2 = trajectory[i + 1];
-                const strokeWidth = i === 0 ? 2.5 : 2;
-                const strokeDasharray = "4,2"; // Smoother, tighter dash
-                const isLast = i === trajectory.length - 2;
-                
-                const opacity = Math.max(0.2, 0.8 - (i * 0.12));
+                const opacity = Math.max(0.1, 0.8 - (i * 0.15));
                 const color = currentTurn === 'ai' ? `rgba(239, 68, 68, ${opacity})` : `rgba(224, 242, 254, ${opacity})`;
-                const marker = isLast ? (currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)") : undefined;
+                const marker = i === trajectory.length - 2 ? (currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)") : undefined;
 
                 return (
-                  <g key={i}>
-                    <line
-                      x1={p.x}
-                      y1={p.y}
-                      x2={p2.x}
-                      y2={p2.y}
-                      stroke={color}
-                      strokeWidth={strokeWidth}
-                      strokeDasharray={strokeDasharray}
-                      markerEnd={isLast ? marker : ""}
-                    />
-                  </g>
+                  <line
+                    key={i}
+                    x1={p.x}
+                    y1={p.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke={color}
+                    strokeWidth={i === 0 ? 3 : 2}
+                    strokeDasharray={i === 0 ? "none" : "5,3"}
+                    markerEnd={marker}
+                  />
                 );
               })}
 
-              {/* Target Line (Direction) */}
-              {(() => {
-                const activePower = power;
-                const cuePos = getActiveCueBall()!.position;
-                return (
-                  <line 
-                    x1={cuePos.x}
-                    y1={cuePos.y}
-                    x2={cuePos.x + Math.cos(aimAngle) * 50}
-                    y2={cuePos.y + Math.sin(aimAngle) * 50}
-                    stroke={currentTurn === 'ai' ? "#ff4444" : "white"}
-                    strokeWidth="2"
-                    opacity="0.6"
-                  />
-                );
-              })()}
-
-            {/* Angle & Power Indicator Overlay */}
-            {mode !== 'aimatch' && (
-              <g transform={`translate(${getActiveCueBall()!.position.x}, ${getActiveCueBall()!.position.y - 50})`}>
-                <rect 
-                  x="-40" 
-                  y="-24" 
-                  width="80" 
-                  height="44" 
-                  rx="6" 
-                  fill="rgba(15, 23, 42, 0.85)" 
-                  stroke="rgba(34, 197, 94, 0.4)"
-                  strokeWidth="1.5"
-                />
-                <text 
-                  textAnchor="middle"
-                  fill="white"
-                  fontSize="13"
-                  fontWeight="bold"
-                  className="font-mono"
-                  y="-6"
-                >
-                  {(() => {
-                    let deg = (aimAngle * 180) / Math.PI;
-                    if (deg < 0) deg += 360;
-                    return Math.round(deg);
-                  })()}.0°
-                </text>
-                <text 
-                  textAnchor="middle"
-                  fill="#22c55e"
-                  fontSize="11"
-                  fontWeight="bold"
-                  className="font-mono"
-                  y="12"
-                >
-                  POW: {Math.round((power / MAX_POWER) * 100)}%
-                </text>
-              </g>
-            )}
-          </svg>
-        )}
+              {/* Angle/Power Badge */}
+              {mode !== 'aimatch' && (
+                <g transform={`translate(${getActiveCueBall()!.position.x}, ${getActiveCueBall()!.position.y - 65})`}>
+                  <rect x="-45" y="-24" width="90" height="48" rx="8" fill="rgba(15, 23, 42, 0.92)" stroke="rgba(34, 197, 94, 0.5)" strokeWidth="2" />
+                  <text textAnchor="middle" fill="white" fontSize="14" fontWeight="black" className="font-mono" x="0" y="-4">
+                    {Math.round(((aimAngle * 180) / Math.PI + 360) % 360)}.0°
+                  </text>
+                  <text textAnchor="middle" fill="#22c55e" fontSize="12" fontWeight="black" className="font-mono" x="0" y="14">
+                    POW: {Math.round((power / MAX_POWER) * 100)}%
+                  </text>
+                </g>
+              )}
+            </svg>
+          )}
         </div>
+
+        {/* Expanded View Controls (Shoot Button) */}
+        {isExpanded && (
+          <div 
+            className="flex gap-4 items-center mt-4"
+          >
+            <button
+              onClick={() => {
+                soundManager.playClick();
+                const event = new CustomEvent('app-shoot');
+                window.dispatchEvent(event);
+              }}
+              disabled={gameState !== 'idle' || currentTurn === 'ai'}
+              className={`px-8 sm:px-12 py-3 sm:py-4 rounded-xl font-black text-lg sm:text-xl tracking-[0.3em] transition-all flex items-center justify-center gap-3 shadow-2xl
+                ${gameState === 'idle' && currentTurn === 'player'
+                  ? 'bg-[var(--accent-neon)] text-black hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(34,197,94,0.4)]'
+                  : 'bg-white/10 text-white/20 cursor-not-allowed opacity-50'
+                }`}
+            >
+              <Target className="w-6 h-6 sm:w-8 h-8" />
+              SHOOT
+            </button>
+          </div>
+        )}
       </div>
 
       {!isExpanded && (
