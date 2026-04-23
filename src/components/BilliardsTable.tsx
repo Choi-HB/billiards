@@ -1225,7 +1225,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 touch-none overflow-hidden" 
+    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 overflow-hidden" 
     : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
@@ -1247,7 +1247,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       >
         {/* Outer Wooden Table Frame */}
         <div 
-          className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto"
+          className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto touch-none"
           onPointerDown={handlePointerDown}
           style={{ 
             transformOrigin: 'center',
@@ -1530,11 +1530,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         {/* Compact Expanded View Controls (Side-by-Side) */}
         {isExpanded && (
           <div 
-            className="flex items-center justify-center gap-3 mt-4 w-full max-w-xl px-2 pointer-events-auto"
-            onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
+            className="relative flex items-center justify-center gap-3 mt-4 w-full max-w-xl px-2 z-[60] pointer-events-none"
           >
             {/* Manual Power Slider - Compact Row version */}
-            <div className="flex-1 panel py-2 px-4 bg-black/60 border-white/10 flex items-center gap-3">
+            <div 
+              className="flex-1 panel py-2 px-4 bg-black/60 border-white/10 flex items-center gap-3 pointer-events-auto touch-pan-x"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
               <div className="shrink-0 flex flex-col">
                 <span className="text-[8px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold">POWER</span>
                 <span className="text-[10px] font-mono text-[var(--accent-neon)] font-bold leading-none">
@@ -1547,7 +1549,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 max={MAX_POWER}
                 step="0.1"
                 value={power}
-                onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
+                onPointerDown={(e) => e.stopPropagation()}
                 onChange={(e) => {
                   const val = parseFloat(e.target.value);
                   setPower(val);
@@ -1556,12 +1558,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }
                 }}
-                className="flex-1 accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+                className="flex-1 accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer touch-pan-x"
               />
             </div>
 
             <button
-              onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 soundManager.playClick();
@@ -1569,7 +1571,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 window.dispatchEvent(event);
               }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`px-6 py-2.5 rounded-xl font-black text-sm tracking-widest transition-all flex items-center justify-center gap-2 shadow-xl shrink-0
+              className={`px-6 py-2.5 rounded-xl font-black text-sm tracking-widest transition-all flex items-center justify-center gap-2 shadow-xl shrink-0 pointer-events-auto
                 ${gameState === 'idle' && currentTurn === 'player'
                   ? 'bg-[var(--accent-neon)] text-black hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(34,197,94,0.3)]'
                   : 'bg-white/5 text-white/5 cursor-not-allowed border border-white/5'
@@ -1585,41 +1587,32 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       {!isExpanded && (
         <div className="mt-8 flex flex-col gap-4 items-center w-full max-w-2xl px-4">
-          <div className="w-full panel p-4 bg-black/20 border-white/5">
-            <div className="flex justify-between mb-3">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Manual Power Control</p>
-              <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
-                {Math.round((power / MAX_POWER) * 100)}%
-              </p>
-            </div>
-            <input 
-              type="range"
-              min="0.1"
-              max={MAX_POWER}
-              step="0.1"
-              value={power}
-              onChange={(e) => {
-                const val = parseFloat(e.target.value);
-                setPower(val);
-                const cueBall = getActiveCueBall();
-                if (cueBall) {
-                  setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
-                }
-              }}
-              className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
-            />
-          </div>
-
           <div className="flex gap-6 items-center w-full">
+            {/* Manual Power Control (Replacing Current Power layout) */}
             <div className="panel px-6 py-4 flex-1">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Current Power</p>
-              <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden mt-2">
-                <motion.div 
-                  className="h-full bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]"
-                  animate={{ width: `${(power / MAX_POWER) * 100}%` }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                />
+              <div className="flex justify-between mb-2">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Power Control</p>
+                <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
+                  {Math.round((power / MAX_POWER) * 100)}%
+                </p>
               </div>
+              <input 
+                type="range"
+                min="0.1"
+                max={MAX_POWER}
+                step="0.1"
+                value={power}
+                onPointerDown={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setPower(val);
+                  const cueBall = getActiveCueBall();
+                  if (cueBall) {
+                    setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                  }
+                }}
+                className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer touch-pan-x"
+              />
             </div>
             
             <div className="panel px-6 py-4 min-w-[140px]">
