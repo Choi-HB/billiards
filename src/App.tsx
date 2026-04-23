@@ -379,8 +379,8 @@ export default function App() {
         ) : (
           <main className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]'} gap-4 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
             
-            {/* Top Game Navigation Bar (Mobile Horizontal, Desktop can be here too) */}
-            <div className="col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
+            {/* Top Game Navigation Bar (Mobile) */}
+            <div className="col-span-1 lg:col-span-3 order-2 lg:order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton 
                   label="3구" 
@@ -435,8 +435,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* AI Match Info - Order 2 on Mobile */}
-          <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
+            {/* AI Match Info - Order 3 on Mobile */}
+          <aside className={`panel p-5 flex flex-col gap-4 order-3 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
             {mode === 'aimatch' ? (
               <div className="flex flex-col gap-4">
                 <div className="flex justify-between bg-[var(--bg-color)] p-3 rounded border border-white/10">
@@ -507,8 +507,8 @@ export default function App() {
 
           </aside>
 
-        {/* Center: Table - Order 1 on Mobile (Top) */}
-        <div className={`flex flex-col items-center justify-start pt-4 lg:pt-0 order-1 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
+        {/* Center: Table - Order 0 on Mobile (Very Top) */}
+        <div className={`flex flex-col items-center justify-start pt-0 lg:pt-0 order-0 ${isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2'} overflow-hidden touch-none`}>
           <AnimatePresence mode="wait">
             {mode === 'theory' ? (
               <motion.div
@@ -667,7 +667,7 @@ export default function App() {
                 window.dispatchEvent(event);
               }}
               disabled={gameState !== 'idle' || currentTurn === 'ai' || isExpanded}
-              className={`w-full py-4 rounded-xl font-black text-lg tracking-[0.2em] transition-all flex items-center justify-center gap-3 shadow-lg 
+              className={`hidden md:flex w-full py-4 rounded-xl font-black text-lg tracking-[0.2em] transition-all items-center justify-center gap-3 shadow-lg 
                 ${gameState === 'idle' && currentTurn === 'player' && !isExpanded
                   ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.02] active:scale-95 shadow-[0_10px_20px_rgba(34,197,94,0.3)]'
                   : 'bg-white/5 text-white/20 cursor-not-allowed opacity-50'

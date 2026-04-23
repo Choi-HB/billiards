@@ -892,7 +892,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       let mouseX, mouseY;
       if (isRotated) {
-        // Map portrait screen coordinates to landscape canvas coordinates
+        // Map portrait screen coordinates to landscape table coordinates
+        // rect.top is the Table's Left edge (X=0)
+        // rect.right is the Table's Top edge (Y=0)
         mouseX = (e.clientY - rect.top) / scale;
         mouseY = (rect.right - e.clientX) / scale;
       } else {
@@ -902,7 +904,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       const cueBall = getActiveCueBall();
       if (!cueBall) return;
-      // Pull-back style (Original behavior)
+      
       const dx = cueBall.position.x - mouseX;
       const dy = cueBall.position.y - mouseY;
       
@@ -912,17 +914,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setAimAngle(newAngle);
       setPower(newPower);
 
-      // Multi-Cushion & Ball Collision Trajectory Calculation
       const pts = calculateTrajectoryPoints(cueBall, newAngle, newPower);
       setTrajectory(pts);
 
-      // Convert angle to 0-360 range
       let displayAngle = (newAngle * 180) / Math.PI;
       if (displayAngle < 0) displayAngle += 360;
 
-      // Report aim data to parent with throttling
       const now = Date.now();
-      if (now - lastAimUpdateRef.current > 32) { // Throttle slightly more to allow final release sync to be primary
+      if (now - lastAimUpdateRef.current > 32) { 
         const roundedAngle = Math.round(displayAngle);
         onAimUpdate?.({
           angle: roundedAngle,
@@ -981,32 +980,36 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     setIsDragging(true);
   };
 
-  // Handle SHOOT event from external button
+  // Sync ref with current state for the shooting logic to ensure we always use the freshest values
+  const aimStateRef = useRef({ angle: aimAngle, power: power, userSpin: userSpin });
+  useEffect(() => {
+    aimStateRef.current = { angle: aimAngle, power: power, userSpin: userSpin };
+  }, [aimAngle, power, userSpin]);
+
+  // Unified SHOOT listener using refs for zero-lag and perfect state consistency
   useEffect(() => {
     const handleShoot = () => {
-      // REQUIRE POWER > 0 for a shot to occur
-      if (gameStateRef.current !== 'idle' || currentTurnRef.current === 'ai' || power <= 0) return;
+      const cueBall = getActiveCueBall();
+      if (!cueBall || gameStateRef.current !== 'idle') return;
+
+      const { angle: currentAngle, power: currentPower, userSpin: currentSpin } = aimStateRef.current;
       
+      if (currentPower < 1) return; // Prevent accidental misfires on small taps
+
       setIsStriking(true);
 
       // Delayed physics for animation effect
       setTimeout(() => {
-        const cueBall = getActiveCueBall();
-        if (!cueBall) {
-          setIsStriking(false);
-          return;
-        }
-        
         const velocity = {
-          x: Math.cos(aimAngle) * power * 0.28,
-          y: Math.sin(aimAngle) * power * 0.28
+          x: Math.cos(currentAngle) * currentPower * 0.28,
+          y: Math.sin(currentAngle) * currentPower * 0.28
         };
         
-        soundManager.playCueHit(power * 10);
+        soundManager.playCueHit(currentPower * 10);
         Matter.Body.setVelocity(cueBall, velocity);
         
         // Apply correct spin using userSpin
-        const sideSpin = userSpin === 0 ? 0 : (userSpin * 0.15);
+        const sideSpin = currentSpin === 0 ? 0 : (currentSpin * 0.15);
         Matter.Body.setAngularVelocity(cueBall, sideSpin);
         
         gameStateRef.current = 'moving';
@@ -1021,7 +1024,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
     window.addEventListener('app-shoot', handleShoot);
     return () => window.removeEventListener('app-shoot', handleShoot);
-  }, [aimAngle, power, userSpin, gameType]); // Added gameType for safety
+  }, []); // Re-attached only on mount, uses refs for latest data
 
   const isAiThinkingRef = useRef(false);
 
@@ -1206,21 +1209,33 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center overflow-auto p-4 touch-none" 
+    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 touch-none" 
     : "relative flex flex-col items-center w-full max-w-full";
 
+  const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
+  const fullTableHeight = TABLE_HEIGHT + RAIL_WIDTH_VAL * 2;
+
+  // Actual visual footprint for layout calculation when scaled
+  const displayWidth = isRotated ? fullTableHeight * scale : fullTableWidth * scale;
+  const displayHeight = isRotated ? fullTableWidth * scale : fullTableHeight * scale;
+
   return (
-    <div className={wrapperClasses} ref={containerRef}>
+    <div 
+      className={wrapperClasses} 
+      ref={containerRef}
+      style={!isExpanded ? { height: displayHeight } : {}}
+    >
       {/* Outer Wooden Table Frame */}
       <div 
         className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto"
         onPointerDown={handlePointerDown}
         style={{ 
           transformOrigin: 'center',
-          width: TABLE_WIDTH + RAIL_WIDTH_VAL * 2, 
-          height: TABLE_HEIGHT + RAIL_WIDTH_VAL * 2,
+          width: fullTableWidth, 
+          height: fullTableHeight,
           transform: isRotated ? `scale(${scale}) rotate(90deg)` : `scale(${scale})`,
-          marginBottom: isExpanded ? 0 : (TABLE_HEIGHT + RAIL_WIDTH_VAL * 2) * (scale - 1)
+          position: isExpanded ? 'relative' : 'absolute',
+          top: isExpanded ? 'auto' : (displayHeight - fullTableHeight) / 2
         }}
       >
         {/* Screen Toggle Button (YouTube Style Corners) */}
