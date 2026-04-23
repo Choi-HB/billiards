@@ -295,8 +295,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const isPortrait = window.innerHeight > window.innerWidth;
       setIsRotated(isPortrait);
       
-      // Account for SHOOT button height in expanded view (approx 120px buffer)
-      const uiBuffer = 120;
+      // Account for compact SHOOT/Slider row in expanded view (approx 100px buffer)
+      const uiBuffer = 100;
       const availableWidth = window.innerWidth - 40;
       const availableHeight = window.innerHeight - uiBuffer;
       
@@ -897,28 +897,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const scaleY = rect.height / TABLE_HEIGHT;
 
       // Get Cue Ball's current screen position by logic mapping 
-      // This is the most robust way to handle rotation and complex CSS scaling
       let cueBallScreenX, cueBallScreenY;
       if (isRotated) {
-        // Table 0,0 is at Screen (rect.right, rect.top)
-        // Table X axis is Screen Y axis
-        // Table Y axis is Screen -X axis
-        cueBallScreenX = rect.right - (cueBall.position.y * scaleX); 
-        cueBallScreenY = rect.top + (cueBall.position.x * scaleY);
+        // In 90deg CW rotation:
+        // Table (0,0) is at Rect Top-Right corner.
+        // Table width (X) goes Screen DOWN (+Y).
+        // Table height (Y) goes Screen LEFT (-X).
+        cueBallScreenX = rect.right - (cueBall.position.y * scaleY); 
+        cueBallScreenY = rect.top + (cueBall.position.x * scaleX);
       } else {
         cueBallScreenX = rect.left + (cueBall.position.x * scaleX);
         cueBallScreenY = rect.top + (cueBall.position.y * scaleY);
       }
 
-      // Calculate vector from mouse back to cue ball (Pull-back aiming)
+      // Vector from mouse to cue ball center
       const dx_screen = cueBallScreenX - e.clientX;
       const dy_screen = cueBallScreenY - e.clientY;
       
       let newAngle;
       if (isRotated) {
-        // In 90deg CW rotation:
-        // Table X-axis points Screen DOWN (+dy)
-        // Table Y-axis points Screen LEFT (-dx)
+        // Table X axis is Screen Y (+dy)
+        // Table Y axis is Screen -X (-dx)
+        // atan2(target_y, target_x)
         newAngle = Math.atan2(-dx_screen, dy_screen);
       } else {
         newAngle = Math.atan2(dy_screen, dx_screen);
@@ -1225,7 +1225,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 touch-none" 
+    ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 touch-none overflow-hidden" 
     : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
@@ -1242,8 +1242,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 120 } : {}}
     >
       <div 
-        className="flex items-center justify-center overflow-visible"
-        style={!isExpanded ? { height: displayHeight, width: displayWidth } : { width: '100%', height: '100%' }}
+        className="flex items-center justify-center overflow-visible shrink-0"
+        style={!isExpanded ? { height: displayHeight, width: displayWidth } : { width: displayWidth, height: displayHeight }}
       >
         {/* Outer Wooden Table Frame */}
         <div 
@@ -1527,25 +1527,55 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
         </div>
 
-        {/* Expanded View Controls (Shoot Button) */}
+        {/* Compact Expanded View Controls (Side-by-Side) */}
         {isExpanded && (
           <div 
-            className="flex gap-4 items-center mt-4"
+            className="flex items-center justify-center gap-3 mt-4 w-full max-w-xl px-2 pointer-events-auto"
+            onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
           >
+            {/* Manual Power Slider - Compact Row version */}
+            <div className="flex-1 panel py-2 px-4 bg-black/60 border-white/10 flex items-center gap-3">
+              <div className="shrink-0 flex flex-col">
+                <span className="text-[8px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold">POWER</span>
+                <span className="text-[10px] font-mono text-[var(--accent-neon)] font-bold leading-none">
+                  {Math.round((power / MAX_POWER) * 100)}%
+                </span>
+              </div>
+              <input 
+                type="range"
+                min="0.1"
+                max={MAX_POWER}
+                step="0.1"
+                value={power}
+                onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setPower(val);
+                  const cueBall = getActiveCueBall();
+                  if (cueBall) {
+                    setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                  }
+                }}
+                className="flex-1 accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+              />
+            </div>
+
             <button
-              onClick={() => {
+              onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); }}
+              onClick={(e) => {
+                e.stopPropagation();
                 soundManager.playClick();
                 const event = new CustomEvent('app-shoot');
                 window.dispatchEvent(event);
               }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`px-8 sm:px-12 py-3 sm:py-4 rounded-xl font-black text-lg sm:text-xl tracking-[0.3em] transition-all flex items-center justify-center gap-3 shadow-2xl
+              className={`px-6 py-2.5 rounded-xl font-black text-sm tracking-widest transition-all flex items-center justify-center gap-2 shadow-xl shrink-0
                 ${gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-[var(--accent-neon)] text-black hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(34,197,94,0.4)]'
-                  : 'bg-white/10 text-white/20 cursor-not-allowed opacity-50'
+                  ? 'bg-[var(--accent-neon)] text-black hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(34,197,94,0.3)]'
+                  : 'bg-white/5 text-white/5 cursor-not-allowed border border-white/5'
                 }`}
             >
-              <Target className="w-6 h-6 sm:w-8 h-8" />
+              <Target className="w-4 h-4" />
               SHOOT
             </button>
           </div>
@@ -1554,28 +1584,50 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     </div>
 
       {!isExpanded && (
-        <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
-          <div className="flex-1 panel p-4">
-            <div className="flex justify-between mb-2">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Shot Power</p>
-              <p className="text-[10px] font-mono text-[var(--accent-neon)]">
+        <div className="mt-8 flex flex-col gap-4 items-center w-full max-w-2xl px-4">
+          <div className="w-full panel p-4 bg-black/20 border-white/5">
+            <div className="flex justify-between mb-3">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Manual Power Control</p>
+              <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
                 {Math.round((power / MAX_POWER) * 100)}%
               </p>
             </div>
-            <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-              <motion.div 
-                className="h-full bg-[var(--accent-neon)]"
-                animate={{ width: `${(power / MAX_POWER) * 100}%` }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              />
-            </div>
+            <input 
+              type="range"
+              min="0.1"
+              max={MAX_POWER}
+              step="0.1"
+              value={power}
+              onChange={(e) => {
+                const val = parseFloat(e.target.value);
+                setPower(val);
+                const cueBall = getActiveCueBall();
+                if (cueBall) {
+                  setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                }
+              }}
+              className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+            />
           </div>
-          
-          <div className="panel px-6 py-4 min-w-[140px]">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Status</p>
-            <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${gameState === 'idle' ? 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]' : 'bg-yellow-500 animate-pulse'}`} />
-              <p className="font-bold text-xs tracking-widest">{gameState.toUpperCase()}</p>
+
+          <div className="flex gap-6 items-center w-full">
+            <div className="panel px-6 py-4 flex-1">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Current Power</p>
+              <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden mt-2">
+                <motion.div 
+                  className="h-full bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]"
+                  animate={{ width: `${(power / MAX_POWER) * 100}%` }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                />
+              </div>
+            </div>
+            
+            <div className="panel px-6 py-4 min-w-[140px]">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">Status</p>
+              <div className="flex items-center gap-2">
+                <div className={`w-2 h-2 rounded-full ${gameState === 'idle' ? 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]' : 'bg-yellow-500 animate-pulse'}`} />
+                <p className="font-bold text-xs tracking-widest">{gameState.toUpperCase()}</p>
+              </div>
             </div>
           </div>
         </div>
