@@ -1557,6 +1557,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   if (cueBall) {
                     setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }
+                  onAimUpdate?.({
+                    angle: Math.round(((aimAngle * 180) / Math.PI + 360) % 360),
+                    power: Math.round((val / MAX_POWER) * 100)
+                  });
                 }}
                 className="flex-1 accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer touch-pan-x"
               />
@@ -1610,6 +1614,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   if (cueBall) {
                     setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }
+                  onAimUpdate?.({
+                    angle: Math.round(((aimAngle * 180) / Math.PI + 360) % 360),
+                    power: Math.round((val / MAX_POWER) * 100)
+                  });
                 }}
                 className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer touch-pan-x"
               />
