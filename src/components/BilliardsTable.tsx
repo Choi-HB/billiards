@@ -1591,11 +1591,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       {!isExpanded && (
         <div className="mt-8 flex flex-col gap-4 items-center w-full max-w-2xl px-4">
-          <div className="flex gap-6 items-center w-full">
+          <div className="flex gap-4 items-center w-full overflow-x-auto no-scrollbar pb-2">
             {/* Manual Power Control (Replacing Current Power layout) */}
             <div className="panel px-6 py-4 flex-1">
               <div className="flex justify-between mb-2">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Power Control</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Power</p>
                 <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
                   {Math.round((power / MAX_POWER) * 100)}%
                 </p>
