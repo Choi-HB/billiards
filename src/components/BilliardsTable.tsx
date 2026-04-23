@@ -888,28 +888,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   useEffect(() => {
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
-      const rect = canvasRef.current.getBoundingClientRect();
-      
-      let mouseX, mouseY;
-      if (isRotated) {
-        // Map portrait screen coordinates to landscape table coordinates
-        // rect.top is the Table's Left edge (X=0)
-        // rect.right is the Table's Top edge (Y=0)
-        mouseX = (e.clientY - rect.top) / scale;
-        mouseY = (rect.right - e.clientX) / scale;
-      } else {
-        mouseX = (e.clientX - rect.left) / scale;
-        mouseY = (e.clientY - rect.top) / scale;
-      }
       
       const cueBall = getActiveCueBall();
       if (!cueBall) return;
+
+      const rect = canvasRef.current.getBoundingClientRect();
+      const scaleX = rect.width / TABLE_WIDTH;
+      const scaleY = rect.height / TABLE_HEIGHT;
+
+      // Get Cue Ball's current screen position by logic mapping 
+      // This is the most robust way to handle rotation and complex CSS scaling
+      let cueBallScreenX, cueBallScreenY;
+      if (isRotated) {
+        // Table 0,0 is at Screen (rect.right, rect.top)
+        // Table X axis is Screen Y axis
+        // Table Y axis is Screen -X axis
+        cueBallScreenX = rect.right - (cueBall.position.y * scaleX); 
+        cueBallScreenY = rect.top + (cueBall.position.x * scaleY);
+      } else {
+        cueBallScreenX = rect.left + (cueBall.position.x * scaleX);
+        cueBallScreenY = rect.top + (cueBall.position.y * scaleY);
+      }
+
+      // Calculate vector from mouse back to cue ball (Pull-back aiming)
+      const dx_screen = cueBallScreenX - e.clientX;
+      const dy_screen = cueBallScreenY - e.clientY;
       
-      const dx = cueBall.position.x - mouseX;
-      const dy = cueBall.position.y - mouseY;
+      let newAngle;
+      if (isRotated) {
+        // In 90deg CW rotation:
+        // Table X-axis points Screen DOWN (+dy)
+        // Table Y-axis points Screen LEFT (-dx)
+        newAngle = Math.atan2(-dx_screen, dy_screen);
+      } else {
+        newAngle = Math.atan2(dy_screen, dx_screen);
+      }
       
-      const newAngle = Math.atan2(dy, dx);
-      const newPower = Math.min(Math.hypot(dx, dy) / 4, MAX_POWER);
+      const newPower = Math.min(Math.hypot(dx_screen, dy_screen) / (4 * scale), MAX_POWER);
       
       setAimAngle(newAngle);
       setPower(newPower);
@@ -918,7 +933,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setTrajectory(pts);
 
       let displayAngle = (newAngle * 180) / Math.PI;
-      if (displayAngle < 0) displayAngle += 360;
+      while (displayAngle < 0) displayAngle += 360;
+      while (displayAngle >= 360) displayAngle -= 360;
 
       const now = Date.now();
       if (now - lastAimUpdateRef.current > 32) { 
@@ -1210,7 +1226,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   const wrapperClasses = isExpanded 
     ? "fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-4 touch-none" 
-    : "relative flex flex-col items-center w-full max-w-full";
+    : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
   const fullTableHeight = TABLE_HEIGHT + RAIL_WIDTH_VAL * 2;
@@ -1223,21 +1239,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     <div 
       className={wrapperClasses} 
       ref={containerRef}
-      style={!isExpanded ? { height: displayHeight } : {}}
+      style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 120 } : {}}
     >
-      {/* Outer Wooden Table Frame */}
       <div 
-        className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto"
-        onPointerDown={handlePointerDown}
-        style={{ 
-          transformOrigin: 'center',
-          width: fullTableWidth, 
-          height: fullTableHeight,
-          transform: isRotated ? `scale(${scale}) rotate(90deg)` : `scale(${scale})`,
-          position: isExpanded ? 'relative' : 'absolute',
-          top: isExpanded ? 'auto' : (displayHeight - fullTableHeight) / 2
-        }}
+        className="flex items-center justify-center overflow-visible"
+        style={!isExpanded ? { height: displayHeight, width: displayWidth } : { width: '100%', height: '100%' }}
       >
+        {/* Outer Wooden Table Frame */}
+        <div 
+          className="relative bg-[var(--table-wood)] rounded-xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] border-[2px] border-[#2a1a0d] p-[40px] transition-transform duration-300 pointer-events-auto"
+          onPointerDown={handlePointerDown}
+          style={{ 
+            transformOrigin: 'center',
+            width: fullTableWidth, 
+            height: fullTableHeight,
+            transform: isRotated ? `scale(${scale}) rotate(90deg)` : `scale(${scale})`,
+            position: 'absolute'
+          }}
+        >
         {/* Screen Toggle Button (YouTube Style Corners) */}
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleExpand?.(!isExpanded); }}
@@ -1532,6 +1551,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           </div>
         )}
       </div>
+    </div>
 
       {!isExpanded && (
         <div className="mt-6 flex gap-6 items-center w-full max-w-2xl">
