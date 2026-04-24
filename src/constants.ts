@@ -4,8 +4,8 @@ export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
 export const FRICTION = 0.012; // Controlled rolling distance
-export const WALL_BOUNCE = 0.85; // Slightly increased for 5-cushion "around the table" shots
-export const BALL_RESTITUTION = 0.85; // Balanced with wall bounce
+export const WALL_BOUNCE = 0.88; // Professional table standard
+export const BALL_RESTITUTION = 0.88; 
 export const MAX_POWER = 100;
 
 export const BALL_COLORS = [

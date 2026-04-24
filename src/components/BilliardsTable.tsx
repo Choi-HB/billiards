@@ -55,7 +55,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [scale, setScale] = useState(1);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
-  const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string }[]>([]);
+  const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string, timestamp?: number, x?: number, y?: number }[]>([]);
   const scoredThisTurnRef = useRef(false);
   const isFoulThisTurnRef = useRef(false);
   const lastAimUpdateRef = useRef<number>(0);
@@ -139,147 +139,109 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   };
 
   const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number, customPower?: number) => {
-    const pts: { x: number, y: number, hitType?: 'wall' | 'ball' }[] = [{ x: cueBall.position.x, y: cueBall.position.y }];
-    let currX = cueBall.position.x;
-    let currY = cueBall.position.y;
+    if (gameStateRef.current !== 'idle') {
+       return [{ x: cueBall.position.x, y: cueBall.position.y }, { x: cueBall.position.x + Math.cos(targetAngle) * 100, y: cueBall.position.y + Math.sin(targetAngle) * 100 }];
+    }
     
-    // If we are just rotating the angle, power might be 0. Set a default to show trajectory length.
-    const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
-
-    // Scale: power 100 -> velocity 28.0 px/frame (Medium-heavy carom power)
-    let currentSpeed = activePower * 0.28; 
-    let currVX = Math.cos(targetAngle) * currentSpeed;
-    let currVY = Math.sin(targetAngle) * currentSpeed;
+    // Create a pristine ghost engine for 100% deterministic prediction
+    const pEngine = Matter.Engine.create({
+      gravity: { x: 0, y: 0 },
+      enableSleeping: false,
+      positionIterations: 20, 
+      velocityIterations: 20  
+    });
     
-    // Initial spin angular velocity
-    let currentSpin = userSpin === 0 ? 0 : userSpin * 0.15;
+    const wallOptions = { 
+      isStatic: true, 
+      restitution: WALL_BOUNCE, 
+      friction: 0.1, 
+      frictionStatic: 0.1, 
+      slop: 0.01,
+      render: { visible: false }
+    };
+    const wallThickness = 100;
+    const pWalls = [
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-top' }),
+      Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-bottom' }),
+      Matter.Bodies.rectangle(-wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT + wallThickness * 2, { ...wallOptions, label: 'wall-left' }),
+      Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT + wallThickness * 2, { ...wallOptions, label: 'wall-right' })
+    ];
 
-    const minX = currentBallRadius;
-    const maxX = TABLE_WIDTH - currentBallRadius;
-    const minY = currentBallRadius;
-    const maxY = TABLE_HEIGHT - currentBallRadius;
-
-    const otherBalls = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
-
-    // Show more bounces for carom games
-    const maxPredictedBounces = gameType === '8ball' ? 2 : 5;
-
-    for (let bounce = 0; bounce < maxPredictedBounces; bounce++) {
-      let t = Infinity;
-      let hitType: 'wall' | 'ball' = 'wall';
-      let side = '';
-
-      const currRayX = Math.sign(currVX) === 0 ? 0.000001 : currVX / Math.hypot(currVX, currVY);
-      const currRayY = Math.sign(currVY) === 0 ? 0.000001 : currVY / Math.hypot(currVX, currVY);
-
-      if (currRayX > 0.0001) {
-        const tX = (maxX - currX) / currRayX;
-        if (tX > 0.001 && tX < t) { t = tX; side = 'right'; hitType = 'wall'; }
-      } else if (currRayX < -0.0001) {
-        const tX = (minX - currX) / currRayX;
-        if (tX > 0.001 && tX < t) { t = tX; side = 'left'; hitType = 'wall'; }
-      }
-
-      if (currRayY > 0.0001) {
-        const tY = (maxY - currY) / currRayY;
-        if (tY > 0.001 && tY < t) { t = tY; side = 'bottom'; hitType = 'wall'; }
-      } else if (currRayY < -0.0001) {
-        const tY = (minY - currY) / currRayY;
-        if (tY > 0.001 && tY < t) { t = tY; side = 'top'; hitType = 'wall'; }
-      }
-
-      for (let idx = 0; idx < otherBalls.length; idx++) {
-        const ball = otherBalls[idx];
-        const dx = ball.position.x - currX;
-        const dy = ball.position.y - currY;
-        const b = dx * currRayX + dy * currRayY;
+    const balls = ballsRef.current;
+    const pBalls: Matter.Body[] = [];
+    let pCueBall: Matter.Body | null = null;
+    
+    for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if ((b.render as any).visible === false) continue; // Skip pocketed or hidden balls
         
-        if (b > 0) {
-          const c = dx * dx + dy * dy - (currentBallRadius * 2) * (currentBallRadius * 2);
-          const disc = b * b - c;
-          if (disc >= 0) {
-            const tBall = b - Math.sqrt(disc);
-            if (tBall > 0.001 && tBall < t) {
-              t = tBall;
-              hitType = 'ball';
-            }
-          }
+        const pB = Matter.Bodies.circle(b.position.x, b.position.y, b.circleRadius || currentBallRadius, {
+            restitution: b.restitution,
+            friction: b.friction,
+            frictionStatic: b.frictionStatic,
+            frictionAir: b.frictionAir,
+            slop: b.slop,
+            label: b.label,
+            angle: b.angle
+        });
+        pBalls.push(pB);
+        if (b.label === cueBall.label) {
+            pCueBall = pB;
         }
-      }
-
-      if (t === Infinity) break;
-
-      // Apply rolling friction along the predicted segment
-      const steps = t / Math.max(1, currentSpeed);
-      const speedFactor = Math.pow(1 - FRICTION, steps);
-      currentSpeed *= speedFactor;
-      
-      // Stop prediction if speed drops too low
-      if (currentSpeed < 0.1) {
-         const stopSteps = Math.log(0.08 / (currentSpeed / speedFactor)) / Math.log(1 - FRICTION);
-         const stopDist = stopSteps * (currentSpeed / speedFactor);
-         currX += currRayX * Math.min(t, stopDist);
-         currY += currRayY * Math.min(t, stopDist);
-         pts.push({ x: currX, y: currY, hitType });
-         break;
-      }
-
-      currX += currRayX * t;
-      currY += currRayY * t;
-      pts.push({ x: currX, y: currY, hitType });
-
-      if (hitType === 'ball') {
-        const ball = otherBalls.find(b => Math.hypot(b.position.x - currX, b.position.y - currY) < currentBallRadius * 2.2);
-        if (ball) {
-          const normalX = (currX - ball.position.x) / (currentBallRadius * 2);
-          const normalY = (currY - ball.position.y) / (currentBallRadius * 2);
-          const dot = (currRayX * currentSpeed) * normalX + (currRayY * currentSpeed) * normalY;
-          currVX = (currRayX * currentSpeed) - 2 * dot * normalX;
-          currVY = (currRayY * currentSpeed) - 2 * dot * normalY;
-          currentSpeed = Math.hypot(currVX, currVY) * BALL_RESTITUTION;
-        }
-        if (gameType === '8ball') break; 
-      } else {
-        // Wall Bounce with Spin
-        let wallNormal = { x: 0, y: 0 };
-        if (side === 'left') { wallNormal = { x: 1, y: 0 }; currVX = Math.abs(currRayX * currentSpeed) * WALL_BOUNCE; currVY = currRayY * currentSpeed; }
-        else if (side === 'right') { wallNormal = { x: -1, y: 0 }; currVX = -Math.abs(currRayX * currentSpeed) * WALL_BOUNCE; currVY = currRayY * currentSpeed; }
-        else if (side === 'top') { wallNormal = { x: 0, y: 1 }; currVY = Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
-        else if (side === 'bottom') { wallNormal = { x: 0, y: -1 }; currVY = -Math.abs(currRayY * currentSpeed) * WALL_BOUNCE; currVX = currRayX * currentSpeed; }
-
-        if (Math.abs(currentSpin) > 0.005) {
-          let tangentX = 0;
-          let tangentY = 0;
-          if (side === 'top') tangentX = 1;
-          else if (side === 'bottom') tangentX = -1;
-          else if (side === 'left') tangentY = -1;
-          else if (side === 'right') tangentY = 1;
-          
-          const spinFactor = 0.45;
-          const spinEffect = currentSpin * spinFactor * Math.max(1, currentSpeed * 0.1); 
-          const dot = (currVX * (tangentX * spinEffect)) + (currVY * (tangentY * spinEffect));
-          const isRunning = dot > 0;
-          const energyFactor = isRunning ? 1.0 : 0.95; 
-
-          currVX = (currVX + tangentX * spinEffect) * energyFactor;
-          currVY = (currVY + tangentY * spinEffect) * energyFactor;
-          currentSpin *= 0.85;
-        }
-        currentSpeed = Math.hypot(currVX, currVY);
-      }
-
-      currX += (currVX / Math.max(0.1, currentSpeed)) * 0.1;
-      currY += (currVY / Math.max(0.1, currentSpeed)) * 0.1;
     }
     
-    // Ensure at least one line segment is visible even if no hits predicted
-    if (pts.length < 2) {
-       pts.push({
-         x: cueBall.position.x + Math.cos(targetAngle) * 100,
-         y: cueBall.position.y + Math.sin(targetAngle) * 100
-       });
+    Matter.World.add(pEngine.world, [...pWalls, ...pBalls]);
+    
+    if (!pCueBall) return [];
+
+    const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
+    const appliedVelocity = activePower * 0.28;
+    
+    Matter.Body.setVelocity(pCueBall, {
+      x: Math.cos(targetAngle) * appliedVelocity,
+      y: Math.sin(targetAngle) * appliedVelocity
+    });
+
+    const sideSpin = userSpin === 0 ? 0 : (userSpin * 0.15);
+    Matter.Body.setAngularVelocity(pCueBall, sideSpin);
+
+    // Run prediction loop
+    const pts: { x: number, y: number, hitType?: 'wall' | 'ball' }[] = [];
+    pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
+    
+    let lastVx = pCueBall.velocity.x;
+    let lastVy = pCueBall.velocity.y;
+    
+    // 350 ticks at 16.66ms ≈ 5.8 seconds of simulation
+    const timeStep = 16.66;
+    for (let step = 0; step < 350; step++) {
+        Matter.Engine.update(pEngine, timeStep);
+        
+        const speed = Math.hypot(pCueBall.velocity.x, pCueBall.velocity.y);
+        if (speed < 0.1) {
+            pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
+            break;
+        }
+
+        // We register a point if velocity direction changes (bounce/collision)
+        const dot = (lastVx * pCueBall.velocity.x + lastVy * pCueBall.velocity.y) / (Math.hypot(lastVx, lastVy) * speed);
+        
+        // If angle changed by more than ~2.5 degrees (cos 2.5d = 0.999), it's a bounce
+        if (dot < 0.999 && Math.hypot(pCueBall.velocity.x - lastVx, pCueBall.velocity.y - lastVy) > 0.5) {
+             // In the perfect deterministic physics clone, we don't know easily if it's a wall or ball,
+             // but we will mark as 'ball' if it's far from edges, 'wall' if near edge.
+             const hitType = (pCueBall.position.x < 110 || pCueBall.position.x > TABLE_WIDTH - 110 || pCueBall.position.y < 110 || pCueBall.position.y > TABLE_HEIGHT - 110) ? 'wall' : 'ball';
+             pts.push({ x: pCueBall.position.x, y: pCueBall.position.y, hitType }); 
+        }
+        
+        lastVx = pCueBall.velocity.x;
+        lastVy = pCueBall.velocity.y;
     }
     
+    if (pts.length < 2 || Math.hypot(pts[pts.length-1].x - pCueBall.position.x, pts[pts.length-1].y - pCueBall.position.y) > 2) {
+       pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
+    }
+
     return pts;
   };
 
@@ -366,7 +328,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       velocityIterations: 20  
     });
     engineRef.current = engine;
-
+    
+    // Lower restitution threshold to allow very weak balls to bounce off cushions properly instead of sticking/rolling
+    (Matter.Resolver as any)._restitutionVelocityTolerance = 0.1;
+    
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
@@ -374,12 +339,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.15, // Increased from 0.05 to further prevent "sliding" along cushions
-      frictionStatic: 0.0, 
+      friction: 0.2, // Use natural friction to allow spin off cushions
+      frictionStatic: 0.1, 
       frictionAir: 0.0,
       restitution: WALL_BOUNCE, 
       render: { visible: false },
-      slop: 0.01 // Increased slightly to prevent "stuck" physics issues at low speeds
+      slop: 0.005
     };
     const walls = [
       // Top
@@ -405,8 +370,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
         restitution: ballRestitution,
-        friction: 0.01,
-        frictionStatic: 0.01,
+        friction: 0.08, // Need friction for spin interaction
+        frictionStatic: 0.05,
         frictionAir: engineFriction, 
         slop: 0.005,
         label: 'cue-ball',
@@ -435,8 +400,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             currentBallRadius,
             {
               restitution: ballRestitution,
-              friction: 0.01,
-              frictionStatic: 0.01,
+              friction: 0.08,
+              frictionStatic: 0.05,
               frictionAir: engineFriction, 
               slop: 0.01,
               label: `ball-${assignedIdx}`,
@@ -453,8 +418,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
           restitution: ballRestitution,
-          friction: 0.01,
-          frictionStatic: 0.01,
+          friction: 0.08,
+          frictionStatic: 0.05,
           frictionAir: engineFriction, 
           slop: 0.01,
           label: ballConfig.label,
@@ -499,16 +464,30 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           
           // Prevent rapid multi-collision triggering exactly in sub-step loops
           const now = performance.now();
-          if ((ball as any)._lastCushionHit && now - (ball as any)._lastCushionHit < 50) {
-              return; // Already processed a cushion hit recently, prevent exponential loop
+          if ((ball as any)._lastCushionHit && now - (ball as any)._lastCushionHit < 15) {
+              return; 
           }
           (ball as any)._lastCushionHit = now;
-
-          soundManager.playWall(combinedVelocity);
-
-          // Track cushion hits for effect
-          const hitPos = { x: ball.position.x, y: ball.position.y };
           
+          // Identify the wall side for calculations
+          let side = '';
+          if (wall.label === 'wall-top') side = 'top';
+          else if (wall.label === 'wall-bottom') side = 'bottom';
+          else if (wall.label === 'wall-left') side = 'left';
+          else if (wall.label === 'wall-right') side = 'right';
+
+          // Compute velocity before modification for sound
+          const speed = Math.hypot(ball.velocity.x, ball.velocity.y);
+          soundManager.playWall(speed * 1.5); // Increase volume factor
+
+          // Calculate hit position for visual effect
+          const hitPos = { x: ball.position.x, y: ball.position.y };
+          if (side === 'top') hitPos.y = 0;
+          else if (side === 'bottom') hitPos.y = TABLE_HEIGHT;
+          else if (side === 'left') hitPos.x = 0;
+          else if (side === 'right') hitPos.x = TABLE_WIDTH;
+
+          // Push cushion event with coordinates for visual pulse and scoring logic
           shotEventsRef.current.push({ 
             type: 'cushion', 
             label: wall.label,
@@ -517,26 +496,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             y: hitPos.y 
           });
 
-          if (wall.label === 'wall-top') {
-            hitPos.y = 0;
-          }
-          else if (wall.label === 'wall-bottom') {
-            hitPos.y = TABLE_HEIGHT;
-          }
-          else if (wall.label === 'wall-left') {
-            hitPos.x = 0;
-          }
-          else if (wall.label === 'wall-right') {
-            hitPos.x = TABLE_WIDTH;
-          }
-
-          // Push cushion event with coordinates for visual pulse
-          shotEventsRef.current.push({ 
-            type: 'cushion', 
-            timestamp: now, 
-            x: hitPos.x, 
-            y: hitPos.y 
-          });
+          return; // Skip standard ball collision logic for walls
         }
 
         // --- 2. BALL COLLISION (Scoring & sound) ---
@@ -569,7 +529,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const clampedDelta = Math.min(deltaTime, 33.33);
 
       try {
-        Matter.Engine.update(engine, clampedDelta);
+        // Use a fixed delta for physics to ensure trajectory prediction matches reality
+        // across different monitor refresh rates.
+        Matter.Engine.update(engine, 16.66); 
       } catch (e) {
         console.error("Matter.js Engine crashed! Recovering...", e);
       }

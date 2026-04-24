@@ -6,13 +6,20 @@ class SoundManager {
 
   init() {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : this.volume;
-        this.masterGain.connect(this.ctx.destination);
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : this.volume;
+          this.masterGain.connect(this.ctx.destination);
+        }
+      } catch (e) {
+        console.error('Audio init failed:', e);
       }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
     }
   }
 
@@ -35,7 +42,8 @@ class SoundManager {
     this.init();
     if (!this.ctx || !this.masterGain || this.muted) return;
     
-    const vol = Math.min(velocity / 12, 1);
+    // Increased volume mapping from /12 to /8 for better impact
+    const vol = Math.min(velocity / 8, 1.2); 
     if (vol < 0.05) return;
 
     const now = this.ctx.currentTime;
@@ -92,48 +100,68 @@ class SoundManager {
     this.init();
     if (!this.ctx || !this.masterGain || this.muted) return;
     
-    const vol = Math.min(velocity / 10, 1);
-    if (vol < 0.03) return;
+    // Increased volume mapping to make it audible even at lower speeds
+    const vol = Math.min(velocity / 4, 1.5); 
+    if (vol < 0.005) return;
 
     const now = this.ctx.currentTime;
     
-    // Low, heavy "Thud"
-    const rawOsc = this.ctx.createOscillator();
-    const lowPass = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
+    // 1. Solid "Thud" (Low frequencies)
+    const thudOsc = this.ctx.createOscillator();
+    const thudLowPass = this.ctx.createBiquadFilter();
+    const thudGain = this.ctx.createGain();
 
-    rawOsc.type = 'sine';
-    rawOsc.frequency.setValueAtTime(65, now); // Very low fundamental
-    rawOsc.frequency.linearRampToValueAtTime(45, now + 0.15);
+    thudOsc.type = 'sine';
+    thudOsc.frequency.setValueAtTime(120, now); 
+    thudOsc.frequency.linearRampToValueAtTime(60, now + 0.2);
 
-    lowPass.type = 'lowpass';
-    lowPass.frequency.setValueAtTime(80, now);
-    lowPass.frequency.linearRampToValueAtTime(30, now + 0.15);
+    thudLowPass.type = 'lowpass';
+    thudLowPass.frequency.setValueAtTime(200, now);
+    thudLowPass.frequency.linearRampToValueAtTime(50, now + 0.2);
 
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(vol * 0.7, now + 0.015); // Slightly slower attack for "heaviness"
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    thudGain.gain.setValueAtTime(0, now);
+    thudGain.gain.linearRampToValueAtTime(vol * 1.0, now + 0.01); 
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
 
-    rawOsc.connect(lowPass);
-    lowPass.connect(gain);
-    gain.connect(this.masterGain);
+    thudOsc.connect(thudLowPass);
+    thudLowPass.connect(thudGain);
+    thudGain.connect(this.masterGain);
 
-    rawOsc.start();
-    rawOsc.stop(now + 0.3);
+    thudOsc.start();
+    thudOsc.stop(now + 0.45);
 
-    // Deep muffled felt vibration
-    const bufferSize = this.ctx.sampleRate * 0.1;
+    // 2. High-frequency "Snap" (Makes it audible on all speakers)
+    const snapOsc = this.ctx.createOscillator();
+    const snapGain = this.ctx.createGain();
+    
+    snapOsc.type = 'triangle';
+    snapOsc.frequency.setValueAtTime(600, now);
+    snapOsc.frequency.exponentialRampToValueAtTime(400, now + 0.05);
+    
+    snapGain.gain.setValueAtTime(0, now);
+    snapGain.gain.linearRampToValueAtTime(vol * 0.4, now + 0.005);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    
+    snapOsc.connect(snapGain);
+    snapGain.connect(this.masterGain);
+    snapOsc.start();
+    snapOsc.stop(now + 0.1);
+
+    // 3. Noise vibration (Felt/Rubber texture)
+    const bufferSize = this.ctx.sampleRate * 0.15;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.5));
+    
     const noise = this.ctx.createBufferSource();
     noise.buffer = buffer;
     const nGain = this.ctx.createGain();
     const nFilter = this.ctx.createBiquadFilter();
     nFilter.type = 'lowpass';
-    nFilter.frequency.value = 120; // Very muffled
-    nGain.gain.setValueAtTime(vol * 0.15, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    nFilter.frequency.value = 300; 
+    
+    nGain.gain.setValueAtTime(vol * 0.3, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
     noise.connect(nFilter);
     nFilter.connect(nGain);
     nGain.connect(this.masterGain);

@@ -59,6 +59,24 @@ export default function App() {
     soundManager.setVolume(volume);
   }, [volume]);
 
+  // Audio Context Resume on first interaction
+  useEffect(() => {
+    const handleFirstClick = () => {
+      soundManager.init();
+      window.removeEventListener('click', handleFirstClick);
+      window.removeEventListener('keydown', handleFirstClick);
+      window.removeEventListener('pointerdown', handleFirstClick);
+    };
+    window.addEventListener('click', handleFirstClick);
+    window.addEventListener('keydown', handleFirstClick);
+    window.addEventListener('pointerdown', handleFirstClick);
+    return () => {
+      window.removeEventListener('click', handleFirstClick);
+      window.removeEventListener('keydown', handleFirstClick);
+      window.removeEventListener('pointerdown', handleFirstClick);
+    };
+  }, []);
+
   // Reset aim on game or mode switch
   useEffect(() => {
     setManualAimAngle(0);
