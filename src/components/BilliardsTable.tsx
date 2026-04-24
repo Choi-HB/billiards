@@ -55,7 +55,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [scale, setScale] = useState(1);
   const engineRef = useRef<Matter.Engine | null>(null);
   const ballsRef = useRef<Matter.Body[]>([]);
-  const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string, timestamp?: number, x?: number, y?: number }[]>([]);
+  const shotEventsRef = useRef<{ type: 'ball' | 'cushion', label?: string, timestamp?: number, x?: number, y?: number, isCueBall?: boolean }[]>([]);
   const scoredThisTurnRef = useRef(false);
   const isFoulThisTurnRef = useRef(false);
   const lastAimUpdateRef = useRef<number>(0);
@@ -195,7 +195,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     if (!pCueBall) return [];
 
     const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
-    const appliedVelocity = activePower * 0.28;
+    const appliedVelocity = activePower * 0.38;
     
     Matter.Body.setVelocity(pCueBall, {
       x: Math.cos(targetAngle) * appliedVelocity,
@@ -223,13 +223,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             break;
         }
 
-        // We register a point if velocity direction changes (bounce/collision)
-        const dot = (lastVx * pCueBall.velocity.x + lastVy * pCueBall.velocity.y) / (Math.hypot(lastVx, lastVy) * speed);
-        
-        // If angle changed by more than ~2.5 degrees (cos 2.5d = 0.999), it's a bounce
-        if (dot < 0.999 && Math.hypot(pCueBall.velocity.x - lastVx, pCueBall.velocity.y - lastVy) > 0.5) {
-             // In the perfect deterministic physics clone, we don't know easily if it's a wall or ball,
-             // but we will mark as 'ball' if it's far from edges, 'wall' if near edge.
+        // We register a point if velocity changes sharply (bounce/collision)
+        const dvx = pCueBall.velocity.x - lastVx;
+        const dvy = pCueBall.velocity.y - lastVy;
+        if (Math.hypot(dvx, dvy) > Math.min(speed * 0.5, 2)) {
              const hitType = (pCueBall.position.x < 110 || pCueBall.position.x > TABLE_WIDTH - 110 || pCueBall.position.y < 110 || pCueBall.position.y > TABLE_HEIGHT - 110) ? 'wall' : 'ball';
              pts.push({ x: pCueBall.position.x, y: pCueBall.position.y, hitType }); 
         }
@@ -330,7 +327,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     engineRef.current = engine;
     
     // Lower restitution threshold to allow very weak balls to bounce off cushions properly instead of sticking/rolling
-    (Matter.Resolver as any)._restitutionVelocityTolerance = 0.1;
+    (Matter.Resolver as any)._restitutionVelocityTolerance = 0.0;
     
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
@@ -462,12 +459,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           const ball = bodyA.label.startsWith('wall') ? bodyB : bodyA;
           const wall = bodyA.label.startsWith('wall') ? bodyA : bodyB;
           
-          // Prevent rapid multi-collision triggering exactly in sub-step loops
+          // Prevent rapid multi-collision triggering exactly in sub-step loops on the same wall
           const now = performance.now();
-          if ((ball as any)._lastCushionHit && now - (ball as any)._lastCushionHit < 15) {
+          if ((ball as any)._lastCushionHit && now - (ball as any)._lastCushionHit < 200 && (ball as any)._lastCushionLabel === wall.label) {
               return; 
           }
           (ball as any)._lastCushionHit = now;
+          (ball as any)._lastCushionLabel = wall.label;
           
           // Identify the wall side for calculations
           let side = '';
@@ -493,7 +491,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             label: wall.label,
             timestamp: now, 
             x: hitPos.x, 
-            y: hitPos.y 
+            y: hitPos.y,
+            isCueBall: ball.label === activeCueLabel
           });
 
           return; // Skip standard ball collision logic for walls
@@ -659,8 +658,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             const firstBallIdx = events.findIndex(e => e.type === 'ball');
             const secondBallIdx = events.findIndex((e, idx) => e.type === 'ball' && idx > firstBallIdx);
             
-            const cushionsBeforeSecondBall = events.slice(0, secondBallIdx).filter(e => e.type === 'cushion').length;
-            const cushionsBeforeFirstBall = events.slice(0, firstBallIdx).filter(e => e.type === 'cushion').length;
+            const cushionsBeforeSecondBall = events.slice(0, secondBallIdx).filter(e => e.type === 'cushion' && e.isCueBall).length;
+            const cushionsBeforeFirstBall = events.slice(0, firstBallIdx).filter(e => e.type === 'cushion' && e.isCueBall).length;
             
             if (cushionsBeforeSecondBall >= 3) {
               scoredThisTurnRef.current = true;
@@ -979,8 +978,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       // Delayed physics for animation effect
       setTimeout(() => {
         const velocity = {
-          x: Math.cos(currentAngle) * currentPower * 0.28,
-          y: Math.sin(currentAngle) * currentPower * 0.28
+          x: Math.cos(currentAngle) * currentPower * 0.38,
+          y: Math.sin(currentAngle) * currentPower * 0.38
         };
         
         soundManager.playCueHit(currentPower * 10);
@@ -1157,8 +1156,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           setIsAiAiming(false);
           setTrajectory([]);
           const velocity = {
-            x: Math.cos(targetAngle) * finalPower * 0.28,
-            y: Math.sin(targetAngle) * finalPower * 0.28
+            x: Math.cos(targetAngle) * finalPower * 0.38,
+            y: Math.sin(targetAngle) * finalPower * 0.38
           };
           let aiSpin = 0;
           if (aiDifficulty === 'advanced') aiSpin = (Math.random() - 0.5) * 0.45; 
