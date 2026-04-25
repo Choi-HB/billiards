@@ -1734,9 +1734,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       {!isExpanded && (
         <div className="mt-8 flex flex-col items-center w-full max-w-2xl px-4 md:pb-0 mb-4">
-          <div className="w-full grid grid-cols-2 md:grid-cols-[1fr_auto_1fr] md:flex gap-3 pb-2 touch-pan-y">
-            {/* Manual Power Control - Full width on mobile */}
-            <div className="col-span-2 md:col-span-1 panel px-6 py-4">
+          <div className="w-full grid grid-cols-[1fr_auto] md:flex gap-4 pb-2 touch-pan-y">
+            {/* Manual Power Control - Full width on top for mobile */}
+            <div className="col-span-2 md:col-span-1 panel px-6 py-4 flex-1">
               <div className="flex justify-between mb-2">
                 <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Power</p>
                 <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
@@ -1766,8 +1766,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               />
             </div>
             
-            {/* Spin Controller for normal view (Mobile only, hidden on PC where sidebar has it) */}
-            <div className="md:hidden panel px-4 py-2 flex flex-col items-center justify-center">
+            {/* Spin Controller for normal view (Mobile only) */}
+            <div className="md:hidden panel px-4 py-2 flex flex-col items-center justify-center min-w-[100px]">
               <p className="text-[9px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">SIDE</p>
               {onUserSpinChange && (
                 <div className="scale-[0.55] origin-center -my-5">
@@ -1776,7 +1776,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               )}
             </div>
             
-            <div className="flex shrink-0 md:shrink md:flex-1 panel p-2 items-center justify-center h-full min-h-[64px]">
+            <div className="flex shrink-0 panel p-2 items-center justify-center h-full min-h-[64px] min-w-[100px]">
               <button
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
@@ -1786,7 +1786,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   window.dispatchEvent(event);
                 }}
                 disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                className={`w-full h-full md:w-auto md:h-full md:py-3 md:px-6 rounded-xl font-black transition-all flex flex-col md:flex-row items-center justify-center gap-1 shadow-xl pointer-events-auto border ${
+                className={`w-full min-w-[70px] h-full md:w-auto md:h-full md:py-3 md:px-6 rounded-xl font-black transition-all flex flex-col md:flex-row items-center justify-center gap-1 shadow-xl pointer-events-auto border ${
                   gameState === 'idle' && currentTurn === 'player'
                     ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
                     : 'bg-white/5 text-white/5 cursor-not-allowed border-white/5'
