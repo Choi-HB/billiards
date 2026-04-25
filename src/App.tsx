@@ -50,7 +50,7 @@ export default function App() {
   const [finalMatchTime, setFinalMatchTime] = useState<number | null>(null);
   const [volume, setVolume] = useState(0.5);
   const [isMuted, setIsMuted] = useState(false);
-  const [userSpin, setUserSpin] = useState(0); // -1 (Left) to 1 (Right)
+  const [userSpin, setUserSpin] = useState({ x: 0, y: 0 }); // -1 to 1 for both x and y
   const [manualAimAngle, setManualAimAngle] = useState(0);
   const [gameState, setGameState] = useState<GameState>('idle');
 
@@ -455,7 +455,7 @@ export default function App() {
                           <div className="animate-in fade-in duration-300">
                             <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 규칙:</p>
                             <ul className="list-disc pl-3 space-y-1">
-                              <li>목적구들을 포켓에 넣으세요.</li>
+                              <li>목적구들을 포켓에 넣으세요. 모든 공은 1점입니다.</li>
                               <li>7점을 모은 후 8번 공을 넣으면 승리합니다!</li>
                             </ul>
                           </div>
@@ -483,10 +483,13 @@ export default function App() {
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요.
                         </li>
                         <li className="flex items-center gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
+                        </li>
+                        <li className="flex items-center gap-2">
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
                         </li>
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 조절이 완료되면 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
                         </li>
                       </ul>
                     </div>
@@ -509,10 +512,13 @@ export default function App() {
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요.
                         </li>
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>로 정밀한 파워 조절이 가능합니다.
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 공의 회전을 줍니다.
                         </li>
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
                         </li>
                       </ul>
                     </div>
@@ -557,6 +563,7 @@ export default function App() {
                     currentTurn={currentTurn}
                     aiDifficulty={aiDifficulty}
                     userSpin={userSpin}
+                    onUserSpinChange={setUserSpin}
                     manualAimAngle={manualAimAngle}
                   />
                   <AnimatePresence>
@@ -587,13 +594,16 @@ export default function App() {
                 </h4>
                 <ul className="text-xs text-[var(--text-secondary)] space-y-2">
                   <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 끄는 드래그로 <strong className="text-white text-[11px]">방향</strong>을 조절하세요.
+                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 끄는 드래그로 <strong className="text-white text-[11px]">방향</strong>을 조절하세요.
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)] text-[11px]">SIDE(당점)</strong>로 공의 궤적을 제어하세요.
                   </li>
                   <li className="flex items-center gap-2">
                     <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white text-[11px]">Power Bar</strong>로 정밀한 세기를 조절하세요.
                   </li>
                   <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-white text-[11px]">SHOOT</strong> 버튼을 클릭하여 발사하세요.
+                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white text-[11px]">SHOOT</strong>버튼으로 발사하세요.
                   </li>
                 </ul>
               </div>
@@ -626,10 +636,10 @@ export default function App() {
           {mode !== 'theory' && (
             <aside className={`panel p-5 flex flex-col gap-5 order-3 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
             <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">물리 제어 파라미터</div>
-            <div className="py-4">
+            <div className="hidden lg:block py-4">
               <div className="text-[11px] text-[var(--text-secondary)] uppercase font-bold mb-4 flex items-center gap-2">
                 <Target className="w-4 h-4 text-[var(--accent-neon)]" />
-                SHOCK POINT (SPIN)
+                SIDE
               </div>
               <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
@@ -637,32 +647,11 @@ export default function App() {
               <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
               <StatGroup label="타격 강도" value={`${aimData.power}%`} />
             </div>
-            <button
-              onClick={() => { window.dispatchEvent(new CustomEvent('app-shoot')); }}
-              disabled={gameState !== 'idle' || currentTurn === 'ai' || isExpanded}
-              className={`hidden md:flex w-full py-4 rounded-xl font-black text-lg tracking-[0.2em] transition-all items-center justify-center gap-3 ${gameState === 'idle' && currentTurn === 'player' && !isExpanded ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black' : 'bg-white/5 text-white/20 cursor-not-allowed'}`}
-            >
-              SHOOT
-            </button>
+            {/* Shoot button moved to BilliardsTable component */}
           </aside>
           )}
         </main>
       )}
-
-      {/* Mobile Sticky Action Bar */}
-      <div className={`md:hidden fixed bottom-0 left-0 z-[200] w-full px-6 pb-8 pt-10 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none ${isExpanded ? 'hidden' : ''}`}>
-        {gameState === 'idle' && currentTurn === 'player' && mode !== 'dashboard' && !isExpanded && (
-          <div className="pointer-events-auto">
-            <button
-              onClick={() => { soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
-              className="w-full bg-[var(--accent-neon)] text-black font-black py-4 rounded-xl shadow-[0_15px_40px_rgba(34,197,94,0.6)] flex items-center justify-center gap-3 active:scale-95 transition-transform"
-            >
-              <Target className="w-7 h-7" />
-              <span className="text-xl tracking-[0.3em] uppercase">SHOOT</span>
-            </button>
-          </div>
-        )}
-      </div>
 
       <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
         DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0

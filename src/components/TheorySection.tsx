@@ -11,7 +11,7 @@ const TheorySection: React.FC = () => {
       color: "from-blue-500/20 to-transparent"
     },
     {
-      title: "회전의 원리 (Spin/English)",
+      title: "당점의 원리 (Side/English)",
       desc: "공의 옆면을 치면 쿠션 반사 시 각도가 변합니다. 이를 '잉글리시'라고 부릅니다.",
       icon: <Zap className="w-5 h-5 text-yellow-400" />,
       color: "from-yellow-500/20 to-transparent"
