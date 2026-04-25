@@ -150,12 +150,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       positionIterations: 20, 
       velocityIterations: 20  
     });
+
+    Matter.Events.on(pEngine, 'collisionStart', (event) => {
+      event.pairs.forEach(pair => {
+         const { bodyA, bodyB } = pair;
+         if (bodyA.label.startsWith('wall') || bodyB.label.startsWith('wall')) {
+             const ball = bodyA.label.startsWith('wall') ? bodyB : bodyA;
+             const wall = bodyA.label.startsWith('wall') ? bodyA : bodyB;
+             let side = '';
+             if (wall.label === 'wall-top') side = 'top';
+             else if (wall.label === 'wall-bottom') side = 'bottom';
+             else if (wall.label === 'wall-left') side = 'left';
+             else if (wall.label === 'wall-right') side = 'right';
+
+             if (side) {
+                 const minBounceIn = 0.45;
+                 let nx = 0, ny = 0;
+                 if (side === 'left') nx = 1;
+                 else if (side === 'right') nx = -1;
+                 else if (side === 'top') ny = 1;
+                 else if (side === 'bottom') ny = -1;
+
+                 const vDotN = ball.velocity.x * nx + ball.velocity.y * ny;
+                 if (vDotN < 0 && vDotN > -minBounceIn) {
+                     const diff = -minBounceIn - vDotN;
+                     Matter.Body.setVelocity(ball, {
+                         x: ball.velocity.x + nx * diff,
+                         y: ball.velocity.y + ny * diff
+                     });
+                 }
+             }
+         }
+      });
+    });
     
     const wallOptions = { 
       isStatic: true, 
       restitution: WALL_BOUNCE, 
-      friction: 0.1, 
-      frictionStatic: 0.1, 
+      friction: 0.0, 
+      frictionStatic: 0.0, 
       slop: 0.01,
       render: { visible: false }
     };
@@ -326,8 +359,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     });
     engineRef.current = engine;
     
-    // Lower restitution threshold to allow very weak balls to bounce off cushions properly instead of sticking/rolling
-    (Matter.Resolver as any)._restitutionVelocityTolerance = 0.0;
+    // Lower resting thresholds to allow very weak balls to bounce off cushions properly instead of sticking/rolling
+    (Matter.Resolver as any)._restingThresh = 0.001;
+    (Matter.Resolver as any)._restingThreshTangent = 0.001;
     
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
@@ -336,12 +370,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const wallThickness = 100;
     const wallOptions = { 
       isStatic: true, 
-      friction: 0.2, // Use natural friction to allow spin off cushions
-      frictionStatic: 0.1, 
+      friction: 0.0, // Prevent tripping
+      frictionStatic: 0.0, 
       frictionAir: 0.0,
       restitution: WALL_BOUNCE, 
       render: { visible: false },
-      slop: 0.005
+      slop: 0.001
     };
     const walls = [
       // Top
@@ -367,10 +401,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       // Cue ball
       const cueBall = Matter.Bodies.circle(175, TABLE_HEIGHT / 2, currentBallRadius, {
         restitution: ballRestitution,
-        friction: 0.08, // Need friction for spin interaction
-        frictionStatic: 0.05,
+        friction: 0.0, 
+        frictionStatic: 0.0,
         frictionAir: engineFriction, 
-        slop: 0.005,
+        slop: 0.001,
         label: 'cue-ball',
         render: { fillStyle: '#ffffff' }
       });
@@ -397,10 +431,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             currentBallRadius,
             {
               restitution: ballRestitution,
-              friction: 0.08,
-              frictionStatic: 0.05,
+              friction: 0.0,
+              frictionStatic: 0.0,
               frictionAir: engineFriction, 
-              slop: 0.01,
+              slop: 0.001,
               label: `ball-${assignedIdx}`,
               render: { fillStyle: assignedIdx === 8 ? '#111111' : BALL_COLORS[(assignedIdx - 1) % BALL_COLORS.length] }
             }
@@ -415,10 +449,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       config.balls.forEach(ballConfig => {
         const b = Matter.Bodies.circle(ballConfig.x, ballConfig.y, currentBallRadius, {
           restitution: ballRestitution,
-          friction: 0.08,
-          frictionStatic: 0.05,
+          friction: 0.0,
+          frictionStatic: 0.0,
           frictionAir: engineFriction, 
-          slop: 0.01,
+          slop: 0.001,
           label: ballConfig.label,
           render: { fillStyle: ballConfig.color }
         });
@@ -467,12 +501,30 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           (ball as any)._lastCushionHit = now;
           (ball as any)._lastCushionLabel = wall.label;
           
-          // Identify the wall side for calculations
+          // Identifiy the wall side for calculations
           let side = '';
           if (wall.label === 'wall-top') side = 'top';
           else if (wall.label === 'wall-bottom') side = 'bottom';
           else if (wall.label === 'wall-left') side = 'left';
           else if (wall.label === 'wall-right') side = 'right';
+
+          if (side) {
+              const minBounceIn = 0.45;
+              let nx = 0, ny = 0;
+              if (side === 'left') nx = 1;
+              else if (side === 'right') nx = -1;
+              else if (side === 'top') ny = 1;
+              else if (side === 'bottom') ny = -1;
+
+              const vDotN = ball.velocity.x * nx + ball.velocity.y * ny;
+              if (vDotN < 0 && vDotN > -minBounceIn) {
+                  const diff = -minBounceIn - vDotN;
+                  Matter.Body.setVelocity(ball, {
+                      x: ball.velocity.x + nx * diff,
+                      y: ball.velocity.y + ny * diff
+                  });
+              }
+          }
 
           // Compute velocity before modification for sound
           const speed = Math.hypot(ball.velocity.x, ball.velocity.y);
