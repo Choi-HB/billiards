@@ -2167,9 +2167,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         {/* 2. Mobile Portrait Layout (Bottom Row) */}
         {isRotated && (
-          <div className="absolute inset-x-0 bottom-1.5 px-4 flex flex-row items-end justify-between scale-[0.8] md:scale-90 origin-bottom pointer-events-none">
-            {/* Left side: Spin & Power */}
-            <div className="flex flex-row items-end gap-3 pointer-events-auto">
+          <div className="absolute inset-x-0 bottom-1.5 px-2 flex flex-row items-end justify-between scale-[0.8] md:scale-90 origin-bottom pointer-events-none">
+            {/* Left side: Spin & Power (Shifted left) */}
+            <div className="flex flex-row items-end gap-3 pointer-events-auto -ml-2">
               {onUserSpinChange && (
                 <div 
                   onPointerDown={(e) => e.stopPropagation()}
@@ -2209,12 +2209,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               </div>
             </div>
 
-            {/* Right side: Shoot */}
+            {/* Right side: Shoot (Shifted right) */}
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.3)] border ${
+              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.3)] border -mr-2 ${
                 gameState === 'idle' && currentTurn === 'player'
                   ? 'bg-gradient-to-br from-[var(--accent-neon)] to-emerald-500 text-black active:scale-90 shadow-[0_0_35px_rgba(34,197,94,0.5)] border-transparent'
                   : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
