@@ -139,7 +139,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           const direction = left ? -1 : 1;
           const newAngle = aimStateRef.current.angle + (direction * angleStep);
           setAimAngle(newAngle);
-          aimStateRef.current.angle = newAngle; // Immediate ref update for next frame continuity
+          aimStateRef.current.angle = newAngle; 
           
           const cueBall = getActiveCueBall();
           if (cueBall) {
@@ -165,7 +165,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
     animationFrameId = requestAnimationFrame(updateKeyboardAim);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [mode, currentTurn, isShiftPressed, onAimUpdate]); // Only restart loop if turn/mode/shift changes
+  }, [mode, currentTurn, isShiftPressed, onAimUpdate]);
+
+  // Helper for micro-adjustment via UI buttons
+  const adjustAim = (direction: number, isFine: boolean = false) => {
+    if (gameState !== 'idle') return;
+    const step = isFine ? 0.0002 : 0.001;
+    // Use the ref value to ensure synchronization with physics loop
+    const currentAngle = aimStateRef.current.angle;
+    
+    // Safety check for NaN
+    if (isNaN(currentAngle)) {
+      aimStateRef.current.angle = 0;
+      setAimAngle(0);
+      return;
+    }
+
+    const newAngle = currentAngle + (direction * step);
+    
+    // Update both ref and state
+    aimStateRef.current.angle = newAngle;
+    setAimAngle(newAngle);
+    
+    const cueBall = getActiveCueBall();
+    if (cueBall) {
+      // Use current power from ref for consistency
+      setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, aimStateRef.current.power));
+      
+      let displayAngle = (newAngle * 180) / Math.PI;
+      while (displayAngle < 0) displayAngle += 360;
+      while (displayAngle >= 360) displayAngle -= 360;
+      
+      if (isNaN(displayAngle)) displayAngle = 0;
+
+      onAimUpdate?.({ 
+        angle: Number(displayAngle.toFixed(3)), 
+        power: Number(aimStateRef.current.power.toFixed(2)) 
+      });
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1282,8 +1320,70 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const newPower = Math.min(dist / 4, MAX_POWER);
       
       let angleToUse = newAngle;
+      
+      // Magnetic Snapping Logic: Find 5 basic hit points on balls
+      if (!isShiftPressed) { // Only snap if shift is NOT pressed (user wants natural feel)
+        const currentWorld = engineRef.current?.world;
+        if (currentWorld) {
+          const allBalls = Matter.Composite.allBodies(currentWorld).filter(b => b.label === 'ball');
+          let targetBall = null;
+          let minDist = Infinity;
+          
+          // Find ball we are roughly aiming at
+          for (const ball of allBalls) {
+            if (ball.id === cueBall.id) continue;
+            const bDx = ball.position.x - cueBall.position.x;
+            const bDy = ball.position.y - cueBall.position.y;
+            const bAngle = Math.atan2(bDy, bDx);
+            const bDist = Math.sqrt(bDx*bDx + bDy*bDy);
+            
+            // Normalize diff to -PI, PI
+            let aDiff = newAngle - bAngle;
+            while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+            while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+            
+            if (Math.abs(aDiff) < 0.15 && bDist < minDist) {
+              targetBall = ball;
+              minDist = bDist;
+            }
+          }
+          
+          if (targetBall) {
+            const bDx = targetBall.position.x - cueBall.position.x;
+            const bDy = targetBall.position.y - cueBall.position.y;
+            const bAngle = Math.atan2(bDy, bDx);
+            const bDist = Math.sqrt(bDx*bDx + bDy*bDy);
+            const ballRadius = currentBallRadius;
+            
+            // Geometry: Offset for 5 parts
+            // Full (0 offset), Half (offset ballRadius), Thin (offset 2*ballRadius)
+            const offsets = [-2 * ballRadius, -ballRadius, 0, ballRadius, 2 * ballRadius];
+            const snapThreshold = 0.025; // Slightly wider magnetic threshold for better feel
+            
+            for (const offset of offsets) {
+              // angleOffset = asin(offset / bDist)
+              if (bDist <= 0) continue;
+              const ratio = offset / bDist;
+              if (Math.abs(ratio) > 1 || isNaN(ratio)) continue;
+              
+              const angleOffset = Math.asin(ratio);
+              const snapAngle = bAngle + angleOffset;
+              
+              let diff = newAngle - snapAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              
+              if (Math.abs(diff) < snapThreshold) {
+                angleToUse = snapAngle;
+                break; 
+              }
+            }
+          }
+        }
+      }
+
       const currentAngle = aimAngle;
-      const diff = newAngle - currentAngle;
+      const diff = angleToUse - currentAngle;
       const normalizedDiff = Math.atan2(Math.sin(diff), Math.cos(diff));
 
       // Precision mode logic
@@ -1610,6 +1710,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 200 } : {}}
       onPointerDown={isExpanded ? handlePointerDown : undefined}
     >
+      {!isExpanded && gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto hidden md:block">
+            {/* Removed from top for PC to move it to the bottom as requested */}
+        </div>
+      )}
       <div 
         className="flex items-center justify-center overflow-visible shrink-0"
         style={!isExpanded ? { height: displayHeight, width: displayWidth } : { width: displayWidth, height: displayHeight }}
@@ -1918,20 +2023,90 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     {/* Expanded View Controls Container */}
     {isExpanded && (
       <div className="absolute inset-0 z-[200] pointer-events-none overflow-hidden">
+        {/* Top Centered Micro-Aim Menu */}
+        {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto">
+            {!isRotated ? (
+              /* PC/Landscape Detailed Menu */
+              <div className="flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white"
+                        title="Left Aim"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                      </button>
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white"
+                        title="Right Aim"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1 ml-2">
+                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
+                        <Mouse className="w-4 h-4" />
+                        <span>마우스 휠</span>
+                      </kbd>
+                    </div>
+                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
+                      <div className="flex items-center gap-1">
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-sm md:text-base tracking-tight text-white font-medium">미세조정</span>
+                </div>
+                <div className="w-px h-5 bg-white/30" />
+                <div className="flex items-center gap-3 text-sky-400">
+                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
+                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
+                </div>
+              </div>
+            ) : (
+              /* Mobile Simple Menu */
+              <div className="flex items-center gap-4 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
+                <button 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
+                  title="Fine Aim Left"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+            <div className="flex flex-row items-center gap-2">
+              <Target className="w-4 h-4 text-sky-400" />
+              <span className="text-base font-bold whitespace-nowrap">미세조정</span>
+            </div>
+                <button 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
+                  title="Fine Aim Right"
+                >
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+
         {/* 1. PC Layout (Landscape/Desktop) */}
         {!isRotated && (
           <>
-            {/* PC Spin Controller (Right Side Center) */}
-            {onUserSpinChange && (
-              <div 
-                onPointerDown={(e) => e.stopPropagation()}
-                className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all"
-              >
-                <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-75 md:scale-90 origin-right">
-                  <SpinController value={userSpin} onChange={onUserSpinChange} />
-                </div>
+            {/* PC Side View (Right - Spin Control) */}
+            <div 
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all flex flex-col items-center gap-4"
+            >
+              <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-90 md:scale-110 origin-right">
+                <SpinController value={userSpin} onChange={onUserSpinChange} />
               </div>
-            )}
+            </div>
 
             {/* PC Bottom Controls (Centered Power/Shoot) */}
             <div className="absolute left-1/2 -translate-x-1/2 bottom-1 md:bottom-2 w-full max-w-[480px] flex flex-row items-end justify-center gap-3 pointer-events-auto scale-90 md:scale-95 origin-bottom">
@@ -1987,33 +2162,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               </button>
             </div>
 
-            {/* PC Overlay Tips */}
-            {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
-              <div className="absolute top-1 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="flex flex-col items-center gap-1">
-                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
-                        <Mouse className="w-4 h-4" />
-                        <span>마우스 휠</span>
-                      </kbd>
-                    </div>
-                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
-                      <div className="flex items-center gap-1">
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-sm md:text-base tracking-tight text-white">미세조정</span>
-                </div>
-                <div className="w-px h-5 bg-white/30" />
-                <div className="flex items-center gap-3 text-sky-400">
-                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
-                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
-                </div>
-              </div>
-            )}
           </>
         )}
 
@@ -2076,13 +2224,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             </button>
           </div>
         )}
+
+
       </div>
     )}
 
 
       {!isExpanded && (
         <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative">
-          <div className="w-full flex flex-col md:flex-row gap-3 pb-4 pointer-events-auto items-stretch">
+          <div className="w-full flex flex-col md:flex-row gap-3 pb-1 md:pb-4 pointer-events-auto items-stretch">
             {/* Manual Power Control */}
             <div className="panel px-4 py-3 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
               <div className="flex justify-between items-center mb-1.5">
@@ -2114,36 +2264,109 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               />
             </div>
             
-            {/* Mobile-only Spin Control */}
-            <div className="md:hidden panel px-3 py-1 flex items-center justify-center min-w-[80px] bg-black/40 backdrop-blur-md border-white/10 h-[70px]">
-              <p className="text-[9px] uppercase tracking-tight text-[var(--text-secondary)] font-bold mb-1">SIDE</p>
-              {onUserSpinChange && (
-                <div className="scale-[0.55] origin-center -my-3">
-                  <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
+            {/* Mobile/Collapsed Bottom Controls (Side by Side) - Also used for small screens */}
+            {(isRotated || (typeof window !== 'undefined' && window.innerWidth < 1024)) && (
+              <div className="flex flex-col gap-3 w-full pointer-events-auto">
+                {/* 1. Top Row: Micro-Aim and Shoot Button Side by Side */}
+                <div className="flex flex-row gap-2 items-stretch">
+                  {/* Micro-Aim Controls */}
+                  <div className="panel px-3 flex flex-col gap-1 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 min-w-[130px] flex-1 h-[70px] rounded-xl shadow-lg">
+                    <p className="text-[9px] uppercase tracking-wider text-sky-400 font-bold mb-1">미세조정</p>
+                    <div className="flex gap-4">
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                        className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        title="Aim Left"
+                      >
+                        <ArrowLeft className="w-5 h-5" />
+                      </button>
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                        className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        title="Aim Right"
+                      >
+                        <ArrowRight className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Shoot Button */}
+                  <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      soundManager.playClick();
+                      const event = new CustomEvent('app-shoot');
+                      window.dispatchEvent(event);
+                    }}
+                    disabled={gameState !== 'idle' || currentTurn === 'ai'}
+                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-2xl pointer-events-auto border-2 h-[70px] ${
+                      gameState === 'idle' && currentTurn === 'player'
+                        ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.02] active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-white/20'
+                        : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
+                    }`}
+                  >
+                    <Target className="w-6 h-6" />
+                    <span className="text-sm font-black tracking-widest uppercase">SHOOT</span>
+                  </button>
                 </div>
-              )}
-            </div>
-            
-            {/* Shoot Button - Always Visible */}
-            <button
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                soundManager.playClick();
-                const event = new CustomEvent('app-shoot');
-                window.dispatchEvent(event);
-              }}
-              disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`flex-1 md:py-2 md:px-6 rounded-xl font-black transition-all flex flex-col md:flex-row items-center justify-center gap-1 shadow-2xl pointer-events-auto border-2 min-w-[100px] h-[70px] md:h-auto ${
-                gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-white/20'
-                  : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
-              }`}
-            >
-              <Target className="w-5 h-5 md:w-6 md:h-6" />
-              <span className="text-[11px] md:text-sm font-black tracking-tight">SHOOT</span>
-            </button>
+
+                {/* 2. Bottom Row: SIDE (Spin) Control (Moved Below) */}
+                <div className="panel px-3 py-1 flex flex-col items-center justify-center w-full bg-black/80 backdrop-blur-md border border-white/20 h-[100px] rounded-xl shadow-lg relative">
+                  <p className="text-[9px] uppercase tracking-tight text-[var(--text-secondary)] font-bold mb-1">SIDE (Spin)</p>
+                  {onUserSpinChange && (
+                    <div className="scale-[0.8] origin-center -my-2">
+                      <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+          
+          {/* PC Collapsed Micro-Aim Control (Style matched to expanded view image as requested) */}
+          {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+            <div className="hidden md:flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300 mt-3 pointer-events-auto">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white pointer-events-auto"
+                        title="Left Aim"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                      </button>
+                      <button 
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white pointer-events-auto"
+                        title="Right Aim"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1 ml-2">
+                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
+                        <Mouse className="w-4 h-4" />
+                        <span>마우스 휠</span>
+                      </kbd>
+                    </div>
+                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
+                      <div className="flex items-center gap-1">
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-sm md:text-base tracking-tight text-white font-medium">미세조정</span>
+                </div>
+                <div className="w-px h-5 bg-white/30" />
+                <div className="flex items-center gap-3 text-sky-400">
+                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
+                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
+                </div>
+            </div>
+          )}
         </div>
       )}
     </div>

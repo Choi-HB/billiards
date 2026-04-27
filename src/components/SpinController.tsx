@@ -98,17 +98,17 @@ export const SpinController: React.FC<SpinControllerProps> = ({ value, onChange 
       </div>
       
       <div className="flex justify-between w-full px-1">
-         <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold">
+         <span className="text-[12px] text-[var(--accent-neon)] font-mono font-bold">
            X: {Math.round(value.x * 100)}%
          </span>
-         <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold">
+         <span className="text-[12px] text-[var(--accent-neon)] font-mono font-bold">
            Y: {Math.round(value.y * 100)}%
          </span>
       </div>
 
       <button 
         onClick={() => onChange({ x: 0, y: 0 })}
-        className="w-full py-1.5 rounded bg-white/5 border border-white/10 text-[9px] uppercase tracking-widest font-bold hover:bg-white/10 transition-all"
+        className="w-full py-1.5 rounded bg-white/5 border border-white/10 text-[11px] uppercase tracking-widest font-bold hover:bg-white/10 transition-all"
       >
         Reset Center
       </button>
