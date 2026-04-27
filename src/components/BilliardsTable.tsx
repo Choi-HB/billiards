@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { motion, AnimatePresence } from 'motion/react';
-import { Maximize, Minimize, Target } from 'lucide-react';
+import { Maximize, Minimize, Target, Mouse, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { soundManager } from '../lib/sound';
 import { 
   TABLE_WIDTH, 
@@ -119,7 +119,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     let animationFrameId: number;
 
     const updateKeyboardAim = () => {
-      if (gameState !== 'idle') {
+      // Direct access to state via refs for the animation loop
+      if (gameStateRef.current !== 'idle') {
         animationFrameId = requestAnimationFrame(updateKeyboardAim);
         return;
       }
@@ -128,44 +129,35 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         return;
       }
 
-      const left = keysPressed.current.has('ArrowLeft');
-      const right = keysPressed.current.has('ArrowRight');
-      const up = keysPressed.current.has('ArrowUp');
-      const down = keysPressed.current.has('ArrowDown');
+      const left = keysPressed.current.has('ArrowLeft') || keysPressed.current.has('Left');
+      const right = keysPressed.current.has('ArrowRight') || keysPressed.current.has('Right');
       
-      if (left || right || up || down) {
+      if (left || right) {
         const angleStep = isShiftPressed ? 0.0001 : 0.0006; 
-        const powerStep = isShiftPressed ? 0.1 : 0.4;
 
         if (left || right) {
           const direction = left ? -1 : 1;
-          setAimAngle(prev => {
-            const newAngle = prev + (direction * angleStep);
-            const cueBall = getActiveCueBall();
-            if (cueBall) {
-              setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, power));
-              let displayAngle = (newAngle * 180) / Math.PI;
-              while (displayAngle < 0) displayAngle += 360;
-              while (displayAngle >= 360) displayAngle -= 360;
-              const preciseAngle = Number(displayAngle.toFixed(3));
-              if (preciseAngle !== lastReportedAngleRef.current) {
-                onAimUpdate?.({ angle: preciseAngle, power: Number(power.toFixed(2)) });
-                lastReportedAngleRef.current = preciseAngle;
-              }
+          const newAngle = aimStateRef.current.angle + (direction * angleStep);
+          setAimAngle(newAngle);
+          aimStateRef.current.angle = newAngle; // Immediate ref update for next frame continuity
+          
+          const cueBall = getActiveCueBall();
+          if (cueBall) {
+            setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, aimStateRef.current.power));
+            
+            let displayAngle = (newAngle * 180) / Math.PI;
+            while (displayAngle < 0) displayAngle += 360;
+            while (displayAngle >= 360) displayAngle -= 360;
+            const preciseAngle = Number(displayAngle.toFixed(3));
+            
+            if (preciseAngle !== lastReportedAngleRef.current) {
+              onAimUpdate?.({ 
+                angle: preciseAngle, 
+                power: Number(aimStateRef.current.power.toFixed(2)) 
+              });
+              lastReportedAngleRef.current = preciseAngle;
             }
-            return newAngle;
-          });
-        }
-
-        if (up || down) {
-          const direction = up ? 1 : -1;
-          setPower(prev => {
-            const newPower = Math.max(0, Math.min(MAX_POWER, prev + (direction * powerStep)));
-            const cueBall = getActiveCueBall();
-            if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, newPower));
-            onAimUpdate?.({ power: Number(newPower.toFixed(2)) });
-            return newPower;
-          });
+          }
         }
       }
       animationFrameId = requestAnimationFrame(updateKeyboardAim);
@@ -173,24 +165,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
     animationFrameId = requestAnimationFrame(updateKeyboardAim);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [gameState, currentTurn, mode, isShiftPressed, power, aimAngle, onAimUpdate]);
+  }, [mode, currentTurn, isShiftPressed, onAimUpdate]); // Only restart loop if turn/mode/shift changes
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       keysPressed.current.add(e.key);
       if (e.key === 'Shift') setIsShiftPressed(true);
       
-        // Arrow keys for ultra-fine adjustment
-        if (gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch')) {
-          if (e.code === 'Space') {
-            handleShoot();
-            e.preventDefault();
-            return;
-          }
-          if (e.key.startsWith('Arrow')) {
-            e.preventDefault();
-          }
+      // Always prevent default for game controls to avoid browser scrolling/actions
+      if (e.key.startsWith('Arrow') || e.code === 'Space') {
+        e.preventDefault();
+      }
+
+      if (gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch')) {
+        if (e.code === 'Space') {
+          handleShoot();
+          return;
         }
+      }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       keysPressed.current.delete(e.key);
@@ -458,7 +450,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const MAX_PREDICTION_BOUNCES = 7; // Realistic limit for aim line
     
 
-    for (let step = 0; step < 1500; step++) { // ~25s trajectory (longer for curves)
+    for (let step = 0; step < 800; step++) { // Optimized: reduced steps for preview fidelity/performance
         // Reset collision at start of step segment if we want precise hit points
         // But for path recording, we check if one happened since last point
         collisionOccurred = false;
@@ -537,7 +529,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const scaleX = availableWidth / (isPortrait ? fullTableHeight : fullTableWidth);
       const scaleY = availableHeight / (isPortrait ? fullTableWidth : fullTableHeight);
       
-      const multiplier = isPortrait ? 0.75 : 0.82; // More conservative scaling for better UI spacing
+      const multiplier = isPortrait ? 0.72 : 0.78; // Slightly more conservative scaling to prevent UI overlap
       setScale(Math.max(0.1, Math.min(scaleX, scaleY, 2.5) * multiplier));
     } else {
       setIsRotated(false);
@@ -1678,19 +1670,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           <React.Fragment key={`h-${i}`}>
             {/* Top Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
+              className="absolute w-2.5 h-2.5 bg-yellow-300 shadow-[0_0_12px_rgba(253,224,71,0.8)] z-[20] pointer-events-none"
               style={{ 
-                left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, 
-                top: RAIL_WIDTH_VAL / 2 - 4,
+                left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 5, 
+                top: RAIL_WIDTH_VAL / 2 - 5,
                 clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
               }}
             />
             {/* Bottom Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
+              className="absolute w-2.5 h-2.5 bg-yellow-300 shadow-[0_0_12px_rgba(253,224,71,0.8)] z-[20] pointer-events-none"
               style={{ 
-                left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 4, 
-                bottom: RAIL_WIDTH_VAL / 2 - 4,
+                left: RAIL_WIDTH_VAL + (TABLE_WIDTH / 8) * i - 5, 
+                bottom: RAIL_WIDTH_VAL / 2 - 5,
                 clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
               }}
             />
@@ -1701,19 +1693,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           <React.Fragment key={`v-${i}`}>
             {/* Left Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
+              className="absolute w-2.5 h-2.5 bg-yellow-300 shadow-[0_0_12px_rgba(253,224,71,0.8)] z-[20] pointer-events-none"
               style={{ 
-                top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, 
-                left: RAIL_WIDTH_VAL / 2 - 4,
+                top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 5, 
+                left: RAIL_WIDTH_VAL / 2 - 5,
                 clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
               }}
             />
             {/* Right Diamonds */}
             <div 
-              className="absolute w-2 h-2 bg-yellow-100/90 shadow-[0_0_8px_rgba(255,255,255,0.6)] z-[5] pointer-events-none"
+              className="absolute w-2.5 h-2.5 bg-yellow-300 shadow-[0_0_12px_rgba(253,224,71,0.8)] z-[20] pointer-events-none"
               style={{ 
-                top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 4, 
-                right: RAIL_WIDTH_VAL / 2 - 4,
+                top: RAIL_WIDTH_VAL + (TABLE_HEIGHT / 4) * i - 5, 
+                right: RAIL_WIDTH_VAL / 2 - 5,
                 clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
               }}
             />
@@ -1942,7 +1934,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             )}
 
             {/* PC Bottom Controls (Centered Power/Shoot) */}
-            <div className="absolute left-1/2 -translate-x-1/2 bottom-6 md:bottom-10 w-full max-w-[550px] flex flex-row items-end justify-center gap-4 pointer-events-auto">
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-1 md:bottom-2 w-full max-w-[480px] flex flex-row items-end justify-center gap-3 pointer-events-auto scale-90 md:scale-95 origin-bottom">
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
                 className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-1 h-[54px] rounded-xl overflow-hidden items-center"
@@ -1951,13 +1943,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   <span className="text-xl font-bold text-white leading-none tracking-tight">
                     {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
                   </span>
-                  <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold tracking-wider mt-0.5 uppercase">Angle</span>
+                  <span className="text-[12px] text-[var(--accent-neon)] font-mono font-bold tracking-wider mt-1 uppercase">Angle</span>
                 </div>
                 <div className="shrink-0 flex flex-col items-center mx-5">
                   <span className="text-[14px] font-mono text-[var(--accent-neon)] font-bold leading-none">
                     {((power / MAX_POWER) * 100).toFixed(0)}%
                   </span>
-                  <span className="text-[9px] uppercase tracking-tighter text-white/40 font-bold mt-1">Power</span>
+                  <span className="text-[11px] uppercase tracking-tighter text-white/40 font-bold mt-1">Power</span>
                 </div>
                 <input 
                   type="range"
@@ -1997,16 +1989,28 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* PC Overlay Tips */}
             {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
-              <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-black/60 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/10 text-white/90 text-[11px] md:text-sm font-medium shadow-2xl transition-opacity duration-300">
-                <div className="flex items-center gap-2">
-                  <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Wheel</kbd>
-                  <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Arrows</kbd>
-                  <span>Micro-Aim</span>
+              <div className="absolute top-1 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <div className="flex flex-col items-center gap-1">
+                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
+                        <Mouse className="w-4 h-4" />
+                        <span>마우스 휠</span>
+                      </kbd>
+                    </div>
+                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
+                      <div className="flex items-center gap-1">
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
+                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-sm md:text-base tracking-tight text-white">미세조정</span>
                 </div>
-                <div className="w-px h-4 bg-white/20" />
-                <div className="flex items-center gap-2 text-sky-400">
-                  <kbd className="px-2 py-0.5 bg-sky-500/20 rounded text-[9px] border border-sky-500/30">Space</kbd>
-                  <span>Shoot</span>
+                <div className="w-px h-5 bg-white/30" />
+                <div className="flex items-center gap-3 text-sky-400">
+                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
+                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
                 </div>
               </div>
             )}
@@ -2015,7 +2019,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         {/* 2. Mobile Portrait Layout (Bottom Row) */}
         {isRotated && (
-          <div className="absolute inset-x-0 bottom-6 px-4 flex flex-row items-end justify-between scale-[0.85] md:scale-90 origin-bottom pointer-events-none">
+          <div className="absolute inset-x-0 bottom-1.5 px-4 flex flex-row items-end justify-between scale-[0.8] md:scale-90 origin-bottom pointer-events-none">
             {/* Left side: Spin & Power */}
             <div className="flex flex-row items-end gap-3 pointer-events-auto">
               {onUserSpinChange && (
