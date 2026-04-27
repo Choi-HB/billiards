@@ -86,12 +86,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     if (currentPower < 1) return; // Prevent accidental misfires on small taps
 
     setIsStriking(true);
+    setGameState('shooting');
 
     // Delayed physics for animation effect
     setTimeout(() => {
       const velocity = {
-        x: Math.cos(currentAngle) * currentPower * 0.26,
-        y: Math.sin(currentAngle) * currentPower * 0.26
+        x: Math.cos(currentAngle) * currentPower * 0.24,
+        y: Math.sin(currentAngle) * currentPower * 0.24
       };
       
       soundManager.playCueHit(currentPower * 10);
@@ -430,9 +431,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     if (!pCueBall) return [];
 
     // Scale power carefully for prediction
-    // 0.26 * 100 power = 26 max velocity per tick
+    // 0.24 * 100 power = 24 max velocity per tick
     const activePower = customPower !== undefined ? customPower : power;
-    const appliedVelocity = activePower * 0.26;
+    const appliedVelocity = activePower * 0.24;
     
     Matter.Body.setVelocity(pCueBall, {
       x: Math.cos(targetAngle) * appliedVelocity,
@@ -1207,8 +1208,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
-      // Scale: 0.30 multiplier yields ~30px/frame at max power
-      const vMultiplier = 0.30;
+      // Scale: 0.24 multiplier yields ~24px/frame at max power
+      const vMultiplier = 0.24;
       Matter.Body.setVelocity(cueBall, {
         x: (externalForce.x / 0.012) * vMultiplier, 
         y: (externalForce.y / 0.012) * vMultiplier
@@ -1570,8 +1571,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           setIsAiAiming(false);
           setTrajectory([]);
           const velocity = {
-            x: Math.cos(targetAngle) * finalPower * 0.30,
-            y: Math.sin(targetAngle) * finalPower * 0.30
+            x: Math.cos(targetAngle) * finalPower * 0.24,
+            y: Math.sin(targetAngle) * finalPower * 0.24
           };
           let aiSpin = 0;
           if (aiDifficulty === 'advanced') aiSpin = (Math.random() - 0.5) * 0.45; 
@@ -1930,7 +1931,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           <>
             {/* PC Spin Controller (Right Side Center) */}
             {onUserSpinChange && (
-              <div className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all">
+              <div 
+                onPointerDown={(e) => e.stopPropagation()}
+                className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all"
+              >
                 <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-75 md:scale-90 origin-right">
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
@@ -1939,7 +1943,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* PC Bottom Controls (Centered Power/Shoot) */}
             <div className="absolute left-1/2 -translate-x-1/2 bottom-6 md:bottom-10 w-full max-w-[550px] flex flex-row items-end justify-center gap-4 pointer-events-auto">
-              <div className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-1 h-[54px] rounded-xl overflow-hidden items-center">
+              <div 
+                onPointerDown={(e) => e.stopPropagation()}
+                className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-1 h-[54px] rounded-xl overflow-hidden items-center"
+              >
                 <div className="shrink-0 flex flex-col items-end px-5 border-r border-white/10 bg-black/30 h-full justify-center min-w-[90px]">
                   <span className="text-xl font-bold text-white leading-none tracking-tight">
                     {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
@@ -1958,6 +1965,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   max={MAX_POWER}
                   step="0.1"
                   value={power}
+                  onPointerDown={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setPower(val);
@@ -1973,6 +1981,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               </div>
 
               <button
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
                 disabled={gameState !== 'idle' || currentTurn === 'ai'}
                 className={`shrink-0 h-[54px] px-8 rounded-xl font-black transition-all flex items-center justify-center border shadow-2xl ${
@@ -2010,12 +2019,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             {/* Left side: Spin & Power */}
             <div className="flex flex-row items-end gap-3 pointer-events-auto">
               {onUserSpinChange && (
-                <div className="bg-black/60 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/20 scale-[0.6] md:scale-[0.65] origin-bottom-left">
+                <div 
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="bg-black/60 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/20 scale-[0.6] md:scale-[0.65] origin-bottom-left"
+                >
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               )}
               
-              <div className="panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-28 h-[48px] rounded-full px-3">
+              <div 
+                onPointerDown={(e) => e.stopPropagation()}
+                className="panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-28 h-[48px] rounded-full px-3"
+              >
                 <div className="flex flex-col items-center justify-center border-r border-white/10 pr-2 mr-2 w-11 shrink-0">
                   <span className="text-[12px] font-bold text-white leading-none">
                     {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
@@ -2030,6 +2045,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   max={MAX_POWER}
                   step="0.1"
                   value={power}
+                  onPointerDown={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setPower(val);
@@ -2043,6 +2059,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* Right side: Shoot */}
             <button
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
               className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.3)] border ${
