@@ -570,6 +570,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     gameStateRef.current = gameState;
   }, [gameState]);
 
+  // Prevent body scroll when expanded
+  useEffect(() => {
+    if (isExpanded) {
+      const originalStyle = window.getComputedStyle(document.body).overflow;
+      document.body.style.overflow = 'hidden';
+      // Prevent pull-to-refresh and other gestures
+      document.body.style.touchAction = 'none';
+      return () => {
+        document.body.style.overflow = originalStyle;
+        document.body.style.touchAction = 'auto';
+      };
+    }
+  }, [isExpanded]);
+
   // Hook to handle snapping cue stick (both for first shot and after turn passes)
   const prevGameStateRef = useRef(gameState);
   useEffect(() => {
@@ -1581,7 +1595,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 overflow-hidden`
+    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 overflow-hidden touch-none overscroll-none select-none`
     : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
@@ -1908,40 +1922,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         {/* 1. PC Layout (Landscape/Desktop) */}
         {!isRotated && (
           <>
-            {/* Floating Angle & Power Badge (PC Only) */}
-            <div 
-              style={{
-                position: 'absolute',
-                ...(() => {
-                  const cue = getActiveCueBall();
-                  if (!cue) return { top: '20px', left: '50%' };
-                  const pos = cue.position;
-                  
-                  // Simple quadrant logic to avoid covering most balls
-                  const angle = aimAngle;
-                  const dist = 80;
-                  // Try to put it opposite to the aim direction
-                  const badgeAngle = angle + Math.PI; 
-                  
-                  return {
-                    left: `${(pos.x + Math.cos(badgeAngle) * dist) * scale}px`,
-                    top: `${(pos.y + Math.sin(badgeAngle) * dist) * scale}px`,
-                    transform: 'translate(-50%, -50%)'
-                  };
-                })()
-              }}
-              className="pointer-events-none bg-black/60 backdrop-blur-xl px-4 py-2 rounded-xl border border-[var(--accent-neon)]/30 transition-all duration-300 shadow-[0_0_20px_rgba(34,211,238,0.2)] flex flex-col items-center justify-center min-w-[70px] z-50"
-            >
-              <div className="text-[10px] text-white/50 uppercase font-bold tracking-widest mb-0.5">Aim</div>
-              <div className="text-lg font-black text-white leading-none">
-                {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
-              </div>
-              <div className="h-0.5 w-full bg-[var(--accent-neon)]/20 my-1.5" />
-              <div className="text-[9px] text-[var(--accent-neon)] font-mono font-bold">
-                {((power / MAX_POWER) * 100).toFixed(0)}% POWER
-              </div>
-            </div>
-
             {/* PC Spin Controller (Right Side Center) */}
             {onUserSpinChange && (
               <div className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all">
@@ -2020,21 +2000,21 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         {/* 2. Mobile Portrait Layout (Bottom Row) */}
         {isRotated && (
-          <div className="absolute inset-x-0 bottom-4 px-4 flex flex-row items-end justify-between scale-90 origin-bottom pointer-events-none">
+          <div className="absolute inset-x-0 bottom-6 px-4 flex flex-row items-end justify-between scale-[0.85] md:scale-90 origin-bottom pointer-events-none">
             {/* Left side: Spin & Power */}
-            <div className="flex flex-row items-end gap-2 pointer-events-auto">
+            <div className="flex flex-row items-end gap-3 pointer-events-auto">
               {onUserSpinChange && (
-                <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-[0.55] origin-bottom-left">
+                <div className="bg-black/60 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/20 scale-[0.6] md:scale-[0.65] origin-bottom-left">
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               )}
               
-              <div className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-24 h-[44px] rounded-full px-2">
-                <div className="flex flex-col items-center justify-center border-r border-white/10 pr-1.5 mr-1.5 w-10 shrink-0">
-                  <span className="text-[11px] font-bold text-white leading-none">
+              <div className="panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-28 h-[48px] rounded-full px-3">
+                <div className="flex flex-col items-center justify-center border-r border-white/10 pr-2 mr-2 w-11 shrink-0">
+                  <span className="text-[12px] font-bold text-white leading-none">
                     {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
                   </span>
-                  <span className="text-[8px] text-[var(--accent-neon)] font-mono font-bold leading-none mt-0.5">
+                  <span className="text-[9px] text-[var(--accent-neon)] font-mono font-bold leading-none mt-1">
                     {((power / MAX_POWER) * 100).toFixed(0)}%
                   </span>
                 </div>
@@ -2050,7 +2030,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     const cueBall = getActiveCueBall();
                     if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }}
-                  className="flex-1 h-1 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                  className="flex-1 h-1.5 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
             </div>
@@ -2059,11 +2039,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             <button
               onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl border ${
+              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.3)] border ${
                 gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black active:scale-90 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
+                  ? 'bg-gradient-to-br from-[var(--accent-neon)] to-emerald-500 text-black active:scale-90 shadow-[0_0_35px_rgba(34,197,94,0.5)] border-transparent'
                   : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-              } w-[44px] h-[44px] rounded-full p-0`}
+              } w-[54px] h-[54px] rounded-full p-0 border border-white/20 backdrop-blur-xl`}
             >
               <Target className="w-6 h-6" />
             </button>
