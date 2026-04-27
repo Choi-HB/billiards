@@ -562,25 +562,34 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     }
   }, [scorePopup.id, scorePopup.show]);
 
+  // State for initial aim alignment (Break Shot/초구)
+  const [initialAimSet, setInitialAimSet] = useState(false);
+
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
     gameStateRef.current = gameState;
   }, [gameState]);
 
-  // Hook to handle snapping cue stick to closest rail after turn passes back to player
+  // Hook to handle snapping cue stick (both for first shot and after turn passes)
   const prevGameStateRef = useRef(gameState);
   useEffect(() => {
-    if (prevGameStateRef.current !== 'idle' && gameState === 'idle' && currentTurn === 'player') {
+    // Condition 1: Turn just became idle (after a shot)
+    const turnJustBecameIdle = prevGameStateRef.current !== 'idle' && gameState === 'idle' && currentTurn === 'player';
+    
+    // Condition 2: Initial load (first shot/초구)
+    const isInitialLoad = !initialAimSet && gameState === 'idle' && ballsRef.current.length > 0;
+
+    if (turnJustBecameIdle || isInitialLoad) {
       const cueBall = getActiveCueBall();
       if (cueBall && onAimUpdate) {
         const { x, y } = cueBall.position;
         
-        // Default: aim towards the furthest ball (likely the target for break shot in 4ball/3ball)
+        // Find best target for the current game state
         const targets = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
         let defaultAngle = 0;
         
         if (targets.length > 0) {
-          // Find the furthest ball
+          // Rule: Aim at the furthest ball (likely the target for break shot in 4ball/3ball or the pack in 8ball)
           let bestTarget = targets[0];
           let maxDist = 0;
           targets.forEach(t => {
@@ -592,7 +601,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           });
           defaultAngle = Math.atan2(bestTarget.position.y - y, bestTarget.position.x - x);
         } else {
-          // Fallback to rail snapping if no balls or something is wrong
+          // Fallback to rail snapping
           const distLeft = x;
           const distRight = TABLE_WIDTH - x;
           const distTop = y;
@@ -608,13 +617,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         setPower(0);
         const pts = calculateTrajectoryPoints(cueBall, defaultAngle, 0);
         setTrajectory(pts);
+        setInitialAimSet(true);
 
         const displayAngle = Number((((defaultAngle * 180) / Math.PI + 360) % 360).toFixed(2));
         onAimUpdate({ angle: displayAngle, power: 0 });
+        lastReportedAngleRef.current = displayAngle;
       }
     }
     prevGameStateRef.current = gameState;
-  }, [gameState, currentTurn, onAimUpdate]);
+  }, [gameState, currentTurn, onAimUpdate, initialAimSet]);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -1892,89 +1903,68 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     </div>
 
     {/* Expanded View Controls Container */}
-      {isExpanded && (
-        <div className={`absolute z-[200] inset-x-0 bottom-4 px-4 flex flex-row items-end justify-between pointer-events-none ${
-          isRotated ? 'scale-90' : '' 
-        }`}>
-          {/* Left Side Group (Mobile Portrait) or Distributed Positioning (PC) */}
-          <div className={`flex items-end ${isRotated ? 'flex-row gap-2' : ''}`}>
-            {/* Spin Controller */}
-            <div className={`pointer-events-auto ${
-              isRotated ? '' : 'absolute right-4 md:right-8 top-1/2 -translate-y-1/2'
-            }`}>
-              {onUserSpinChange && (
-                <div className={`transform bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 ${
-                  isRotated ? 'scale-[0.55] origin-bottom-left' : 'scale-[0.65] md:scale-75 origin-right'
-                }`}>
-                  <SpinController 
-                    value={userSpin} 
-                    onChange={(val) => { onUserSpinChange(val); }} 
-                  />
-                </div>
-              )}
+    {isExpanded && (
+      <div className="absolute inset-0 z-[200] pointer-events-none overflow-hidden">
+        {/* 1. PC Layout (Landscape/Desktop) */}
+        {!isRotated && (
+          <>
+            {/* Floating Angle & Power Badge (PC Only) */}
+            <div 
+              style={{
+                position: 'absolute',
+                ...(() => {
+                  const cue = getActiveCueBall();
+                  if (!cue) return { top: '20px', left: '50%' };
+                  const pos = cue.position;
+                  
+                  // Simple quadrant logic to avoid covering most balls
+                  const angle = aimAngle;
+                  const dist = 80;
+                  // Try to put it opposite to the aim direction
+                  const badgeAngle = angle + Math.PI; 
+                  
+                  return {
+                    left: `${(pos.x + Math.cos(badgeAngle) * dist) * scale}px`,
+                    top: `${(pos.y + Math.sin(badgeAngle) * dist) * scale}px`,
+                    transform: 'translate(-50%, -50%)'
+                  };
+                })()
+              }}
+              className="pointer-events-none bg-black/60 backdrop-blur-xl px-4 py-2 rounded-xl border border-[var(--accent-neon)]/30 transition-all duration-300 shadow-[0_0_20px_rgba(34,211,238,0.2)] flex flex-col items-center justify-center min-w-[70px] z-50"
+            >
+              <div className="text-[10px] text-white/50 uppercase font-bold tracking-widest mb-0.5">Aim</div>
+              <div className="text-lg font-black text-white leading-none">
+                {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
+              </div>
+              <div className="h-0.5 w-full bg-[var(--accent-neon)]/20 my-1.5" />
+              <div className="text-[9px] text-[var(--accent-neon)] font-mono font-bold">
+                {((power / MAX_POWER) * 100).toFixed(0)}% POWER
+              </div>
             </div>
 
-            {/* Power Slider (Mobile Portrait Only - Grouped with Spin) */}
-            {isRotated && (
-              <div className="pointer-events-auto flex items-end flex-row gap-2 h-[44px]">
-                <div 
-                  className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl shrink-0 flex-row items-center w-24 md:w-28 h-full rounded-full px-2"
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center w-full">
-                    <div className="flex flex-col items-center justify-center border-r border-white/10 pr-1.5 mr-1.5 w-10 shrink-0">
-                      <span className="text-[11px] font-bold text-white leading-none">
-                        {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
-                      </span>
-                      <span className="text-[8px] text-[var(--accent-neon)] font-mono font-bold">
-                        {((power / MAX_POWER) * 100).toFixed(0)}%
-                      </span>
-                    </div>
-                    <input 
-                      type="range"
-                      min="0.1"
-                      max={MAX_POWER}
-                      step="0.1"
-                      value={power}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        setPower(val);
-                        const cueBall = getActiveCueBall();
-                        if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
-                        onAimUpdate?.({
-                          angle: Number((((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)),
-                          power: Number(((val / MAX_POWER) * 100).toFixed(2))
-                        });
-                      }}
-                      className="flex-1 h-1 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
-                    />
-                  </div>
+            {/* PC Spin Controller (Right Side Center) */}
+            {onUserSpinChange && (
+              <div className="absolute right-6 md:right-10 top-1/2 -translate-y-1/2 pointer-events-auto transition-all">
+                <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-75 md:scale-90 origin-right">
+                  <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               </div>
             )}
-          </div>
 
-          {/* PC Layout Center Group: Power Slider & Shoot Button */}
-          {!isRotated && (
-            <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-4 md:bottom-8 w-full max-w-[550px] flex flex-row items-end justify-center gap-4">
-              <div 
-                className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl shrink-0 flex-row items-center w-full flex-1 h-[50px] rounded-xl overflow-hidden"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <div className="shrink-0 flex flex-col items-end px-4 border-r border-white/10 bg-black/30 h-full justify-center min-w-[80px]">
-                  <span className="text-lg font-bold text-white leading-none tracking-tight">
-                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)}°
+            {/* PC Bottom Controls (Centered Power/Shoot) */}
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-6 md:bottom-10 w-full max-w-[550px] flex flex-row items-end justify-center gap-4 pointer-events-auto">
+              <div className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-1 h-[54px] rounded-xl overflow-hidden items-center">
+                <div className="shrink-0 flex flex-col items-end px-5 border-r border-white/10 bg-black/30 h-full justify-center min-w-[90px]">
+                  <span className="text-xl font-bold text-white leading-none tracking-tight">
+                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
                   </span>
-                  <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold tracking-wider mt-0.5 whitespace-nowrap">
-                    AIM ANGLE
-                  </span>
+                  <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold tracking-wider mt-0.5 uppercase">Angle</span>
                 </div>
-                <div className="shrink-0 flex flex-col items-center mx-4">
-                  <span className="text-[13px] font-mono text-[var(--accent-neon)] font-bold leading-none">
-                    {((power / MAX_POWER) * 100).toFixed(1)}%
+                <div className="shrink-0 flex flex-col items-center mx-5">
+                  <span className="text-[14px] font-mono text-[var(--accent-neon)] font-bold leading-none">
+                    {((power / MAX_POWER) * 100).toFixed(0)}%
                   </span>
-                  <span className="text-[9px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold mt-1">POWER</span>
+                  <span className="text-[9px] uppercase tracking-tighter text-white/40 font-bold mt-1">Power</span>
                 </div>
                 <input 
                   type="range"
@@ -1982,7 +1972,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   max={MAX_POWER}
                   step="0.1"
                   value={power}
-                  onPointerDown={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setPower(val);
@@ -1993,69 +1982,96 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       power: Number(((val / MAX_POWER) * 100).toFixed(2))
                     });
                   }}
-                  className="flex-1 h-1.5 mr-4 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                  className="flex-1 h-1.5 mr-6 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
 
               <button
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundManager.playClick();
-                  const event = new CustomEvent('app-shoot');
-                  window.dispatchEvent(event);
-                }}
+                onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
                 disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                className={`shrink-0 font-black transition-all flex items-center justify-center shadow-2xl pointer-events-auto border ${
+                className={`shrink-0 h-[54px] px-8 rounded-xl font-black transition-all flex items-center justify-center border shadow-2xl ${
                   gameState === 'idle' && currentTurn === 'player'
-                    ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
+                    ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_25px_rgba(34,197,94,0.4)] border-transparent'
                     : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-                } px-5 py-0 h-[50px] rounded-xl text-sm tracking-[0.2em] w-auto gap-2`}
+                } text-sm tracking-[0.2em] gap-2`}
               >
                 <Target className="w-5 h-5" />
                 <span>SHOOT</span>
               </button>
             </div>
-          )}
 
-          {/* PC Controls Overlay Tips */}
-          {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && !isRotated && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-6 z-50 bg-black/60 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/10 text-white/90 text-[11px] md:text-sm font-medium shadow-2xl pointer-events-none transition-opacity duration-300">
-               <div className="flex items-center gap-2">
-                 <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Wheel</kbd>
-                 <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Arrows</kbd>
-                 <span>Micro-Aim</span>
-               </div>
-               <div className="w-px h-4 bg-white/20" />
-               <div className="flex items-center gap-2 text-sky-400">
-                 <kbd className="px-2 py-0.5 bg-sky-500/20 rounded text-[9px] border border-sky-500/30">Space</kbd>
-                 <span>Shoot</span>
-               </div>
+            {/* PC Overlay Tips */}
+            {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+              <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-6 bg-black/60 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/10 text-white/90 text-[11px] md:text-sm font-medium shadow-2xl transition-opacity duration-300">
+                <div className="flex items-center gap-2">
+                  <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Wheel</kbd>
+                  <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Arrows</kbd>
+                  <span>Micro-Aim</span>
+                </div>
+                <div className="w-px h-4 bg-white/20" />
+                <div className="flex items-center gap-2 text-sky-400">
+                  <kbd className="px-2 py-0.5 bg-sky-500/20 rounded text-[9px] border border-sky-500/30">Space</kbd>
+                  <span>Shoot</span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* 2. Mobile Portrait Layout (Bottom Row) */}
+        {isRotated && (
+          <div className="absolute inset-x-0 bottom-4 px-4 flex flex-row items-end justify-between scale-90 origin-bottom pointer-events-none">
+            {/* Left side: Spin & Power */}
+            <div className="flex flex-row items-end gap-2 pointer-events-auto">
+              {onUserSpinChange && (
+                <div className="bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 scale-[0.55] origin-bottom-left">
+                  <SpinController value={userSpin} onChange={onUserSpinChange} />
+                </div>
+              )}
+              
+              <div className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-24 h-[44px] rounded-full px-2">
+                <div className="flex flex-col items-center justify-center border-r border-white/10 pr-1.5 mr-1.5 w-10 shrink-0">
+                  <span className="text-[11px] font-bold text-white leading-none">
+                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
+                  </span>
+                  <span className="text-[8px] text-[var(--accent-neon)] font-mono font-bold leading-none mt-0.5">
+                    {((power / MAX_POWER) * 100).toFixed(0)}%
+                  </span>
+                </div>
+                <input 
+                  type="range"
+                  min="0.1"
+                  max={MAX_POWER}
+                  step="0.1"
+                  value={power}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setPower(val);
+                    const cueBall = getActiveCueBall();
+                    if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                  }}
+                  className="flex-1 h-1 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
             </div>
-          )}
 
-          {/* Shoot Button (Mobile Portrait Only - Far Right) */}
-          {isRotated && (
+            {/* Right side: Shoot */}
             <button
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                soundManager.playClick();
-                const event = new CustomEvent('app-shoot');
-                window.dispatchEvent(event);
-              }}
+              onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
               className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl border ${
                 gameState === 'idle' && currentTurn === 'player'
                   ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black active:scale-90 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
                   : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-              } w-[44px] h-[44px] rounded-full p-0 flex-col text-[8px] gap-0`}
+              } w-[44px] h-[44px] rounded-full p-0`}
             >
               <Target className="w-6 h-6" />
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
+    )}
+
 
       {!isExpanded && (
         <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative">
