@@ -70,6 +70,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [trajectory, setTrajectory] = useState<{ x: number, y: number, hitType?: 'wall' | 'ball' }[]>([]);
   const [isStriking, setIsStriking] = useState(false);
   const [isRotated, setIsRotated] = useState(false);
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [isShiftPressed, setIsShiftPressed] = useState(false);
 
   const aimStateRef = useRef({ angle: aimAngle, power: power, userSpin: userSpin });
@@ -555,8 +556,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const fullTableWidth = TABLE_WIDTH + 80; // RAIL_WIDTH_VAL is 40
     const fullTableHeight = TABLE_HEIGHT + 80;
     
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const mobileStatus = window.innerWidth < 1024;
+    setIsMobile(mobileStatus);
+
     if (isExpanded) {
-      const isPortrait = window.innerHeight > window.innerWidth;
       setIsRotated(isPortrait);
       
       const uiBufferX = isPortrait ? 80 : 60; 
@@ -2026,7 +2030,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         {/* Top Centered Micro-Aim Menu */}
         {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto">
-            {!isRotated ? (
+            {(!isRotated && !isMobile) ? (
               /* PC/Landscape Detailed Menu */
               <div className="flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300">
                 <div className="flex items-center gap-4">
@@ -2095,8 +2099,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         )}
 
 
-        {/* 1. PC Layout (Landscape/Desktop) */}
-        {!isRotated && (
+        {/* 1. PC Layout (Landscape/Desktop only) */}
+        {!isRotated && !isMobile && (
           <>
             {/* PC Side View (Right - Spin Control) */}
             <div 
@@ -2165,8 +2169,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           </>
         )}
 
-        {/* 2. Mobile Portrait Layout (Bottom Row) */}
-        {isRotated && (
+        {/* 2. Mobile Layout (Both Portrait and Landscape for mobile) */}
+        {(isRotated || isMobile) && (
           <div className="absolute inset-x-0 bottom-1.5 px-2 flex flex-row items-end justify-between scale-[0.8] md:scale-90 origin-bottom pointer-events-none">
             {/* Left side: Spin & Power (Shifted left) */}
             <div className="flex flex-row items-end gap-3 pointer-events-auto -ml-2">
@@ -2181,7 +2185,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
-                className="panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center w-28 h-[48px] rounded-full px-3"
+                className={`panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center h-[48px] rounded-full px-3 ${!isRotated ? 'w-48' : 'w-28'}`}
               >
                 <div className="flex flex-col items-center justify-center border-r border-white/10 pr-2 mr-2 w-11 shrink-0">
                   <span className="text-[12px] font-bold text-white leading-none">
@@ -2264,33 +2268,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               />
             </div>
             
-            {/* Mobile/Collapsed Bottom Controls (Side by Side) - Also used for small screens */}
-            {(isRotated || (typeof window !== 'undefined' && window.innerWidth < 1024)) && (
-              <div className="flex flex-col gap-3 w-full pointer-events-auto">
-                {/* 1. Top Row: Micro-Aim and Shoot Button Side by Side */}
-                <div className="flex flex-row gap-2 items-stretch">
-                  {/* Micro-Aim Controls */}
-                  <div className="panel px-3 flex flex-col gap-1 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 min-w-[130px] flex-1 h-[70px] rounded-xl shadow-lg">
-                    <p className="text-[9px] uppercase tracking-wider text-sky-400 font-bold mb-1">미세조정</p>
+            {/* Mobile/Collapsed Bottom Controls (New Layout) */}
+            {(isRotated || isMobile) && (
+              <div className="flex flex-row gap-2 w-full pointer-events-auto pb-2 items-stretch">
+                {/* 1. Left Column: SIDE (Spin) Control */}
+                <div className="panel px-2 py-1.5 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[124px] rounded-xl shadow-lg relative overflow-hidden">
+                  <p className="text-[8px] uppercase tracking-widest text-[var(--text-secondary)] font-bold mb-1">SIDE (Spin)</p>
+                  {onUserSpinChange && (
+                    <div className="scale-[0.6] md:scale-[0.7] origin-center -my-5">
+                      <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Right Column: Stacked Micro-Aim and Shoot */}
+                <div className="flex flex-col gap-1.5 flex-1">
+                  {/* Top: Micro-Aim */}
+                  <div className="panel px-2 flex flex-col gap-0.5 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[60px] rounded-xl shadow-lg">
+                    <p className="text-[8px] uppercase tracking-wider text-sky-400 font-bold">미세조정</p>
                     <div className="flex gap-4">
                       <button 
                         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
-                        className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Left"
                       >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="w-4 h-4" />
                       </button>
                       <button 
                         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
-                        className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Right"
                       >
-                        <ArrowRight className="w-5 h-5" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Shoot Button */}
+                  {/* Bottom: Shoot */}
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
@@ -2300,32 +2314,22 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       window.dispatchEvent(event);
                     }}
                     disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-2xl pointer-events-auto border-2 h-[70px] ${
+                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-1.5 shadow-lg pointer-events-auto border-2 ${
                       gameState === 'idle' && currentTurn === 'player'
-                        ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.02] active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-white/20'
+                        ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.01] active:scale-95 shadow-[0_4px_15px_rgba(34,197,94,0.3)] border-white/20'
                         : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
                     }`}
                   >
-                    <Target className="w-6 h-6" />
-                    <span className="text-sm font-black tracking-widest uppercase">SHOOT</span>
+                    <Target className="w-5 h-5" />
+                    <span className="text-[11px] font-black tracking-widest uppercase">SHOOT</span>
                   </button>
-                </div>
-
-                {/* 2. Bottom Row: SIDE (Spin) Control (Moved Below) */}
-                <div className="panel px-3 py-1 flex flex-col items-center justify-center w-full bg-black/80 backdrop-blur-md border border-white/20 h-[100px] rounded-xl shadow-lg relative">
-                  <p className="text-[9px] uppercase tracking-tight text-[var(--text-secondary)] font-bold mb-1">SIDE (Spin)</p>
-                  {onUserSpinChange && (
-                    <div className="scale-[0.8] origin-center -my-2">
-                      <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
-                    </div>
-                  )}
                 </div>
               </div>
             )}
           </div>
           
           {/* PC Collapsed Micro-Aim Control (Style matched to expanded view image as requested) */}
-          {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+          {(gameState === 'idle' && !isMobile && (currentTurn === 'player' || mode !== 'aimatch')) && (
             <div className="hidden md:flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300 mt-3 pointer-events-auto">
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-2">
