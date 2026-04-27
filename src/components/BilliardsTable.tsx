@@ -1276,7 +1276,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       let newAngle;
       if (isRotated) {
-        newAngle = Math.atan2(-dx_screen, dy_screen);
+        // Precise relative mapping for 90deg CW rotation
+        // Table X -> Screen Y, Table Y -> Screen -X
+        // Vt_x = Mouse_s.y - Ball_s.y = -dy_screen
+        // Vt_y = Ball_s.x - Mouse_s.x = dx_screen
+        // angle = atan2(Vt_y, Vt_x) = atan2(dx_screen, -dy_screen)
+        newAngle = Math.atan2(dx_screen, -dy_screen);
       } else {
         newAngle = Math.atan2(dy_screen, dx_screen);
       }
@@ -1610,6 +1615,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses} 
       ref={containerRef}
       style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 200 } : {}}
+      onPointerDown={isExpanded ? handlePointerDown : undefined}
     >
       <div 
         className="flex items-center justify-center overflow-visible shrink-0"
