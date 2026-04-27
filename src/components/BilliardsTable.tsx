@@ -70,6 +70,138 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [trajectory, setTrajectory] = useState<{ x: number, y: number, hitType?: 'wall' | 'ball' }[]>([]);
   const [isStriking, setIsStriking] = useState(false);
   const [isRotated, setIsRotated] = useState(false);
+  const [isShiftPressed, setIsShiftPressed] = useState(false);
+
+  const aimStateRef = useRef({ angle: aimAngle, power: power, userSpin: userSpin });
+  useEffect(() => {
+    aimStateRef.current = { angle: aimAngle, power: power, userSpin: userSpin };
+  }, [aimAngle, power, userSpin]);
+
+  const handleShoot = () => {
+    const cueBall = getActiveCueBall();
+    if (!cueBall || gameStateRef.current !== 'idle') return;
+
+    const { angle: currentAngle, power: currentPower, userSpin: currentSpin } = aimStateRef.current;
+    
+    if (currentPower < 1) return; // Prevent accidental misfires on small taps
+
+    setIsStriking(true);
+
+    // Delayed physics for animation effect
+    setTimeout(() => {
+      const velocity = {
+        x: Math.cos(currentAngle) * currentPower * 0.26,
+        y: Math.sin(currentAngle) * currentPower * 0.26
+      };
+      
+      soundManager.playCueHit(currentPower * 10);
+      Matter.Body.setVelocity(cueBall, velocity);
+      
+      // Apply correct spin using userSpin (Negative for Right English to produce CCW rotation)
+      const sideSpin = currentSpin.x === 0 ? 0 : (-currentSpin.x * 0.4); 
+      Matter.Body.setAngularVelocity(cueBall, sideSpin);
+      (cueBall as any).userSpinY = currentSpin.y;
+      
+      gameStateRef.current = 'moving';
+      setGameState('moving');
+      scoredThisTurnRef.current = false;
+      isFoulThisTurnRef.current = false;
+      setPower(0);
+      setTrajectory([]);
+      setIsStriking(false);
+    }, 150);
+  };
+
+  const keysPressed = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let animationFrameId: number;
+
+    const updateKeyboardAim = () => {
+      if (gameState !== 'idle') {
+        animationFrameId = requestAnimationFrame(updateKeyboardAim);
+        return;
+      }
+      if (currentTurn === 'ai' && mode === 'aimatch') {
+        animationFrameId = requestAnimationFrame(updateKeyboardAim);
+        return;
+      }
+
+      const left = keysPressed.current.has('ArrowLeft');
+      const right = keysPressed.current.has('ArrowRight');
+      const up = keysPressed.current.has('ArrowUp');
+      const down = keysPressed.current.has('ArrowDown');
+      
+      if (left || right || up || down) {
+        const angleStep = isShiftPressed ? 0.0001 : 0.0006; 
+        const powerStep = isShiftPressed ? 0.1 : 0.4;
+
+        if (left || right) {
+          const direction = left ? -1 : 1;
+          setAimAngle(prev => {
+            const newAngle = prev + (direction * angleStep);
+            const cueBall = getActiveCueBall();
+            if (cueBall) {
+              setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, power));
+              let displayAngle = (newAngle * 180) / Math.PI;
+              while (displayAngle < 0) displayAngle += 360;
+              while (displayAngle >= 360) displayAngle -= 360;
+              const preciseAngle = Number(displayAngle.toFixed(3));
+              if (preciseAngle !== lastReportedAngleRef.current) {
+                onAimUpdate?.({ angle: preciseAngle, power: Number(power.toFixed(2)) });
+                lastReportedAngleRef.current = preciseAngle;
+              }
+            }
+            return newAngle;
+          });
+        }
+
+        if (up || down) {
+          const direction = up ? 1 : -1;
+          setPower(prev => {
+            const newPower = Math.max(0, Math.min(MAX_POWER, prev + (direction * powerStep)));
+            const cueBall = getActiveCueBall();
+            if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, newPower));
+            onAimUpdate?.({ power: Number(newPower.toFixed(2)) });
+            return newPower;
+          });
+        }
+      }
+      animationFrameId = requestAnimationFrame(updateKeyboardAim);
+    };
+
+    animationFrameId = requestAnimationFrame(updateKeyboardAim);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [gameState, currentTurn, mode, isShiftPressed, power, aimAngle, onAimUpdate]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      keysPressed.current.add(e.key);
+      if (e.key === 'Shift') setIsShiftPressed(true);
+      
+        // Arrow keys for ultra-fine adjustment
+        if (gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch')) {
+          if (e.code === 'Space') {
+            handleShoot();
+            e.preventDefault();
+            return;
+          }
+          if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+          }
+        }
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      keysPressed.current.delete(e.key);
+      if (e.key === 'Shift') setIsShiftPressed(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [gameState, currentTurn, mode]);
   const [scorePopup, setScorePopup] = useState<{ show: boolean, points: number, id: number, text?: string }>({ show: false, points: 0, id: 0 });
 
   const lastReportedAngleRef = useRef<number | null>(null);
@@ -142,29 +274,37 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   };
 
   const applyCushionSpin = (ball: Matter.Body, nx: number, ny: number, ballRadius: number) => {
-      const spinFriction = 0.05; // English effect on angle (Tuned down to prevent crazy bounces)
-      const naturalEnglish = 0.005; // Cushion giving ball spin
+      const spinFriction = 0.9; // Professional cloth spin transfer
+      const naturalEnglish = 0.015; // Natural spin transfer from tangent velocity
       
-      // 1. English changing bounce angle
-      const v_spin_x = ball.angularVelocity * ballRadius * ny;
-      const v_spin_y = -ball.angularVelocity * ballRadius * nx;
+      // 1. English changing bounce angle (Running English)
+      // v_spin is the peripheral velocity at the contact point that induces "kick"
+      const v_spin_x = -ball.angularVelocity * ballRadius * ny;
+      const v_spin_y = ball.angularVelocity * ballRadius * nx;
       
-      const english_dx = -v_spin_x * spinFriction;
-      const english_dy = -v_spin_y * spinFriction;
-      
-      // 2. Transverse building spin
       const vDotN_current = ball.velocity.x * nx + ball.velocity.y * ny;
+      
+      // Calculate tangential component
       const v_trans_x = ball.velocity.x - vDotN_current * nx;
       const v_trans_y = ball.velocity.y - vDotN_current * ny;
       
-      const torqueDir = (nx * v_trans_y - ny * v_trans_x);
-      const addedSpin = torqueDir * naturalEnglish;
+      const english_dx = v_spin_x * spinFriction;
+      const english_dy = v_spin_y * spinFriction;
+      
+      // Artificial Wide Angle Boost: Forcefully widen the exit angle to match carom play
+      // We boost the tangential velocity (Opening the "V" shape)
+      // And dampen the normal velocity to prevent excess speed gain
+      const angleBoostFact = 1.15; 
+      const normalDampen = 0.7; 
       
       Matter.Body.setVelocity(ball, {
-          x: ball.velocity.x + english_dx,
-          y: ball.velocity.y + english_dy
+          x: v_trans_x * angleBoostFact + (vDotN_current * nx * normalDampen) + english_dx * 2.5,
+          y: v_trans_y * angleBoostFact + (vDotN_current * ny * normalDampen) + english_dy * 2.5
       });
-      Matter.Body.setAngularVelocity(ball, ball.angularVelocity + addedSpin);
+      // Decay angular velocity slightly on cushion impact
+      const torqueDir = (nx * v_trans_y - ny * v_trans_x);
+      const addedSpin = torqueDir * naturalEnglish;
+      Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.85 + addedSpin);
   };
 
   const calculateTrajectoryPoints = (cueBall: Matter.Body, targetAngle: number, customPower?: number) => {
@@ -176,42 +316,70 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const pEngine = Matter.Engine.create({
       gravity: { x: 0, y: 0 },
       enableSleeping: false,
-      positionIterations: 20, 
-      velocityIterations: 20  
+      positionIterations: 24, // Matches main engine
+      velocityIterations: 24 // Matches main engine
     });
+
+    // Sync global Matter.js resolver settings (affects all engines)
+    (Matter.Resolver as any)._restingThresh = 0.001;
+    (Matter.Resolver as any)._restingThreshTangent = 0.001;
+
+    // Track prediction state
+    let collisionOccurred = false;
+    let collisionType: 'wall' | 'ball' | undefined = undefined;
+    let virtualTime = 0;
 
     Matter.Events.on(pEngine, 'collisionStart', (event) => {
       event.pairs.forEach(pair => {
          const { bodyA, bodyB } = pair;
-         if (bodyA.label.startsWith('wall') || bodyB.label.startsWith('wall')) {
-             const ball = bodyA.label.startsWith('wall') ? bodyB : bodyA;
-             const wall = bodyA.label.startsWith('wall') ? bodyA : bodyB;
-             let side = '';
-             if (wall.label === 'wall-top') side = 'top';
-             else if (wall.label === 'wall-bottom') side = 'bottom';
-             else if (wall.label === 'wall-left') side = 'left';
-             else if (wall.label === 'wall-right') side = 'right';
+         const isCue = bodyA.label === pCueBall?.label || bodyB.label === pCueBall?.label;
+         
+         if (isCue) {
+            collisionOccurred = true;
+            const other = bodyA.label === pCueBall?.label ? bodyB : bodyA;
+            collisionType = other.label.startsWith('wall') ? 'wall' : 'ball';
+            
+            // --- 1. Cushion Physics ---
+            if (collisionType === 'wall') {
+                // Debounce cushion hits in prediction (200ms virtual time)
+                const cue = pCueBall!;
+                if ((cue as any)._lastCushionHit && virtualTime - (cue as any)._lastCushionHit < 200 && (cue as any)._lastCushionLabel === other.label) {
+                    return;
+                }
+                (cue as any)._lastCushionHit = virtualTime;
+                (cue as any)._lastCushionLabel = other.label;
 
-             if (side) {
-                 const minBounceIn = 0.45;
-                 let nx = 0, ny = 0;
-                 if (side === 'left') nx = 1;
-                 else if (side === 'right') nx = -1;
-                 else if (side === 'top') ny = 1;
-                 else if (side === 'bottom') ny = -1;
-
-                 const vDotN = ball.velocity.x * nx + ball.velocity.y * ny;
-                 if (vDotN < 0 && vDotN > -minBounceIn) {
-                     const diff = -minBounceIn - vDotN;
-                     Matter.Body.setVelocity(ball, {
-                         x: ball.velocity.x + nx * diff,
-                         y: ball.velocity.y + ny * diff
-                     });
-                 }
-                 
-                 // Apply english spin effects
-                 applyCushionSpin(ball, nx, ny, ball.circleRadius || CAROM_BALL_RADIUS);
-             }
+                const side = other.label.split('-')[1];
+                let nx = 0, ny = 0;
+                if (side === 'top') ny = 1;
+                else if (side === 'bottom') ny = -1;
+                else if (side === 'left') nx = 1;
+                else if (side === 'right') nx = -1;
+                
+                if (nx !== 0 || ny !== 0) {
+                    applyCushionSpin(pCueBall!, nx, ny, br);
+                }
+            } 
+            // --- 2. Ball-Ball Physics ---
+            else {
+                const cue = pCueBall!;
+                const otherBall = other;
+                const spinY = (cue as any).userSpinY || 0;
+                const collisionVector = Matter.Vector.sub(otherBall.position, cue.position);
+                const normal = Matter.Vector.normalise(collisionVector);
+                
+                // Follow/Draw
+                if (Math.abs(spinY) > 0.1) {
+                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, spinY * 0.0035));
+                }
+                
+                // Side spin Throw
+                if (Math.abs(cue.angularVelocity) > 0.1) {
+                  const tangent = { x: -normal.y, y: normal.x };
+                  const throwMagnitude = cue.angularVelocity * 0.0008; 
+                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(tangent, throwMagnitude));
+                }
+            }
          }
       });
     });
@@ -221,10 +389,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       restitution: WALL_BOUNCE, 
       friction: 0.0, 
       frictionStatic: 0.0, 
-      slop: 0.01,
+      slop: 0.001, // Matches main engine
       render: { visible: false }
     };
-    const wallThickness = 100;
+    const wallThickness = 120;
     const pWalls = [
       Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-top' }),
       Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-bottom' }),
@@ -232,23 +400,25 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       Matter.Bodies.rectangle(TABLE_WIDTH + wallThickness / 2, TABLE_HEIGHT / 2, wallThickness, TABLE_HEIGHT + wallThickness * 2, { ...wallOptions, label: 'wall-right' })
     ];
 
-    const balls = ballsRef.current;
     const pBalls: Matter.Body[] = [];
     let pCueBall: Matter.Body | null = null;
     
-    for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
-        if ((b.render as any).visible === false) continue; // Skip pocketed or hidden balls
+    for (let i = 0; i < ballsRef.current.length; i++) {
+        const b = ballsRef.current[i];
+        if ((b.render as any).visible === false) continue;
         
         const pB = Matter.Bodies.circle(b.position.x, b.position.y, b.circleRadius || currentBallRadius, {
-            restitution: b.restitution,
-            friction: b.friction,
-            frictionStatic: b.frictionStatic,
-            frictionAir: b.frictionAir,
-            slop: b.slop,
+            restitution: BALL_RESTITUTION,
+            friction: 0.0,
+            frictionStatic: 0.0,
+            frictionAir: b.frictionAir, // Use actual ball friction air
+            slop: 0.001, // Matched with main engine
             label: b.label,
             angle: b.angle
         });
+        // Sync velocities for moving balls (though usually they are stationary during aim)
+        Matter.Body.setVelocity(pB, { x: b.velocity.x, y: b.velocity.y });
+        Matter.Body.setAngularVelocity(pB, b.angularVelocity);
         pBalls.push(pB);
         if (b.label === cueBall.label) {
             pCueBall = pB;
@@ -259,18 +429,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     
     if (!pCueBall) return [];
 
-    const activePower = customPower !== undefined ? customPower : Math.max(power, MAX_POWER * 0.5);
-    const appliedVelocity = activePower * 0.38;
+    // Scale power carefully for prediction
+    // 0.26 * 100 power = 26 max velocity per tick
+    const activePower = customPower !== undefined ? customPower : power;
+    const appliedVelocity = activePower * 0.26;
     
     Matter.Body.setVelocity(pCueBall, {
       x: Math.cos(targetAngle) * appliedVelocity,
       y: Math.sin(targetAngle) * appliedVelocity
     });
 
-    const sideSpin = userSpin.x === 0 ? 0 : (userSpin.x * 0.35);
-    // Vertical spin (draw/follow) does not naturally affect angular velocity, but rather
-    // we can simulate its effect by slightly adjusting the linear momentum or english off cushions.
-    // For now, we store y spin inside the ball if we need it later.
+    const sideSpin = userSpin.x === 0 ? 0 : (-userSpin.x * 0.4); 
     Matter.Body.setAngularVelocity(pCueBall, sideSpin);
     (pCueBall as any).userSpinY = userSpin.y;
 
@@ -280,34 +449,70 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     
     let lastVx = pCueBall.velocity.x;
     let lastVy = pCueBall.velocity.y;
+    const br = currentBallRadius;
     
-    // 350 ticks at 16.66ms ≈ 5.8 seconds of simulation
-    const timeStep = 16.66;
-    for (let step = 0; step < 350; step++) {
+    // Fixed timestep for trajectory alignment
+    const timeStep = 16.666;
+    let bounceCount = 0;
+    const MAX_PREDICTION_BOUNCES = 7; // Realistic limit for aim line
+    
+
+    for (let step = 0; step < 1500; step++) { // ~25s trajectory (longer for curves)
+        // Reset collision at start of step segment if we want precise hit points
+        // But for path recording, we check if one happened since last point
+        collisionOccurred = false;
+        
+        // 1. Apply Curve (Swerve) simulation (Matches main loop order)
+        pBalls.forEach(ball => {
+            if (Math.abs(ball.angularVelocity) > 0.01) {
+                const v = ball.velocity;
+                const speed = Math.hypot(v.x, v.y);
+                const baseCurve = 0.0000005; 
+                const speedModifier = Math.max(0.2, 1 - (speed / 15));
+                const curveFactor = baseCurve * speedModifier;
+
+                Matter.Body.applyForce(ball, ball.position, {
+                    x: -v.y * ball.angularVelocity * curveFactor,
+                    y: v.x * ball.angularVelocity * curveFactor
+                });
+            }
+            // 2. Decay angular velocity (Matches main loop order)
+            if (Math.abs(ball.angularVelocity) > 0.0001) {
+                Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.97); 
+            }
+        });
+
+        // 3. Update Engine
         Matter.Engine.update(pEngine, timeStep);
+        virtualTime += timeStep;
         
         const speed = Math.hypot(pCueBall.velocity.x, pCueBall.velocity.y);
-        if (speed < 0.1) {
+        
+        // Stop if ball is virtually stopped
+        if (speed < 0.05) { 
             pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
             break;
         }
 
-        // We register a point if velocity changes sharply (bounce/collision)
-        const dvx = pCueBall.velocity.x - lastVx;
-        const dvy = pCueBall.velocity.y - lastVy;
-        if (Math.hypot(dvx, dvy) > Math.min(speed * 0.5, 2)) {
-             const hitType = (pCueBall.position.x < 110 || pCueBall.position.x > TABLE_WIDTH - 110 || pCueBall.position.y < 110 || pCueBall.position.y > TABLE_HEIGHT - 110) ? 'wall' : 'ball';
-             pts.push({ x: pCueBall.position.x, y: pCueBall.position.y, hitType }); 
+        // Record point if collision occurred OR every step for maximum curve fidelity
+        // Using every step instead of modulo prevents the "broken" line look on sharp curves
+        if (collisionOccurred) {
+             pts.push({ 
+                x: pCueBall.position.x, 
+                y: pCueBall.position.y, 
+                hitType: collisionType 
+             }); 
+             
+             if (collisionType === 'wall') {
+                 bounceCount++;
+                 if (bounceCount > MAX_PREDICTION_BOUNCES) break;
+             }
+        } else {
+            pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
         }
-        
-        lastVx = pCueBall.velocity.x;
-        lastVy = pCueBall.velocity.y;
     }
     
-    if (pts.length < 2 || Math.hypot(pts[pts.length-1].x - pCueBall.position.x, pts[pts.length-1].y - pCueBall.position.y) > 2) {
-       pts.push({ x: pCueBall.position.x, y: pCueBall.position.y });
-    }
-
+    // Cleanup logic
     return pts;
   };
 
@@ -323,21 +528,22 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const isPortrait = window.innerHeight > window.innerWidth;
       setIsRotated(isPortrait);
       
-      // Account for absolute position controls to leave space
-      const uiBufferX = isPortrait ? 60 : 40; 
-      const uiBufferY = isPortrait ? 40 : 40; 
-      const availableWidth = window.innerWidth - uiBufferX;
-      const availableHeight = window.innerHeight - uiBufferY;
+      const uiBufferX = isPortrait ? 80 : 60; 
+      const uiBufferY = isPortrait ? 60 : 60; 
+      const availableWidth = Math.max(200, window.innerWidth - uiBufferX);
+      const availableHeight = Math.max(200, window.innerHeight - uiBufferY);
       
       const scaleX = availableWidth / (isPortrait ? fullTableHeight : fullTableWidth);
       const scaleY = availableHeight / (isPortrait ? fullTableWidth : fullTableHeight);
       
-      const multiplier = isPortrait ? 0.88 : 0.95;
-      setScale(Math.min(scaleX, scaleY, 2.0) * multiplier);
+      const multiplier = isPortrait ? 0.75 : 0.82; // More conservative scaling for better UI spacing
+      setScale(Math.max(0.1, Math.min(scaleX, scaleY, 2.5) * multiplier));
     } else {
       setIsRotated(false);
-      const containerWidth = containerRef.current.offsetWidth;
-      setScale(Math.min(containerWidth / fullTableWidth, 1));
+      const containerWidth = containerRef.current?.offsetWidth || window.innerWidth;
+      // Also more conservative on mobile portrait non-expanded
+      const multiplier = window.innerWidth < 768 ? 0.85 : 1;
+      setScale(Math.max(0.1, Math.min((containerWidth - 40) / fullTableWidth, 1) * multiplier));
     }
   };
 
@@ -368,19 +574,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const cueBall = getActiveCueBall();
       if (cueBall && onAimUpdate) {
         const { x, y } = cueBall.position;
-        const distLeft = x;
-        const distRight = TABLE_WIDTH - x;
-        const distTop = y;
-        const distBottom = TABLE_HEIGHT - y;
-        const minDist = Math.min(distLeft, distRight, distTop, distBottom);
+        
+        // Default: aim towards the furthest ball (likely the target for break shot in 4ball/3ball)
+        const targets = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
+        let defaultAngle = 0;
+        
+        if (targets.length > 0) {
+          // Find the furthest ball
+          let bestTarget = targets[0];
+          let maxDist = 0;
+          targets.forEach(t => {
+            const d = Math.hypot(t.position.x - x, t.position.y - y);
+            if (d > maxDist) {
+              maxDist = d;
+              bestTarget = t;
+            }
+          });
+          defaultAngle = Math.atan2(bestTarget.position.y - y, bestTarget.position.x - x);
+        } else {
+          // Fallback to rail snapping if no balls or something is wrong
+          const distLeft = x;
+          const distRight = TABLE_WIDTH - x;
+          const distTop = y;
+          const distBottom = TABLE_HEIGHT - y;
+          const minDist = Math.min(distLeft, distRight, distTop, distBottom);
+          if (minDist === distLeft) defaultAngle = 0;
+          else if (minDist === distRight) defaultAngle = Math.PI;
+          else if (minDist === distTop) defaultAngle = Math.PI / 2;
+          else if (minDist === distBottom) defaultAngle = -Math.PI / 2;
+        }
 
-        let newAngle = 0;
-        if (minDist === distLeft) newAngle = 0;
-        else if (minDist === distRight) newAngle = Math.PI;
-        else if (minDist === distTop) newAngle = Math.PI / 2;
-        else if (minDist === distBottom) newAngle = -Math.PI / 2;
+        setAimAngle(defaultAngle);
+        setPower(0);
+        const pts = calculateTrajectoryPoints(cueBall, defaultAngle, 0);
+        setTrajectory(pts);
 
-        onAimUpdate({ angle: newAngle, power: 0 }); // Provide safe default angle (facing away from closest rail)
+        const displayAngle = Number((((defaultAngle * 180) / Math.PI + 360) % 360).toFixed(2));
+        onAimUpdate({ angle: displayAngle, power: 0 });
       }
     }
     prevGameStateRef.current = gameState;
@@ -391,9 +621,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
     const engine = Matter.Engine.create({
       gravity: { x: 0, y: 0 },
-      enableSleeping: false, // Must be false or balls ignore manual velocity application from rest
-      positionIterations: 20, 
-      velocityIterations: 20  
+      enableSleeping: false, 
+      positionIterations: 24, 
+      velocityIterations: 24  
     });
     engineRef.current = engine;
     
@@ -429,11 +659,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // Balls
     const balls: Matter.Body[] = [];
     const config = GAME_CONFIGS[gameType];
-    const ballFriction = 0.01; // Further reduced for "gliding" feel
+    const ballFriction = 0.01; 
     const ballRestitution = BALL_RESTITUTION; 
     
-    // Low air friction to keep momentum longer
-    const engineFriction = FRICTION * 0.8; 
+    // Air friction for carom "heated slate" effect - Professional fast cloth
+    const engineFriction = gameType === '8ball' ? FRICTION : FRICTION * 0.65;
 
     if (gameType === '8ball') {
       // Cue ball
@@ -547,21 +777,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           else if (wall.label === 'wall-right') side = 'right';
 
           if (side) {
-              const minBounceIn = 0.45;
               let nx = 0, ny = 0;
               if (side === 'left') nx = 1;
               else if (side === 'right') nx = -1;
               else if (side === 'top') ny = 1;
               else if (side === 'bottom') ny = -1;
-
-              const vDotN = ball.velocity.x * nx + ball.velocity.y * ny;
-              if (vDotN < 0 && vDotN > -minBounceIn) {
-                  const diff = -minBounceIn - vDotN;
-                  Matter.Body.setVelocity(ball, {
-                      x: ball.velocity.x + nx * diff,
-                      y: ball.velocity.y + ny * diff
-                  });
-              }
               
               // Apply english spin effects
               applyCushionSpin(ball, nx, ny, currentBallRadius);
@@ -591,8 +811,31 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           return; // Skip standard ball collision logic for walls
         }
 
-        // --- 2. BALL COLLISION (Scoring & sound) ---
+        // --- 2. BALL COLLISION (Scoring & sound & follow/draw spin) ---
         soundManager.playCollision(combinedVelocity);
+
+        // Apply follow/draw effect based on userSpinY
+        if (bodyA.label.includes('ball') && bodyB.label.includes('ball')) {
+          const cue = bodyA.label === activeCueLabel ? bodyA : (bodyB.label === activeCueLabel ? bodyB : null);
+          if (cue) {
+            const other = cue === bodyA ? bodyB : bodyA;
+            const spinY = (cue as any).userSpinY || 0;
+            const collisionVector = Matter.Vector.sub(other.position, cue.position);
+            const normal = Matter.Vector.normalise(collisionVector);
+            
+            // 1. Follow/Draw (Multiplier 0.0035 matches prediction)
+            if (Math.abs(spinY) > 0.1) {
+              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, spinY * 0.0035));
+            }
+            
+            // 2. Side spin Throw (Horizontal)
+            if (Math.abs(cue.angularVelocity) > 0.1) {
+              const tangent = { x: -normal.y, y: normal.x };
+              const throwMagnitude = cue.angularVelocity * 0.0008; 
+              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(tangent, throwMagnitude));
+            }
+          }
+        }
 
         if (gameType === '8ball') return;
         
@@ -614,16 +857,48 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const run = (time: number) => {
       if (!engineRef.current || !canvasRef.current || !isLoopActive) return;
       
-      const deltaTime = lastTimeRef.current !== null ? time - lastTimeRef.current : 16.67;
-      lastTimeRef.current = time;
+      if (lastTimeRef.current === null) {
+          lastTimeRef.current = time;
+      }
+      
+      let deltaTime = time - lastTimeRef.current;
 
       // Cap elapsed time to prevent physics blowup from hidden tabs
-      const clampedDelta = Math.min(deltaTime, 33.33);
+      if (deltaTime > 100) {
+          deltaTime = 16.666;
+          lastTimeRef.current = time - 16.666;
+      }
 
       try {
-        // Use a fixed delta for physics to ensure trajectory prediction matches reality
-        // across different monitor refresh rates.
-        Matter.Engine.update(engine, 16.66); 
+        const timeStep = 16.666;
+
+        while (deltaTime >= timeStep) {
+          // Apply Magnus Effect (Curve) if ball has angular velocity
+          balls.forEach(ball => {
+            if (Math.abs(ball.angularVelocity) > 0.01) {
+              const v = ball.velocity;
+              const speed = Math.hypot(v.x, v.y);
+              // Curve factor should be much smaller and decrease at higher speeds
+              // In Carom, side spin curve is subtler than follow/draw curve
+              const baseCurve = 0.0000005; 
+              const speedModifier = Math.max(0.2, 1 - (speed / 15));
+              const curveFactor = baseCurve * speedModifier;
+
+              Matter.Body.applyForce(ball, ball.position, {
+                x: -v.y * ball.angularVelocity * curveFactor,
+                y: v.x * ball.angularVelocity * curveFactor
+              });
+            }
+            // Decay angular velocity continuously to prevent infinite spin
+            if (Math.abs(ball.angularVelocity) > 0.0001) {
+              Matter.Body.setAngularVelocity(ball, ball.angularVelocity * 0.97);
+            }
+          });
+
+          Matter.Engine.update(engine, timeStep); 
+          deltaTime -= timeStep;
+          lastTimeRef.current += timeStep;
+        }
       } catch (e) {
         console.error("Matter.js Engine crashed! Recovering...", e);
       }
@@ -879,6 +1154,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     return () => {
       isLoopActive = false;
       cancelAnimationFrame(animId);
+      Matter.Events.off(engine, 'collisionStart');
       
       if (engineRef.current) {
         Matter.Composite.clear(engineRef.current.world, false);
@@ -888,14 +1164,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       }
       ballsRef.current = [];
       lastTimeRef.current = null;
-    };
-    // --- CLEANUP ---
-    return () => {
-      isLoopActive = false;
-      Matter.Events.off(engine, 'collisionStart');
-      Matter.Engine.clear(engine);
-      Matter.World.clear(engine.world, false);
-      if (engineRef.current === engine) engineRef.current = null;
     };
   }, [gameType, mode]); // Removed resetKey which is handled by component key prop
 
@@ -914,8 +1182,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Use setVelocity for instantaneous shot - more reliable across platforms
       // Direct velocity scaling for better feel and reliability
-      // Scale: power 100 -> velocity 100.0 px/frame (Balanced carom feel)
-      const vMultiplier = 1.0;
+      // Scale: 0.30 multiplier yields ~30px/frame at max power
+      const vMultiplier = 0.30;
       Matter.Body.setVelocity(cueBall, {
         x: (externalForce.x / 0.012) * vMultiplier, 
         y: (externalForce.y / 0.012) * vMultiplier
@@ -944,7 +1212,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const pts = calculateTrajectoryPoints(cueBall, aimAngle, power);
       setTrajectory(pts);
     }
-  }, [userSpin, gameState]);
+  }, [userSpin, gameState, aimAngle, power]);
 
   // Handle pointer events for aiming
   useEffect(() => {
@@ -976,36 +1244,56 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const dx_screen = cueBallScreenX - e.clientX;
       const dy_screen = cueBallScreenY - e.clientY;
       
+      // distance check for stability
+      const distSq = dx_screen * dx_screen + dy_screen * dy_screen;
+      const dist = Math.sqrt(distSq) / scale;
+      if (dist < 10) return; // Tiny deadzone
+
       let newAngle;
       if (isRotated) {
-        // Table X axis is Screen Y (+dy)
-        // Table Y axis is Screen -X (-dx)
-        // atan2(target_y, target_x)
         newAngle = Math.atan2(-dx_screen, dy_screen);
       } else {
         newAngle = Math.atan2(dy_screen, dx_screen);
       }
       
-      const newPower = Math.min(Math.hypot(dx_screen, dy_screen) / (4 * scale), MAX_POWER);
+      const newPower = Math.min(dist / 4, MAX_POWER);
       
-      setAimAngle(newAngle);
+      let angleToUse = newAngle;
+      const currentAngle = aimAngle;
+      const diff = newAngle - currentAngle;
+      const normalizedDiff = Math.atan2(Math.sin(diff), Math.cos(diff));
+
+      // Precision mode logic
+      if (isShiftPressed) {
+        // High Precision Mode: Relative rotation based on mouse delta
+        // The further the mouse, the more movement is required for the same angle change
+        const sensitivity = Math.max(0.005, 0.02 * (150 / dist));
+        angleToUse = currentAngle + normalizedDiff * sensitivity; 
+      } else {
+        // Direct Mode: Follow the mouse exactly for intuition
+        // We use a high damping to prevent jitter while maintaining responsiveness
+        angleToUse = currentAngle + normalizedDiff * 0.95; 
+      }
+
+      setAimAngle(angleToUse);
       setPower(newPower);
 
-      const pts = calculateTrajectoryPoints(cueBall, newAngle, newPower);
+      const pts = calculateTrajectoryPoints(cueBall, angleToUse, newPower);
       setTrajectory(pts);
 
-      let displayAngle = (newAngle * 180) / Math.PI;
+      let displayAngle = (angleToUse * 180) / Math.PI;
       while (displayAngle < 0) displayAngle += 360;
       while (displayAngle >= 360) displayAngle -= 360;
 
       const now = Date.now();
-      if (now - lastAimUpdateRef.current > 32) { 
-        const roundedAngle = Math.round(displayAngle);
+      if (now - lastAimUpdateRef.current > 16) { 
+        // Use 3 decimal places for smoother interpolation and finer control increments
+        const preciseAngle = Number(displayAngle.toFixed(3));
         onAimUpdate?.({
-          angle: roundedAngle,
-          power: Math.round((newPower / MAX_POWER) * 100)
+          angle: preciseAngle,
+          power: Number(newPower.toFixed(2))
         });
-        lastReportedAngleRef.current = roundedAngle;
+        lastReportedAngleRef.current = preciseAngle;
         lastAimUpdateRef.current = now;
       }
     };
@@ -1025,13 +1313,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         while (displayAngle < 0) displayAngle += 360;
         while (displayAngle >= 360) displayAngle -= 360;
 
-        const roundedAngle = Math.round(displayAngle);
+        const preciseAngle = Number(displayAngle.toFixed(3));
         onAimUpdate?.({
-          angle: roundedAngle,
-          power: Math.round((finalPower / MAX_POWER) * 100)
+          angle: preciseAngle,
+          power: Number(finalPower.toFixed(2))
         });
-        lastReportedAngleRef.current = roundedAngle;
+        lastReportedAngleRef.current = preciseAngle;
       }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (gameState !== 'idle') return;
+      if (currentTurn === 'ai' && mode === 'aimatch') return;
+      
+      const cueBall = getActiveCueBall();
+      if (!cueBall) return;
+
+      // Prevent page scroll when aiming
+      e.preventDefault();
+      
+      const sensitivity = e.shiftKey ? 0.0001 : 0.0004;
+      const delta = e.deltaY > 0 ? 1 : -1;
+      
+      setAimAngle(prev => {
+        const newAngle = prev + (delta * sensitivity);
+        const pts = calculateTrajectoryPoints(cueBall, newAngle, power);
+        setTrajectory(pts);
+        
+        let displayAngle = (newAngle * 180) / Math.PI;
+        while (displayAngle < 0) displayAngle += 360;
+        while (displayAngle >= 360) displayAngle -= 360;
+        const preciseAngle = Number(displayAngle.toFixed(3));
+        
+        onAimUpdate?.({
+          angle: preciseAngle,
+          power: Number(power.toFixed(2))
+        });
+        lastReportedAngleRef.current = preciseAngle;
+        return newAngle;
+      });
     };
 
     if (isDragging) {
@@ -1046,10 +1366,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         setTrajectory(pts);
       }
     }
+    
+    window.addEventListener('wheel', handleWheel, { passive: false });
 
     return () => {
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
+      window.removeEventListener('wheel', handleWheel);
     };
   }, [isDragging, onAimUpdate, isRotated, scale, gameType]);
 
@@ -1058,52 +1381,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     setIsDragging(true);
   };
 
-  // Sync ref with current state for the shooting logic to ensure we always use the freshest values
-  const aimStateRef = useRef({ angle: aimAngle, power: power, userSpin: userSpin });
-  useEffect(() => {
-    aimStateRef.current = { angle: aimAngle, power: power, userSpin: userSpin };
-  }, [aimAngle, power, userSpin]);
-
   // Unified SHOOT listener using refs for zero-lag and perfect state consistency
   useEffect(() => {
-    const handleShoot = () => {
-      const cueBall = getActiveCueBall();
-      if (!cueBall || gameStateRef.current !== 'idle') return;
-
-      const { angle: currentAngle, power: currentPower, userSpin: currentSpin } = aimStateRef.current;
-      
-      if (currentPower < 1) return; // Prevent accidental misfires on small taps
-
-      setIsStriking(true);
-
-      // Delayed physics for animation effect
-      setTimeout(() => {
-        const velocity = {
-          x: Math.cos(currentAngle) * currentPower * 0.38,
-          y: Math.sin(currentAngle) * currentPower * 0.38
-        };
-        
-        soundManager.playCueHit(currentPower * 10);
-        Matter.Body.setVelocity(cueBall, velocity);
-        
-        // Apply correct spin using userSpin
-        const sideSpin = currentSpin.x === 0 ? 0 : (currentSpin.x * 0.35);
-        Matter.Body.setAngularVelocity(cueBall, sideSpin);
-        (cueBall as any).userSpinY = currentSpin.y;
-        
-        gameStateRef.current = 'moving';
-        setGameState('moving');
-        scoredThisTurnRef.current = false;
-        isFoulThisTurnRef.current = false;
-        setPower(0);
-        setTrajectory([]);
-        setIsStriking(false);
-      }, 150);
-    };
-
     window.addEventListener('app-shoot', handleShoot);
     return () => window.removeEventListener('app-shoot', handleShoot);
-  }, []); // Re-attached only on mount, uses refs for latest data
+  }, []); // Uses the handleShoot defined above
 
   const isAiThinkingRef = useRef(false);
 
@@ -1258,8 +1540,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           setIsAiAiming(false);
           setTrajectory([]);
           const velocity = {
-            x: Math.cos(targetAngle) * finalPower * 0.38,
-            y: Math.sin(targetAngle) * finalPower * 0.38
+            x: Math.cos(targetAngle) * finalPower * 0.30,
+            y: Math.sin(targetAngle) * finalPower * 0.30
           };
           let aiSpin = 0;
           if (aiDifficulty === 'advanced') aiSpin = (Math.random() - 0.5) * 0.45; 
@@ -1288,7 +1570,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 overflow-hidden ${isRotated ? 'pr-[60px]' : ''}`
+    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 overflow-hidden`
     : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
@@ -1302,7 +1584,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     <div 
       className={wrapperClasses} 
       ref={containerRef}
-      style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 120 } : {}}
+      style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 200 } : {}}
     >
       <div 
         className="flex items-center justify-center overflow-visible shrink-0"
@@ -1553,97 +1835,101 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               )}
 
               {/* Trajectory Path */}
-              {trajectory.slice(0, -1).map((p, i) => {
-                const p2 = trajectory[i + 1];
-                const opacity = Math.max(0.1, 0.8 - (i * 0.15));
-                const color = currentTurn === 'ai' ? `rgba(239, 68, 68, ${opacity})` : `rgba(224, 242, 254, ${opacity})`;
-                const marker = i === trajectory.length - 2 ? (currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)") : undefined;
+              {(() => {
+                if (trajectory.length < 2) return null;
+                let solidPath = "M " + trajectory[0].x + "," + trajectory[0].y;
+                let dashedPath = "";
+                let hasHit = false;
 
+                for (let i = 1; i < trajectory.length; i++) {
+                  const p = trajectory[i];
+                  const prev = trajectory[i-1];
+                  if (!hasHit) {
+                    solidPath += " L " + p.x + "," + p.y;
+                    if (prev.hitType) {
+                      hasHit = true;
+                      dashedPath = "M " + p.x + "," + p.y;
+                    }
+                  } else {
+                    dashedPath += " L " + p.x + "," + p.y;
+                  }
+                }
+
+                const color = currentTurn === 'ai' ? '#ef4444' : '#e0f2fe';
+                
                 return (
-                  <line
-                    key={i}
-                    x1={p.x}
-                    y1={p.y}
-                    x2={p2.x}
-                    y2={p2.y}
-                    stroke={color}
-                    strokeWidth={i === 0 ? 3 : 2}
-                    strokeDasharray={i === 0 ? "none" : "5,3"}
-                    markerEnd={marker}
-                  />
+                  <g>
+                    <path 
+                      d={solidPath} 
+                      stroke={color} 
+                      strokeWidth="3.5" 
+                      fill="none" 
+                      strokeLinecap="round" 
+                      strokeLinejoin="round"
+                    />
+                    {dashedPath && (
+                      <path 
+                        d={dashedPath} 
+                        stroke={color} 
+                        strokeWidth="2.5" 
+                        fill="none" 
+                        strokeDasharray="6,4" 
+                        strokeLinecap="round" 
+                        strokeLinejoin="round" 
+                        opacity="0.8"
+                        markerEnd={currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)"}
+                      />
+                    )}
+                  </g>
                 );
-              })}
+              })()}
 
-              {/* Angle/Power Badge */}
-              {mode !== 'aimatch' && (
-                <g transform={`translate(${getActiveCueBall()!.position.x}, ${getActiveCueBall()!.position.y - 65})`}>
-                  <rect x="-45" y="-24" width="90" height="48" rx="8" fill="rgba(15, 23, 42, 0.92)" stroke="rgba(34, 197, 94, 0.5)" strokeWidth="2" />
-                  <text textAnchor="middle" fill="white" fontSize="14" fontWeight="black" className="font-mono" x="0" y="-4">
-                    {Math.round(((aimAngle * 180) / Math.PI + 360) % 360)}.0°
-                  </text>
-                  <text textAnchor="middle" fill="#22c55e" fontSize="12" fontWeight="black" className="font-mono" x="0" y="14">
-                    POW: {Math.round((power / MAX_POWER) * 100)}%
-                  </text>
-                </g>
-              )}
+              {/* Angle display moved to fixed bottom bar */}
             </svg>
           )}
-        </div> {/* Outer Wooden Table Frame */}
+        </div> {/* Aim UI Overlay - closes 1513 */}
       </div>
+    </div>
 
-      {/* Expanded View Controls */}
+    {/* Expanded View Controls Container */}
       {isExpanded && (
-        <div className={`absolute z-[200] pointer-events-none ${
-          isRotated 
-            ? 'right-2 md:right-4 top-1/2 -translate-y-1/2 flex flex-col items-center gap-2' // Grouped in middle for mobile
-            : 'inset-0 w-full h-full' // Full screen for PC absolute positioning
+        <div className={`absolute z-[200] inset-x-0 bottom-4 px-4 flex flex-row items-end justify-between pointer-events-none ${
+          isRotated ? 'scale-90' : '' 
         }`}>
-          {/* Spin Controller (3-point side on PC / Top of group on Mobile) */}
-          {onUserSpinChange && (
-            <div 
-              className={`pointer-events-auto ${
-                isRotated 
-                  ? 'mb-1' // Mobile: just top item in flex flow
-                  : 'absolute right-4 md:right-8 top-1/2 -translate-y-1/2' // PC: 3 o'clock / Right side
-              }`}
-            >
-              <div className={`transform bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 ${
-                isRotated ? 'scale-[0.55] origin-center' : 'scale-[0.65] md:scale-75 origin-right'
-              }`}>
-                <SpinController 
-                  value={userSpin} 
-                  onChange={(val) => { onUserSpinChange(val); }} 
-                />
-              </div>
+          {/* Left Side Group (Mobile Portrait) or Distributed Positioning (PC) */}
+          <div className={`flex items-end ${isRotated ? 'flex-row gap-2' : ''}`}>
+            {/* Spin Controller */}
+            <div className={`pointer-events-auto ${
+              isRotated ? '' : 'absolute right-4 md:right-8 top-1/2 -translate-y-1/2'
+            }`}>
+              {onUserSpinChange && (
+                <div className={`transform bg-black/40 rounded-full p-2 backdrop-blur-md shadow-2xl border border-white/10 ${
+                  isRotated ? 'scale-[0.55] origin-bottom-left' : 'scale-[0.65] md:scale-75 origin-right'
+                }`}>
+                  <SpinController 
+                    value={userSpin} 
+                    onChange={(val) => { onUserSpinChange(val); }} 
+                  />
+                </div>
+              )}
             </div>
-          )}
 
-          {/* Power Slider & Shoot Button (7-point side on PC / Bottom of group on Mobile) */}
-          <div 
-            className={`pointer-events-auto flex ${
-              isRotated 
-                ? 'flex-col items-center gap-2 w-12' // Mobile (Vertical stack)
-                : 'absolute left-4 md:left-8 bottom-4 md:bottom-8 w-[calc(100%-160px)] max-w-[350px] flex-row items-end gap-3' // PC (7 o'clock / Bottom-Left)
-            }`}
-          >
-            {/* Manual Power Slider */}
-            <div 
-              className={`panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl ${
-                isRotated 
-                  ? 'flex-col items-center py-4 px-2 h-[160px] w-full rounded-[20px]'
-                  : 'flex-row items-center w-full flex-1 py-2 px-4 h-[50px]'
-              }`}
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              {isRotated ? (
-                // Vertical slider layout (Mobile)
-                <>
-                  <div className="shrink-0 flex flex-col items-center mb-2">
-                    <span className="text-[12px] font-mono text-[var(--accent-neon)] font-bold leading-none">
-                      {Math.round((power / MAX_POWER) * 100)}%
-                    </span>
-                  </div>
-                  <div className="relative flex-1 w-full flex justify-center items-center">
+            {/* Power Slider (Mobile Portrait Only - Grouped with Spin) */}
+            {isRotated && (
+              <div className="pointer-events-auto flex items-end flex-row gap-2 h-[44px]">
+                <div 
+                  className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl shrink-0 flex-row items-center w-24 md:w-28 h-full rounded-full px-2"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center w-full">
+                    <div className="flex flex-col items-center justify-center border-r border-white/10 pr-1.5 mr-1.5 w-10 shrink-0">
+                      <span className="text-[11px] font-bold text-white leading-none">
+                        {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
+                      </span>
+                      <span className="text-[8px] text-[var(--accent-neon)] font-mono font-bold">
+                        {((power / MAX_POWER) * 100).toFixed(0)}%
+                      </span>
+                    </div>
                     <input 
                       type="range"
                       min="0.1"
@@ -1655,56 +1941,101 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                         const val = parseFloat(e.target.value);
                         setPower(val);
                         const cueBall = getActiveCueBall();
-                        if (cueBall) {
-                          setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
-                        }
+                        if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                         onAimUpdate?.({
-                          angle: Math.round(((aimAngle * 180) / Math.PI + 360) % 360),
-                          power: Math.round((val / MAX_POWER) * 100)
+                          angle: Number((((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)),
+                          power: Number(((val / MAX_POWER) * 100).toFixed(2))
                         });
                       }}
-                      className="absolute w-[100px] h-2 origin-center -rotate-90 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                      className="flex-1 h-1 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
                     />
                   </div>
-                  <div className="shrink-0 mt-2">
-                    <span className="text-[8px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold">PWR</span>
-                  </div>
-                </>
-              ) : (
-                // Horizontal slider layout (PC)
-                <>
-                  <div className="shrink-0 flex flex-col mr-3">
-                    <span className="text-[9px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold">POWER</span>
-                    <span className="text-[13px] font-mono text-[var(--accent-neon)] font-bold leading-none">
-                      {Math.round((power / MAX_POWER) * 100)}%
-                    </span>
-                  </div>
-                  <input 
-                    type="range"
-                    min="0.1"
-                    max={MAX_POWER}
-                    step="0.1"
-                    value={power}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      setPower(val);
-                      const cueBall = getActiveCueBall();
-                      if (cueBall) {
-                        setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
-                      }
-                      onAimUpdate?.({
-                        angle: Math.round(((aimAngle * 180) / Math.PI + 360) % 360),
-                        power: Math.round((val / MAX_POWER) * 100)
-                      });
-                    }}
-                    className="flex-1 accent-[var(--accent-neon)] h-2 bg-white/10 rounded-lg appearance-none cursor-pointer"
-                  />
-                </>
-              )}
-            </div>
+                </div>
+              </div>
+            )}
+          </div>
 
-            {/* Shoot Button */}
+          {/* PC Layout Center Group: Power Slider & Shoot Button */}
+          {!isRotated && (
+            <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-4 md:bottom-8 w-full max-w-[550px] flex flex-row items-end justify-center gap-4">
+              <div 
+                className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl shrink-0 flex-row items-center w-full flex-1 h-[50px] rounded-xl overflow-hidden"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <div className="shrink-0 flex flex-col items-end px-4 border-r border-white/10 bg-black/30 h-full justify-center min-w-[80px]">
+                  <span className="text-lg font-bold text-white leading-none tracking-tight">
+                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)}°
+                  </span>
+                  <span className="text-[10px] text-[var(--accent-neon)] font-mono font-bold tracking-wider mt-0.5 whitespace-nowrap">
+                    AIM ANGLE
+                  </span>
+                </div>
+                <div className="shrink-0 flex flex-col items-center mx-4">
+                  <span className="text-[13px] font-mono text-[var(--accent-neon)] font-bold leading-none">
+                    {((power / MAX_POWER) * 100).toFixed(1)}%
+                  </span>
+                  <span className="text-[9px] uppercase tracking-tighter text-[var(--text-secondary)] font-bold mt-1">POWER</span>
+                </div>
+                <input 
+                  type="range"
+                  min="0.1"
+                  max={MAX_POWER}
+                  step="0.1"
+                  value={power}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setPower(val);
+                    const cueBall = getActiveCueBall();
+                    if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                    onAimUpdate?.({
+                      angle: Number((((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)),
+                      power: Number(((val / MAX_POWER) * 100).toFixed(2))
+                    });
+                  }}
+                  className="flex-1 h-1.5 mr-4 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundManager.playClick();
+                  const event = new CustomEvent('app-shoot');
+                  window.dispatchEvent(event);
+                }}
+                disabled={gameState !== 'idle' || currentTurn === 'ai'}
+                className={`shrink-0 font-black transition-all flex items-center justify-center shadow-2xl pointer-events-auto border ${
+                  gameState === 'idle' && currentTurn === 'player'
+                    ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
+                    : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
+                } px-5 py-0 h-[50px] rounded-xl text-sm tracking-[0.2em] w-auto gap-2`}
+              >
+                <Target className="w-5 h-5" />
+                <span>SHOOT</span>
+              </button>
+            </div>
+          )}
+
+          {/* PC Controls Overlay Tips */}
+          {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && !isRotated && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-6 z-50 bg-black/60 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/10 text-white/90 text-[11px] md:text-sm font-medium shadow-2xl pointer-events-none transition-opacity duration-300">
+               <div className="flex items-center gap-2">
+                 <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Wheel</kbd>
+                 <kbd className="px-2 py-0.5 bg-white/20 rounded text-[9px]">Arrows</kbd>
+                 <span>Micro-Aim</span>
+               </div>
+               <div className="w-px h-4 bg-white/20" />
+               <div className="flex items-center gap-2 text-sky-400">
+                 <kbd className="px-2 py-0.5 bg-sky-500/20 rounded text-[9px] border border-sky-500/30">Space</kbd>
+                 <span>Shoot</span>
+               </div>
+            </div>
+          )}
+
+          {/* Shoot Button (Mobile Portrait Only - Far Right) */}
+          {isRotated && (
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
@@ -1714,33 +2045,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 window.dispatchEvent(event);
               }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`shrink-0 font-black transition-all flex items-center justify-center shadow-2xl pointer-events-auto border ${
+              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl border ${
                 gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
-                  : 'bg-white/5 text-white/5 cursor-not-allowed border-white/5'
-              } ${
-                isRotated
-                  ? 'w-12 h-12 rounded-full flex-col gap-0.5 text-[7px] tracking-wider' // Circular for mobile vertical stack
-                  : 'px-5 py-0 h-[50px] rounded-xl flex-row gap-2 text-sm tracking-[0.2em] w-auto' // Wide button for PC
-              }`}
+                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black active:scale-90 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
+                  : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
+              } w-[44px] h-[44px] rounded-full p-0 flex-col text-[8px] gap-0`}
             >
-              <Target className={isRotated ? "w-4 h-4 mx-auto" : "w-5 h-5"} />
-              <span>SHOOT</span>
+              <Target className="w-6 h-6" />
             </button>
-          </div>
+          )}
         </div>
       )}
-    </div>
 
       {!isExpanded && (
-        <div className="mt-8 flex flex-col items-center w-full max-w-2xl px-4 md:pb-0 mb-4">
-          <div className="w-full grid grid-cols-[1fr_auto] md:flex gap-4 pb-2 touch-pan-y">
-            {/* Manual Power Control - Full width on top for mobile */}
-            <div className="col-span-2 md:col-span-1 panel px-6 py-4 flex-1">
-              <div className="flex justify-between mb-2">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold">Power</p>
-                <p className="text-[10px] font-mono text-[var(--accent-neon)] font-bold">
-                  {Math.round((power / MAX_POWER) * 100)}%
+        <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative">
+          <div className="w-full flex flex-col md:flex-row gap-3 pb-4 pointer-events-auto items-stretch">
+            {/* Manual Power Control */}
+            <div className="panel px-4 py-3 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
+              <div className="flex justify-between items-center mb-1.5">
+                <p className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)] font-bold">Power</p>
+                <p className="text-[12px] font-mono text-[var(--accent-neon)] font-bold">
+                  {((power / MAX_POWER) * 100).toFixed(1)}%
                 </p>
               </div>
               <input 
@@ -1758,44 +2083,43 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }
                   onAimUpdate?.({
-                    angle: Math.round(((aimAngle * 180) / Math.PI + 360) % 360),
-                    power: Math.round((val / MAX_POWER) * 100)
+                    angle: Number((((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)),
+                    power: Number(((val / MAX_POWER) * 100).toFixed(2))
                   });
                 }}
-                className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+                className="w-full accent-[var(--accent-neon)] h-2 bg-white/10 rounded-lg appearance-none cursor-pointer"
               />
             </div>
             
-            {/* Spin Controller for normal view (Mobile only) */}
-            <div className="md:hidden panel px-4 py-2 flex flex-col items-center justify-center min-w-[100px]">
-              <p className="text-[9px] uppercase tracking-[0.2em] text-[var(--text-secondary)] font-bold mb-1">SIDE</p>
+            {/* Mobile-only Spin Control */}
+            <div className="md:hidden panel px-3 py-1 flex items-center justify-center min-w-[80px] bg-black/40 backdrop-blur-md border-white/10 h-[70px]">
+              <p className="text-[9px] uppercase tracking-tight text-[var(--text-secondary)] font-bold mb-1">SIDE</p>
               {onUserSpinChange && (
-                <div className="scale-[0.55] origin-center -my-5">
+                <div className="scale-[0.55] origin-center -my-3">
                   <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
                 </div>
               )}
             </div>
             
-            <div className="flex shrink-0 panel p-2 items-center justify-center h-full min-h-[64px] min-w-[100px]">
-              <button
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundManager.playClick();
-                  const event = new CustomEvent('app-shoot');
-                  window.dispatchEvent(event);
-                }}
-                disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                className={`w-full min-w-[70px] h-full md:w-auto md:h-full md:py-3 md:px-6 rounded-xl font-black transition-all flex flex-col md:flex-row items-center justify-center gap-1 shadow-xl pointer-events-auto border ${
-                  gameState === 'idle' && currentTurn === 'player'
-                    ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-transparent'
-                    : 'bg-white/5 text-white/5 cursor-not-allowed border-white/5'
-                }`}
-              >
-                <Target className="w-5 h-5 md:w-6 md:h-6" />
-                <span className="text-[9px] md:text-sm tracking-wider md:tracking-[0.2em]">SHOOT</span>
-              </button>
-            </div>
+            {/* Shoot Button - Always Visible */}
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                soundManager.playClick();
+                const event = new CustomEvent('app-shoot');
+                window.dispatchEvent(event);
+              }}
+              disabled={gameState !== 'idle' || currentTurn === 'ai'}
+              className={`flex-1 md:py-2 md:px-6 rounded-xl font-black transition-all flex flex-col md:flex-row items-center justify-center gap-1 shadow-2xl pointer-events-auto border-2 min-w-[100px] h-[70px] md:h-auto ${
+                gameState === 'idle' && currentTurn === 'player'
+                  ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_20px_rgba(34,197,94,0.4)] border-white/20'
+                  : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
+              }`}
+            >
+              <Target className="w-5 h-5 md:w-6 md:h-6" />
+              <span className="text-[11px] md:text-sm font-black tracking-tight">SHOOT</span>
+            </button>
           </div>
         </div>
       )}

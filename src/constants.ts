@@ -3,9 +3,9 @@ export const TABLE_HEIGHT = 350;
 export const POCKET_BALL_RADIUS = 10;
 export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
-export const FRICTION = 0.012; // Controlled rolling distance
-export const WALL_BOUNCE = 0.88; // Professional table standard
-export const BALL_RESTITUTION = 0.88; 
+export const FRICTION = 0.01; // Professional carom cloth damping
+export const WALL_BOUNCE = 0.75; // Natural cushion damping
+export const BALL_RESTITUTION = 0.88; // Reduced to 0.88 per user request to prevent "flying" balls
 export const MAX_POWER = 100;
 
 export const BALL_COLORS = [
@@ -44,17 +44,17 @@ export const GAME_CONFIGS = {
   },
   '3ball': {
     balls: [
-      { x: 175, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
-      { x: 525, y: TABLE_HEIGHT / 2 - 40, color: '#ffff00', label: 'ball-yellow' },
-      { x: 525, y: TABLE_HEIGHT / 2 + 40, color: '#ff0000', label: 'ball-red' },
+      { x: 175, y: TABLE_HEIGHT / 2 + 90, color: '#ffffff', label: 'cue-ball' },
+      { x: 175, y: TABLE_HEIGHT / 2, color: '#ffff00', label: 'ball-yellow' },
+      { x: 525, y: TABLE_HEIGHT / 2, color: '#ff0000', label: 'ball-red' },
     ]
   },
   '4ball': {
     balls: [
-      { x: 175, y: TABLE_HEIGHT / 2, color: '#ffffff', label: 'cue-ball' },
-      { x: 175, y: TABLE_HEIGHT / 2 + 30, color: '#ff0000', label: 'ball-red-1' },
+      { x: 175, y: TABLE_HEIGHT / 2 + 43.75, color: '#ffffff', label: 'cue-ball' },
+      { x: 175, y: TABLE_HEIGHT / 2, color: '#ff0000', label: 'ball-red-1' },
       { x: 525, y: TABLE_HEIGHT / 2, color: '#ff0000', label: 'ball-red-2' },
-      { x: 525, y: 60, color: '#ffff00', label: 'ball-yellow' },
+      { x: 612.5, y: TABLE_HEIGHT / 2, color: '#ffff00', label: 'ball-yellow' },
     ]
   }
 };

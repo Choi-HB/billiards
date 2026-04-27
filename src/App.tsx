@@ -192,6 +192,7 @@ export default function App() {
     setManualAimAngle(0);
     setAimData({ angle: 0, power: 0 });
     setResetKey(prev => prev + 1);
+    setIsExpanded(false);
   }, []);
 
   // AI Match Logic: End Match
@@ -228,80 +229,89 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-x-hidden overflow-y-auto">
       {/* Header */}
-      <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full">
-        <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
-          CUEMASTER
-        </h1>
-        
-        <div className="flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
-          <NavItem 
-            icon={<LayoutDashboard className="w-4 h-4" />}
-            label="HOME" 
-            active={mode === 'dashboard'} 
-            onClick={() => setMode('dashboard')} 
-          />
-          <NavItem 
-            icon={<Target className="w-4 h-4" />}
-            label="실전 연습" 
-            active={mode === 'practice'} 
-            onClick={() => setMode('practice')} 
-          />
-          <NavItem 
-            icon={<Trophy className="w-4 h-4" />}
-            label="AI 매치" 
-            active={mode === 'aimatch'} 
-            onClick={() => setMode('aimatch')} 
-          />
-          <NavItem 
-            icon={<BookOpen className="w-4 h-4" />}
-            label="이론 학습" 
-            active={mode === 'theory'} 
-            onClick={() => setMode('theory')} 
-          />
-        </div>
-
-        <div className="hidden md:flex shrink-0 items-center gap-4 ml-4">
-          <div className="flex items-center gap-2 bg-[#2a2e33] px-3 py-1.5 rounded-full border border-white/5">
-            <button 
-              onClick={handleMuteToggle} 
-              className="text-[var(--text-secondary)] hover:text-white transition-colors outline-none"
-              title={isMuted ? "소리 켜기" : "소리 끄기"}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-            <input 
-              type="range" 
-              min="0" 
-              max="1" 
-              step="0.05"
-              value={volume}
-              onChange={(e) => {
-                setVolume(parseFloat(e.target.value));
-                if (isMuted) handleMuteToggle(); // unmute if dragged
-              }}
-              className="w-20 accent-[var(--accent-neon)] h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+      {!isExpanded && (
+        <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full shrink-0">
+          <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
+            CUEMASTER
+          </h1>
+          
+          <div className="flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
+            <NavItem 
+              icon={<LayoutDashboard className="w-4 h-4" />}
+              label="HOME" 
+              active={mode === 'dashboard'} 
+              onClick={() => setMode('dashboard')} 
+            />
+            <NavItem 
+              icon={<Target className="w-4 h-4" />}
+              label="실전 연습" 
+              active={mode === 'practice'} 
+              onClick={() => setMode('practice')} 
+            />
+            <NavItem 
+              icon={<Trophy className="w-4 h-4" />}
+              label="AI 매치" 
+              active={mode === 'aimatch'} 
+              onClick={() => setMode('aimatch')} 
+            />
+            <NavItem 
+              icon={<BookOpen className="w-4 h-4" />}
+              label="이론 학습" 
+              active={mode === 'theory'} 
+              onClick={() => setMode('theory')} 
             />
           </div>
-          
-          <div className="flex items-center gap-2 text-xs font-bold">
-            <div className={`w-2 h-2 ${mode === 'dashboard' ? 'bg-blue-400 shadow-[0_0_8px_#60a5fa]' : 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]'} rounded-full`} />
-            {mode === 'dashboard' ? 'SYSTEM READY' : 'AI ACTIVE'}
-          </div>
-        </div>
-      </header>
 
-      {/* Main Content */}
-      {mode === 'dashboard' ? (
-        <main className="flex-1 flex flex-col items-center justify-center p-4 lg:p-8 relative overflow-hidden">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none overflow-hidden opacity-20">
-             <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite]" style={{ top: '20%' }} />
-             <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_1.5s]" style={{ top: '50%' }} />
-             <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_3s]" style={{ top: '80%' }} />
-             <div className="absolute left-[30%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
-             <div className="absolute left-[70%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+          <div className="hidden md:flex shrink-0 items-center gap-4 ml-4">
+            <div className="flex items-center gap-2 bg-[#2a2e33] px-3 py-1.5 rounded-full border border-white/5">
+              <button 
+                onClick={handleMuteToggle} 
+                className="text-[var(--text-secondary)] hover:text-white transition-colors outline-none"
+                title={isMuted ? "소리 켜기" : "소리 끄기"}
+              >
+                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+              <input 
+                type="range" 
+                min="0" 
+                max="1" 
+                step="0.05"
+                value={volume}
+                onChange={(e) => {
+                  setVolume(parseFloat(e.target.value));
+                  if (isMuted) handleMuteToggle(); // unmute if dragged
+                }}
+                className="w-20 accent-[var(--accent-neon)] h-1 bg-white/10 rounded-lg appearance-none cursor-pointer"
+              />
+            </div>
+            
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <div className={`w-2 h-2 ${mode === 'dashboard' ? 'bg-blue-400 shadow-[0_0_8px_#60a5fa]' : 'bg-[var(--accent-neon)] shadow-[0_0_8px_var(--accent-neon)]'} rounded-full`} />
+              {mode === 'dashboard' ? 'SYSTEM READY' : 'AI ACTIVE'}
+            </div>
           </div>
+        </header>
+      )}
 
-          <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10">
+      {/* Main Content Wrapper with Switch Animation */}
+      <AnimatePresence mode="wait">
+        {mode === 'dashboard' ? (
+          <motion.main 
+            key="dashboard"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex-1 flex flex-col items-center justify-center p-4 lg:p-8 relative overflow-hidden"
+          >
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none overflow-hidden opacity-20">
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite]" style={{ top: '20%' }} />
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_1.5s]" style={{ top: '50%' }} />
+               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_3s]" style={{ top: '80%' }} />
+               <div className="absolute left-[30%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+               <div className="absolute left-[70%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+            </div>
+
+            <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10">
             <div className="flex flex-col gap-6">
               <motion.div
                 initial={{ opacity: 0, x: -50 }}
@@ -373,9 +383,15 @@ export default function App() {
               </div>
             </motion.div>
           </div>
-        </main>
+        </motion.main>
       ) : (
-        <main className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${mode === 'theory' ? 'items-center justify-center' : (isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]')} gap-4 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}>
+        <motion.main 
+          key="game-section"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${mode === 'theory' ? 'items-center justify-center' : (isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]')} gap-4 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}
+        >
           
           {/* Top Game Navigation Bar (Mobile) - Order 0 */}
           {mode !== 'theory' && (
@@ -480,7 +496,7 @@ export default function App() {
                       </h4>
                       <ul className="text-[10px] md:text-[11px] text-[var(--text-secondary)] space-y-2">
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요.
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">Shift</kbd>로 세밀 조절)
                         </li>
                         <li className="flex items-center gap-2">
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
@@ -509,7 +525,7 @@ export default function App() {
                       </h4>
                       <ul className="text-[10px] text-[var(--text-secondary)] space-y-2">
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요.
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">Shift</kbd>로 세밀 조절)
                         </li>
                         <li className="flex items-center gap-2">
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 공의 회전을 줍니다.
@@ -526,12 +542,10 @@ export default function App() {
                     <div className="bg-white/5 p-4 rounded-lg border border-white/10">
                       <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
                         <Target className="w-4 h-4 text-yellow-400" />
-                        오늘의 목표
+                        전문가 팁: 4구 초구
                       </h4>
                       <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
-                        {gameType === '8ball' && "포켓볼: 목적구를 넣으면 1점씩 올라갑니다. 점수를 7점 모은 뒤 검은색 8번 공을 넣으면 승리하며, 그 전에 8번 공을 넣으면 패배(파울)로 처리됩니다."}
-                        {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
-                        {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
+                        4구 초구는 먼 적구를 얇게 맞혀 상면-우면-하면 쿠션을 태우는 '파이브 앤 하프' 시스템을 활용하세요. 상단 회전과 부드러운 타격이 핵심입니다.
                       </p>
                     </div>
                   </div>
@@ -541,7 +555,7 @@ export default function App() {
           )}
 
           {/* Center: Table - Order 1 on Mobile */}
-          <div className={`flex flex-col items-center justify-start pt-0 lg:pt-0 order-1 ${mode === 'theory' ? 'lg:col-span-3 w-full' : (isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2')} overflow-hidden touch-none`}>
+          <div className={`flex flex-col items-center justify-start pt-0 lg:pt-0 order-1 ${mode === 'theory' ? 'lg:col-span-3 w-full' : (isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2')} relative`}>
             <AnimatePresence mode="wait">
               {mode === 'theory' ? (
                 <motion.div key="theory" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="w-full">
@@ -594,7 +608,7 @@ export default function App() {
                 </h4>
                 <ul className="text-xs text-[var(--text-secondary)] space-y-2">
                   <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 끄는 드래그로 <strong className="text-white text-[11px]">방향</strong>을 조절하세요.
+                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 끄는 드래그로 <strong className="text-white text-[11px]">방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded">Shift</kbd>로 세밀 조절 가능)
                   </li>
                   <li className="flex items-center gap-2">
                     <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)] text-[11px]">SIDE(당점)</strong>로 공의 궤적을 제어하세요.
@@ -644,14 +658,15 @@ export default function App() {
               <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
             <div className="space-y-3">
-              <StatGroup label="현재 입사각" value={`${aimData.angle}°`} />
-              <StatGroup label="타격 강도" value={`${aimData.power}%`} />
+              <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} />
+              <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} />
             </div>
             {/* Shoot button moved to BilliardsTable component */}
           </aside>
           )}
-        </main>
+        </motion.main>
       )}
+      </AnimatePresence>
 
       <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
         DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0
