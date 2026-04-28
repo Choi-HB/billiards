@@ -342,9 +342,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       // Artificial Wide Angle Boost: Forcefully widen the exit angle to match carom play
       // We boost the tangential velocity (Opening the "V" shape)
-      // And dampen the normal velocity to prevent excess speed gain
+      // Use WALL_BOUNCE for normal dampen for 1:1 consistency with constants
       const angleBoostFact = 1.15; 
-      const normalDampen = 0.7; 
+      const normalDampen = WALL_BOUNCE; 
       
       Matter.Body.setVelocity(ball, {
           x: v_trans_x * angleBoostFact + (vDotN_current * nx * normalDampen) + english_dx * 2.5,
@@ -383,20 +383,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
          const { bodyA, bodyB } = pair;
          const isCue = bodyA.label === pCueBall?.label || bodyB.label === pCueBall?.label;
          
-         if (isCue) {
-            collisionOccurred = true;
-            const other = bodyA.label === pCueBall?.label ? bodyB : bodyA;
-            collisionType = other.label.startsWith('wall') ? 'wall' : 'ball';
+         const ball = bodyA.label.includes('ball') ? bodyA : (bodyB.label.includes('ball') ? bodyB : null);
+         const other = ball === bodyA ? bodyB : bodyA;
+         
+         if (ball) {
+            const isWall = other.label.startsWith('wall');
+            if (isCue) {
+                collisionOccurred = true;
+                collisionType = isWall ? 'wall' : 'ball';
+            }
             
-            // --- 1. Cushion Physics ---
-            if (collisionType === 'wall') {
+            // --- 1. Cushion Physics (Applied to ANY ball hitting manual walls in prediction) ---
+            if (isWall) {
                 // Debounce cushion hits in prediction (200ms virtual time)
-                const cue = pCueBall!;
-                if ((cue as any)._lastCushionHit && virtualTime - (cue as any)._lastCushionHit < 200 && (cue as any)._lastCushionLabel === other.label) {
+                if ((ball as any)._lastCushionHit && virtualTime - (ball as any)._lastCushionHit < 200 && (ball as any)._lastCushionLabel === other.label) {
                     return;
                 }
-                (cue as any)._lastCushionHit = virtualTime;
-                (cue as any)._lastCushionLabel = other.label;
+                (ball as any)._lastCushionHit = virtualTime;
+                (ball as any)._lastCushionLabel = other.label;
 
                 const side = other.label.split('-')[1];
                 let nx = 0, ny = 0;
@@ -406,11 +410,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 else if (side === 'right') nx = -1;
                 
                 if (nx !== 0 || ny !== 0) {
-                    applyCushionSpin(pCueBall!, nx, ny, br);
+                    applyCushionSpin(ball, nx, ny, br);
                 }
             } 
             // --- 2. Ball-Ball Physics ---
-            else {
+            else if (isCue) { // Only cue-involved ball-ball effects for aim line swerve
                 const cue = pCueBall!;
                 const otherBall = other;
                 const spinY = (cue as any).userSpinY || 0;
@@ -435,13 +439,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     
     const wallOptions = { 
       isStatic: true, 
-      restitution: WALL_BOUNCE, 
+      restitution: 0, // Set to 0 to let applyCushionSpin handle it exclusively
       friction: 0.0, 
       frictionStatic: 0.0, 
-      slop: 0.001, // Matches main engine
+      slop: 0.001, 
       render: { visible: false }
     };
-    const wallThickness = 120;
+    const wallThickness = 100; // Match main engine
     const pWalls = [
       Matter.Bodies.rectangle(TABLE_WIDTH / 2, -wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-top' }),
       Matter.Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + wallThickness / 2, TABLE_WIDTH + wallThickness * 2, wallThickness, { ...wallOptions, label: 'wall-bottom' }),
@@ -721,7 +725,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       friction: 0.0, // Prevent tripping
       frictionStatic: 0.0, 
       frictionAir: 0.0,
-      restitution: WALL_BOUNCE, 
+      restitution: 0, // Set to 0 to let applyCushionSpin handle it exclusively
       render: { visible: false },
       slop: 0.001
     };
