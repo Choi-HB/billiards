@@ -245,10 +245,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   // Sync manual aim angle from parent (Only during player turn)
   useEffect(() => {
     // Only update internal state from prop if we are NOT dragging and the prop has actually changed 
-    // from what we last reported to the parent. This prevents "snap-back" where the parent's
-    // slightly stale throttled state overwrites the final precise drag position.
     if (manualAimAngle !== undefined && !isDragging && (currentTurn === 'player' || mode !== 'aimatch')) {
-      if (manualAimAngle !== lastReportedAngleRef.current) {
+      // Check for value equality, considering representation differences (0-360 vs -PI to PI)
+      let currentDisplay = (((aimAngle * 180) / Math.PI + 360) % 360);
+      if (Math.abs(manualAimAngle - currentDisplay) > 0.001 && manualAimAngle !== lastReportedAngleRef.current) {
         const angleRad = (manualAimAngle * Math.PI) / 180;
         setAimAngle(angleRad);
         aimStateRef.current.angle = angleRad;
@@ -261,7 +261,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         lastReportedAngleRef.current = manualAimAngle;
       }
     }
-  }, [manualAimAngle, isDragging, gameState, power, currentTurn, mode]);
+  }, [manualAimAngle, isDragging, gameState, power, currentTurn, mode, aimAngle]);
 
   const [isAiAiming, setIsAiAiming] = useState(false);
   
@@ -1288,21 +1288,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       if (!cueBall) return;
 
       const rect = canvasRef.current.getBoundingClientRect();
-      const scaleX = rect.width / TABLE_WIDTH;
-      const scaleY = rect.height / TABLE_HEIGHT;
+      // When rotated 90deg, the screen dimensions swap their relationship to table dimensions
+      // Table X axis corresponds to Screen height when rotated 90deg
+      // Table Y axis corresponds to Screen width when rotated 90deg
+      const sX = isRotated ? rect.height / TABLE_WIDTH : rect.width / TABLE_WIDTH;
+      const sY = isRotated ? rect.width / TABLE_HEIGHT : rect.height / TABLE_HEIGHT;
 
       // Get Cue Ball's current screen position by logic mapping 
       let cueBallScreenX, cueBallScreenY;
       if (isRotated) {
         // In 90deg CW rotation:
-        // Table (0,0) is at Rect Top-Right corner.
-        // Table width (X) goes Screen DOWN (+Y).
-        // Table height (Y) goes Screen LEFT (-X).
-        cueBallScreenX = rect.right - (cueBall.position.y * scaleY); 
-        cueBallScreenY = rect.top + (cueBall.position.x * scaleX);
+        // Table X maps to Screen Y (+Y)
+        // Table Y maps to Screen -X (relative to right)
+        cueBallScreenX = rect.right - (cueBall.position.y * sY); 
+        cueBallScreenY = rect.top + (cueBall.position.x * sX);
       } else {
-        cueBallScreenX = rect.left + (cueBall.position.x * scaleX);
-        cueBallScreenY = rect.top + (cueBall.position.y * scaleY);
+        cueBallScreenX = rect.left + (cueBall.position.x * sX);
+        cueBallScreenY = rect.top + (cueBall.position.y * sY);
       }
 
       // Vector from mouse to cue ball center
@@ -1331,7 +1333,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       let angleToUse = newAngle;
       
       // Magnetic Snapping Logic: Find 5 basic hit points on balls
-      if (!isShiftPressed) { // Only snap if shift is NOT pressed (user wants natural feel)
+      // Disable snapping in expanded view if user wants manual precision
+      if (!isShiftPressed && !isExpanded) { // Only snap if shift is NOT pressed and NOT in expanded mode
         const currentWorld = engineRef.current?.world;
         if (currentWorld) {
           const allBalls = Matter.Composite.allBodies(currentWorld).filter(b => b.label === 'ball');
@@ -1513,6 +1516,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (gameState !== 'idle' || currentTurn === 'ai') return;
+    
+    // Safety: Ignore if clicking near known UI elements or buttons
+    const target = e.target as HTMLElement;
+    if (target.closest('button') || target.closest('.panel')) {
+      return;
+    }
+
     setIsDragging(true);
   };
 
@@ -1705,7 +1715,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const RAIL_WIDTH_VAL = 40;
 
   const wrapperClasses = isExpanded 
-    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 overflow-hidden touch-none overscroll-none select-none`
+    ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center p-2 md:p-4 touch-none overscroll-none select-none`
     : "relative flex flex-col items-center w-full max-w-full z-10";
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
@@ -1720,7 +1730,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses} 
       ref={containerRef}
       style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 200 } : {}}
-      onPointerDown={isExpanded ? handlePointerDown : undefined}
     >
       {!isExpanded && gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto hidden md:block">
@@ -2098,7 +2107,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             </div>
           ) : (
             /* Mobile/Zoomed Simple Menu */
-            <div className="flex items-center gap-4 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
+            <div 
+              onPointerDown={(e) => e.stopPropagation()}
+              className="flex items-center gap-4 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300"
+            >
               <button 
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
                 className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
