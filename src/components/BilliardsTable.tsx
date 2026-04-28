@@ -65,7 +65,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const [gameState, setGameState] = useState<GameState>('idle');
   const gameStateRef = useRef<GameState>('idle');
   const [aimAngle, setAimAngle] = useState(0);
-  const [power, setPower] = useState(0);
+  const [power, setPower] = useState(MAX_POWER);
   const [isDragging, setIsDragging] = useState(false);
   const [trajectory, setTrajectory] = useState<{ x: number, y: number, hitType?: 'wall' | 'ball' }[]>([]);
   const [isStriking, setIsStriking] = useState(false);
@@ -108,7 +108,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setGameState('moving');
       scoredThisTurnRef.current = false;
       isFoulThisTurnRef.current = false;
-      setPower(0);
+      setPower(MAX_POWER);
       setTrajectory([]);
       setIsStriking(false);
     }, 150);
@@ -687,13 +687,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         }
 
         setAimAngle(defaultAngle);
-        setPower(0);
-        const pts = calculateTrajectoryPoints(cueBall, defaultAngle, 0);
+        setPower(MAX_POWER);
+        const pts = calculateTrajectoryPoints(cueBall, defaultAngle, MAX_POWER);
         setTrajectory(pts);
         setInitialAimSet(true);
 
         const displayAngle = Number((((defaultAngle * 180) / Math.PI + 360) % 360).toFixed(2));
-        onAimUpdate({ angle: displayAngle, power: 0 });
+        onAimUpdate({ angle: displayAngle, power: 100 });
         lastReportedAngleRef.current = displayAngle;
       }
     }
@@ -1430,11 +1430,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       }
 
       setAimAngle(angleToUse);
-      setPower(newPower);
+      // setPower(newPower); // Power is now only adjustable via the power bar
       aimStateRef.current.angle = angleToUse;
-      aimStateRef.current.power = newPower;
+      // aimStateRef.current.power = newPower;
 
-      const pts = calculateTrajectoryPoints(cueBall, angleToUse, newPower);
+      const pts = calculateTrajectoryPoints(cueBall, angleToUse, power);
       setTrajectory(pts);
 
       let displayAngle = (angleToUse * 180) / Math.PI;
@@ -1717,7 +1717,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           gameStateRef.current = 'moving';
           setGameState('moving');
           scoredThisTurnRef.current = false;
-          setPower(0);
+          setPower(MAX_POWER);
           isAiThinkingRef.current = false;
         }, 1500);
 
@@ -2027,21 +2027,45 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               {/* Trajectory Path */}
               {(() => {
                 if (trajectory.length < 2) return null;
-                let solidPath = "M " + trajectory[0].x + "," + trajectory[0].y;
-                let dashedPath = "";
-                let hasHit = false;
-
+                
+                // Find the index of the first collision (hitType is defined)
+                let firstHitIndex = -1;
                 for (let i = 1; i < trajectory.length; i++) {
-                  const p = trajectory[i];
-                  const prev = trajectory[i-1];
-                  if (!hasHit) {
-                    solidPath += " L " + p.x + "," + p.y;
-                    if (prev.hitType) {
-                      hasHit = true;
-                      dashedPath = "M " + p.x + "," + p.y;
+                  if (trajectory[i].hitType) {
+                    firstHitIndex = i;
+                    break;
+                  }
+                }
+                
+                let solidPath = "";
+                let dashedPath = "";
+                
+                if (firstHitIndex === -1) {
+                  // No hit occurred in the whole trajectory (infinite aim)
+                  // Use a subset of trajectory for reasonable length or just first few points
+                  solidPath = "M " + trajectory[0].x + "," + trajectory[0].y;
+                  // Show up to ~200px or so if no hit
+                  const maxDisplay = Math.min(trajectory.length, 50);
+                  for(let i = 1; i < maxDisplay; i++) {
+                    solidPath += " L " + trajectory[i].x + "," + trajectory[i].y;
+                  }
+                } else {
+                  // Hits something!
+                  // Solid line to hit
+                  solidPath = "M " + trajectory[0].x + "," + trajectory[0].y;
+                  for (let i = 1; i <= firstHitIndex; i++) {
+                    solidPath += " L " + trajectory[i].x + "," + trajectory[i].y;
+                  }
+                  
+                  // Dashed line for reflection (limit to one bounce length)
+                  if (trajectory.length > firstHitIndex + 1) {
+                    dashedPath = "M " + trajectory[firstHitIndex].x + "," + trajectory[firstHitIndex].y;
+                    // Limit reflection display to a few more steps or next hit
+                    const nextHitIndexCandidate = Math.min(trajectory.length, firstHitIndex + 40);
+                    for (let i = firstHitIndex + 1; i < nextHitIndexCandidate; i++) {
+                      dashedPath += " L " + trajectory[i].x + "," + trajectory[i].y;
+                      if (trajectory[i].hitType) break; // Stop at second hit
                     }
-                  } else {
-                    dashedPath += " L " + p.x + "," + p.y;
                   }
                 }
 
@@ -2083,7 +2107,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     <path 
                       d={solidPath} 
                       stroke={color} 
-                      strokeWidth="3.5" 
+                      strokeWidth="2.2" 
                       fill="none" 
                       strokeLinecap="round" 
                       strokeLinejoin="round"
@@ -2093,12 +2117,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       <path 
                         d={dashedPath} 
                         stroke={color} 
-                        strokeWidth="2.5" 
+                        strokeWidth="1.2" 
                         fill="none" 
-                        strokeDasharray="6,4" 
+                        strokeDasharray="4,3" 
                         strokeLinecap="round" 
                         strokeLinejoin="round" 
-                        opacity="0.8"
+                        opacity="0.6"
                         markerEnd={currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)"}
                         style={{
                           animation: 'march 1s linear infinite'
@@ -2229,7 +2253,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             </div>
 
             {/* PC Bottom Controls (Centered Power/Shoot) */}
-            <div className="absolute left-1/2 -translate-x-1/2 bottom-1 md:bottom-2 w-full max-w-[480px] flex flex-row items-end justify-center gap-3 pointer-events-auto scale-90 md:scale-95 origin-bottom">
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-1 md:bottom-3 w-full max-w-[650px] px-4 flex flex-row items-end justify-center gap-8 pointer-events-auto scale-90 md:scale-95 origin-bottom">
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
                 className="panel bg-black/70 backdrop-blur-md border border-white/10 flex touch-pan-none shadow-2xl flex-1 h-[54px] rounded-xl overflow-hidden items-center"
