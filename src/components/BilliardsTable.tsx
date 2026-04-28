@@ -171,7 +171,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   // Helper for micro-adjustment via UI buttons
   const adjustAim = (direction: number, isFine: boolean = false) => {
     if (gameState !== 'idle') return;
-    const step = isFine ? 0.0002 : 0.001;
+    const step = isFine ? 0.0008 : 0.0025; // Balanced steps for precision and speed
     // Use the ref value to ensure synchronization with physics loop
     const currentAngle = aimStateRef.current.angle;
     
@@ -184,14 +184,15 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
     const newAngle = currentAngle + (direction * step);
     
-    // Update both ref and state
+    // Update both ref and state immediately
     aimStateRef.current.angle = newAngle;
     setAimAngle(newAngle);
     
     const cueBall = getActiveCueBall();
     if (cueBall) {
       // Use current power from ref for consistency
-      setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, aimStateRef.current.power));
+      const currentPower = aimStateRef.current.power;
+      setTrajectory(calculateTrajectoryPoints(cueBall, newAngle, currentPower));
       
       let displayAngle = (newAngle * 180) / Math.PI;
       while (displayAngle < 0) displayAngle += 360;
@@ -203,7 +204,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       lastReportedAngleRef.current = roundedAngle;
       onAimUpdate?.({ 
         angle: roundedAngle, 
-        power: Number(aimStateRef.current.power.toFixed(2)) 
+        power: Number(currentPower.toFixed(2)) 
       });
     }
   };
@@ -249,6 +250,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       if (manualAimAngle !== lastReportedAngleRef.current) {
         const angleRad = (manualAimAngle * Math.PI) / 180;
         setAimAngle(angleRad);
+        aimStateRef.current.angle = angleRad;
         
         const cueBall = getActiveCueBall();
         if (cueBall && gameState === 'idle') {
@@ -1406,6 +1408,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       setAimAngle(angleToUse);
       setPower(newPower);
+      aimStateRef.current.angle = angleToUse;
+      aimStateRef.current.power = newPower;
 
       const pts = calculateTrajectoryPoints(cueBall, angleToUse, newPower);
       setTrajectory(pts);
@@ -1466,6 +1470,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       setAimAngle(prev => {
         const newAngle = prev + (delta * sensitivity);
+        aimStateRef.current.angle = newAngle;
         const pts = calculateTrajectoryPoints(cueBall, newAngle, power);
         setTrajectory(pts);
         
@@ -1908,7 +1913,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
 
           {/* Cue Stick Visualization - High Z-index with shadow for 3D depth */}
-          {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking || aimAngle !== 0) && (
+          {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking || lastReportedAngleRef.current !== null) && (
             <div 
               className="absolute pointer-events-none z-50"
               style={{
@@ -2257,12 +2262,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 onChange={(e) => {
                   const val = parseFloat(e.target.value);
                   setPower(val);
+                  aimStateRef.current.power = val;
                   const cueBall = getActiveCueBall();
                   if (cueBall) {
-                    setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
+                    setTrajectory(calculateTrajectoryPoints(cueBall, aimStateRef.current.angle, val));
                   }
                   onAimUpdate?.({
-                    angle: Number((((aimAngle * 180) / Math.PI + 360) % 360).toFixed(2)),
+                    angle: Number((((aimStateRef.current.angle * 180) / Math.PI + 360) % 360).toFixed(2)),
                     power: Number(((val / MAX_POWER) * 100).toFixed(2))
                   });
                 }}
