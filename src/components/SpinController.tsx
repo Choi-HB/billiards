@@ -88,7 +88,7 @@ export const SpinController: React.FC<SpinControllerProps> = ({ value, onChange 
 
         {/* Spin Indicator (The Dot) */}
         <div 
-          className="absolute w-4 h-4 bg-red-600 rounded-full border-2 border-white shadow-[0_0_8px_rgba(0,0,0,0.5)] transition-transform duration-75 pointer-events-none"
+          className="absolute w-5 h-5 bg-red-600 rounded-full border-2 border-white shadow-[0_0_8px_rgba(0,0,0,0.5)] transition-transform duration-75 pointer-events-none"
           style={{ 
             left: '50%',
             top: '50%',

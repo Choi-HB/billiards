@@ -2311,9 +2311,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         {/* 2. Mobile Layout (Both Portrait and Landscape for mobile) */}
         {(isRotated || isMobile) && (
-          <div className="absolute inset-x-0 bottom-1.5 px-2 flex flex-row items-end justify-between scale-[0.8] md:scale-90 origin-bottom pointer-events-none">
-            {/* Left side: Spin & Power (Shifted left) */}
-            <div className="flex flex-row items-end gap-3 pointer-events-auto -ml-2">
+          <div className="absolute inset-x-0 bottom-4 px-4 flex flex-row items-end justify-between scale-[0.85] md:scale-90 origin-bottom pointer-events-none">
+            {/* 1. Spin (Left) */}
+            <div className="pointer-events-auto">
               {onUserSpinChange && (
                 <div 
                   onPointerDown={(e) => e.stopPropagation()}
@@ -2322,16 +2322,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               )}
-              
+            </div>
+
+            {/* 2. Power (Center) */}
+            <div className="pointer-events-auto">
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
-                className={`panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center h-[48px] rounded-full px-3 ${!isRotated ? 'w-48' : 'w-28'}`}
+                className={`panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center h-[54px] rounded-full px-4 ${!isRotated ? 'w-48' : 'w-32'}`}
               >
-                <div className="flex flex-col items-center justify-center border-r border-white/10 pr-2 mr-2 w-11 shrink-0">
-                  <span className="text-[12px] font-bold text-white leading-none">
+                <div className="flex flex-col items-center justify-center border-r border-white/10 pr-2 mr-2 w-12 shrink-0">
+                  <span className="text-[13px] font-bold text-white leading-none">
                     {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
                   </span>
-                  <span className="text-[9px] text-[var(--accent-neon)] font-mono font-bold leading-none mt-1">
+                  <span className="text-[10px] text-[#10b981] font-mono font-bold leading-none mt-1">
                     {((power / MAX_POWER) * 100).toFixed(0)}%
                   </span>
                 </div>
@@ -2348,24 +2351,26 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     const cueBall = getActiveCueBall();
                     if (cueBall) setTrajectory(calculateTrajectoryPoints(cueBall, aimAngle, val));
                   }}
-                  className="flex-1 h-1.5 accent-[var(--accent-neon)] bg-white/10 rounded-lg appearance-none cursor-pointer"
+                  className="flex-1 h-2 accent-[#10b981] bg-white/10 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
             </div>
 
-            {/* Right side: Shoot (Shifted right) */}
-            <button
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
-              disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl -mr-2 ${
-                gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-gradient-to-br from-[#10b981] to-[#34d399] text-black active:scale-90 shadow-[#10b981]/50'
-                  : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-              } w-[60px] h-[60px] rounded-full p-0 border border-white/20 backdrop-blur-xl`}
-            >
-              <Target className="w-7 h-7" />
-            </button>
+            {/* 3. Shoot Button (Right) */}
+            <div className="pointer-events-auto">
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
+                disabled={gameState !== 'idle' || currentTurn === 'ai'}
+                className={`w-[60px] h-[60px] rounded-full pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl border border-white/20 backdrop-blur-xl ${
+                  gameState === 'idle' && currentTurn === 'player'
+                    ? 'bg-gradient-to-br from-[#10b981] to-[#34d399] text-black active:scale-90 shadow-[#10b981]/50'
+                    : 'bg-white/10 text-white/40 cursor-not-allowed'
+                }`}
+              >
+                <Target className="w-8 h-8" />
+              </button>
+            </div>
           </div>
         )}
 
