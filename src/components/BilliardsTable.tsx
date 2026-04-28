@@ -183,7 +183,12 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       return;
     }
 
-    const newAngle = currentAngle + (direction * step);
+    let newAngle = currentAngle + (direction * step);
+    // Normalize to keep within 0-2PI range
+    newAngle = newAngle % (Math.PI * 2);
+    if (newAngle < 0) newAngle += Math.PI * 2;
+    
+    setLastAimAdjustTime(Date.now());
     
     // Update both ref and state immediately
     aimStateRef.current.angle = newAngle;
@@ -246,22 +251,29 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   useEffect(() => {
     // Only update internal state from prop if we are NOT dragging and the prop has actually changed 
     if (manualAimAngle !== undefined && !isDragging && (currentTurn === 'player' || mode !== 'aimatch')) {
-      // Check for value equality, considering representation differences (0-360 vs -PI to PI)
-      let currentDisplay = (((aimAngle * 180) / Math.PI + 360) % 360);
-      if (Math.abs(manualAimAngle - currentDisplay) > 0.001 && manualAimAngle !== lastReportedAngleRef.current) {
+      // Check if it's a truly new value from parent, not just an echo of what we recently reported
+      if (manualAimAngle !== lastReportedAngleRef.current) {
         const angleRad = (manualAimAngle * Math.PI) / 180;
-        setAimAngle(angleRad);
-        aimStateRef.current.angle = angleRad;
         
-        const cueBall = getActiveCueBall();
-        if (cueBall && gameState === 'idle') {
-          const pts = calculateTrajectoryPoints(cueBall, angleRad, power);
-          setTrajectory(pts);
+        // Simple radial difference check to see if we really need to sync
+        const currentRad = aimStateRef.current.angle;
+        let diff = Math.abs(angleRad - currentRad) % (Math.PI * 2);
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        
+        if (diff > 0.0001) {
+          setAimAngle(angleRad);
+          aimStateRef.current.angle = angleRad;
+          
+          const cueBall = getActiveCueBall();
+          if (cueBall && gameState === 'idle') {
+            const pts = calculateTrajectoryPoints(cueBall, angleRad, power);
+            setTrajectory(pts);
+          }
         }
         lastReportedAngleRef.current = manualAimAngle;
       }
     }
-  }, [manualAimAngle, isDragging, gameState, power, currentTurn, mode, aimAngle]);
+  }, [manualAimAngle, isDragging, gameState, power, currentTurn, mode]);
 
   const [isAiAiming, setIsAiAiming] = useState(false);
   
@@ -469,7 +481,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     // Scale power carefully for prediction
     // 0.24 * 100 power = 24 max velocity per tick
     const activePower = customPower !== undefined ? customPower : power;
-    const appliedVelocity = activePower * 0.24;
+    // For visual guidance, use at least a minimum power so the line is visible even at 0 power
+    const minPowerForPrediction = 15; 
+    const appliedVelocity = Math.max(minPowerForPrediction, activePower) * 0.24;
     
     Matter.Body.setVelocity(pCueBall, {
       x: Math.cos(targetAngle) * appliedVelocity,
@@ -604,6 +618,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   // State for initial aim alignment (Break Shot/초구)
   const [initialAimSet, setInitialAimSet] = useState(false);
+  const [lastAimAdjustTime, setLastAimAdjustTime] = useState(0);
 
   // Sync ref with state for use in animation loop without triggering effect re-runs
   useEffect(() => {
@@ -1957,7 +1972,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
 
           {/* Prediction Lines & Indicators */}
-          {gameState === 'idle' && getActiveCueBall() && (isDragging || power > 0 || isAiAiming) && trajectory.length > 1 && (
+          {gameState === 'idle' && getActiveCueBall() && (isDragging || power >= 0 || isAiAiming) && trajectory.length > 1 && (
             <svg 
               className="absolute top-0 left-0 w-full h-full pointer-events-none z-30"
               style={{ width: TABLE_WIDTH, height: TABLE_HEIGHT }}
@@ -1970,6 +1985,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   <polygon points="0 0, 6 2, 0 4" fill="#ff4444" />
                 </marker>
               </defs>
+
+              {/* Aiming visual pulse effect */}
+              {(() => {
+                const age = Date.now() - lastAimAdjustTime;
+                if (age < 500) {
+                  const cueBall = getActiveCueBall()!;
+                  const opacity = (1 - age / 500) * 0.4;
+                  return (
+                    <circle 
+                      cx={cueBall.position.x}
+                      cy={cueBall.position.y}
+                      r={currentBallRadius + 15 + (age / 500) * 30}
+                      fill="none"
+                      stroke="rgba(255, 255, 255, 0.5)"
+                      strokeWidth="2"
+                      opacity={opacity}
+                    />
+                  );
+                }
+                return null;
+              })()}
               
               {/* Ghost Ball */}
               {trajectory.length > 1 && trajectory[1].hitType === 'ball' && (
@@ -2007,8 +2043,39 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
                 const color = currentTurn === 'ai' ? '#ef4444' : '#e0f2fe';
                 
+                // Infinite guide line if no hit yet or just for rotation visibility
+                const cueBall = getActiveCueBall();
+                const guideLength = 2000;
+                const guideX = cueBall ? cueBall.position.x + Math.cos(aimAngle) * guideLength : 0;
+                const guideY = cueBall ? cueBall.position.y + Math.sin(aimAngle) * guideLength : 0;
+
+                const adjustmentAge = Date.now() - lastAimAdjustTime;
+                const isRecentlyAdjusted = adjustmentAge < 1500;
+
                 return (
                   <g>
+                    <style>
+                      {`
+                        @keyframes march {
+                          to { stroke-dashoffset: -20; }
+                        }
+                      `}
+                    </style>
+                    {/* Infinite guide for rotation reference - more visible during adjustment */}
+                    {cueBall && (
+                      <line 
+                        x1={cueBall.position.x} 
+                        y1={cueBall.position.y} 
+                        x2={guideX} 
+                        y2={guideY} 
+                        stroke={color} 
+                        strokeWidth={isRecentlyAdjusted ? "1" : "0.5"} 
+                        opacity={isRecentlyAdjusted ? "0.4" : "0.15"}
+                        strokeDasharray={isRecentlyAdjusted ? "none" : "4 4"}
+                        className="transition-all duration-300"
+                      />
+                    )}
+
                     <path 
                       d={solidPath} 
                       stroke={color} 
@@ -2016,6 +2083,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       fill="none" 
                       strokeLinecap="round" 
                       strokeLinejoin="round"
+                      markerEnd={!dashedPath ? (currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)") : undefined}
                     />
                     {dashedPath && (
                       <path 
@@ -2028,6 +2096,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                         strokeLinejoin="round" 
                         opacity="0.8"
                         markerEnd={currentTurn === 'ai' ? "url(#arrowhead-red)" : "url(#arrowhead)"}
+                        style={{
+                          animation: 'march 1s linear infinite'
+                        }}
                       />
                     )}
                   </g>
