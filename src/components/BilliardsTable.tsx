@@ -199,8 +199,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       
       if (isNaN(displayAngle)) displayAngle = 0;
 
+      const roundedAngle = Number(displayAngle.toFixed(3));
+      lastReportedAngleRef.current = roundedAngle;
       onAimUpdate?.({ 
-        angle: Number(displayAngle.toFixed(3)), 
+        angle: roundedAngle, 
         power: Number(aimStateRef.current.power.toFixed(2)) 
       });
     }
@@ -1906,7 +1908,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           )}
 
           {/* Cue Stick Visualization - High Z-index with shadow for 3D depth */}
-          {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking) && (
+          {(gameState === 'idle' || isStriking) && getActiveCueBall() && (isDragging || manualAimAngle !== undefined || isStriking || aimAngle !== 0) && (
             <div 
               className="absolute pointer-events-none z-50"
               style={{
@@ -2272,10 +2274,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             {(isRotated || isMobile) && (
               <div className="flex flex-row gap-2 w-full pointer-events-auto pb-2 items-stretch">
                 {/* 1. Left Column: SIDE (Spin) Control */}
-                <div className="panel px-2 py-1.5 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[124px] rounded-xl shadow-lg relative overflow-hidden">
-                  <p className="text-[8px] uppercase tracking-widest text-[var(--text-secondary)] font-bold mb-1">SIDE (Spin)</p>
+                <div className="panel px-2 py-1 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[105px] h-[110px] rounded-xl shadow-lg relative overflow-hidden">
+                  <p className="text-[8px] uppercase tracking-widest text-[var(--text-secondary)] font-bold mb-0.5">SIDE (Spin)</p>
                   {onUserSpinChange && (
-                    <div className="scale-[0.6] md:scale-[0.7] origin-center -my-5">
+                    <div className="scale-[0.55] md:scale-[0.65] origin-center -my-6">
                       <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
                     </div>
                   )}
@@ -2284,22 +2286,22 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 {/* 2. Right Column: Stacked Micro-Aim and Shoot */}
                 <div className="flex flex-col gap-1.5 flex-1">
                   {/* Top: Micro-Aim */}
-                  <div className="panel px-2 flex flex-col gap-0.5 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[60px] rounded-xl shadow-lg">
-                    <p className="text-[8px] uppercase tracking-wider text-sky-400 font-bold">미세조정</p>
+                  <div className="panel px-2 flex flex-col gap-0.5 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[52px] rounded-xl shadow-lg">
+                    <p className="text-[7.5px] uppercase tracking-wider text-sky-400 font-bold">미세조정</p>
                     <div className="flex gap-4">
                       <button 
                         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Left"
                       >
-                        <ArrowLeft className="w-4 h-4" />
+                        <ArrowLeft className="w-3.5 h-3.5" />
                       </button>
                       <button 
                         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Right"
                       >
-                        <ArrowRight className="w-4 h-4" />
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -2314,14 +2316,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       window.dispatchEvent(event);
                     }}
                     disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-1.5 shadow-lg pointer-events-auto border-2 ${
+                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-1.5 shadow-lg pointer-events-auto border-2 h-[52px] ${
                       gameState === 'idle' && currentTurn === 'player'
                         ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.01] active:scale-95 shadow-[0_4px_15px_rgba(34,197,94,0.3)] border-white/20'
                         : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
                     }`}
                   >
-                    <Target className="w-5 h-5" />
-                    <span className="text-[11px] font-black tracking-widest uppercase">SHOOT</span>
+                    <Target className="w-4 h-4" />
+                    <span className="text-[10px] font-black tracking-widest uppercase">SHOOT</span>
                   </button>
                 </div>
               </div>
