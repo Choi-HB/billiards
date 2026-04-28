@@ -171,7 +171,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   // Helper for micro-adjustment via UI buttons
   const adjustAim = (direction: number, isFine: boolean = false) => {
     if (gameState !== 'idle') return;
-    const step = isFine ? 0.0008 : 0.0025; // Balanced steps for precision and speed
+    // Ultra-fine steps for absolute precision
+    const step = isFine ? 0.00015 : 0.0015; 
     // Use the ref value to ensure synchronization with physics loop
     const currentAngle = aimStateRef.current.angle;
     
@@ -2031,79 +2032,100 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       </div>
     </div>
 
-    {/* Expanded View Controls Container */}
-    {isExpanded && (
-      <div className="absolute inset-0 z-[200] pointer-events-none overflow-hidden">
-        {/* Top Centered Micro-Aim Menu */}
-        {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto">
-            {(!isRotated && !isMobile) ? (
-              /* PC/Landscape Detailed Menu */
-              <div className="flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white"
-                        title="Left Aim"
-                      >
-                        <ArrowLeft className="w-4 h-4" />
-                      </button>
-                      <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white"
-                        title="Right Aim"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="flex flex-col items-center gap-1 ml-2">
-                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
-                        <Mouse className="w-4 h-4" />
-                        <span>마우스 휠</span>
-                      </kbd>
-                    </div>
-                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
-                      <div className="flex items-center gap-1">
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-sm md:text-base tracking-tight text-white font-medium">미세조정</span>
-                </div>
-                <div className="w-px h-5 bg-white/30" />
-                <div className="flex items-center gap-3 text-sky-400">
-                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
-                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
-                </div>
-              </div>
-            ) : (
-              /* Mobile Simple Menu */
-              <div className="flex items-center gap-4 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
+    {/* Detailed Interaction Controls (Top Center) - Only for Expanded View on PC or Mobile Zoomed */}
+    {gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto">
+        {isExpanded && (
+          (!isRotated && !isMobile) ? (
+            /* PC PC/Landscape Detailed Menu - Image 1 Style (Only in Expanded View) */
+            <div className="flex items-center gap-4 bg-black/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
+              <div className="flex items-center gap-2">
                 <button 
                   onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
-                  className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
-                  title="Fine Aim Left"
+                  className="w-10 h-10 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-            <div className="flex flex-row items-center gap-2">
-              <Target className="w-4 h-4 text-sky-400" />
-              <span className="text-base font-bold whitespace-nowrap">미세조정</span>
-            </div>
                 <button 
                   onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
-                  className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
-                  title="Fine Aim Right"
+                  className="w-10 h-10 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowRight className="w-5 h-5" />
                 </button>
               </div>
-            )}
-          </div>
+
+              <div className="bg-[#2a2a2a] border border-[#444] rounded-lg px-3 py-1.5 flex items-center gap-2 shadow-inner">
+                <Mouse className="w-5 h-5 text-white/90" />
+                <span className="text-[13px] font-bold tracking-tight">마우스 휠</span>
+              </div>
+
+              <div className="flex items-center bg-[#2a2a2a] border border-[#444] rounded-lg p-1 gap-px pointer-events-auto">
+                <div 
+                  className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                >
+                  <ArrowLeft className="w-4 h-4 text-white/80" />
+                </div>
+                <div 
+                  className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                >
+                  <ArrowRight className="w-4 h-4 text-white/80" />
+                </div>
+              </div>
+
+              <span className="text-base tracking-tight text-white/90 font-bold ml-1">미세조정</span>
+              
+              <div className="w-px h-6 bg-white/20 mx-1" />
+
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
+                disabled={gameState !== 'idle' || currentTurn === 'ai'}
+                className="flex items-center gap-4 group"
+              >
+                <div className={`px-4 py-1.5 rounded-lg border flex items-center justify-center transition-all ${
+                  gameState === 'idle' && currentTurn === 'player'
+                    ? 'bg-[#003d5b] border-[#005f8b] text-white shadow-[0_0_15px_rgba(0,123,255,0.3)] group-hover:bg-[#004d73]'
+                    : 'bg-white/5 border-white/10 text-white/20'
+                }`}>
+                  <span className="text-[12px] font-bold">Space</span>
+                </div>
+                <span className={`text-[18px] font-black tracking-widest uppercase transition-colors ${
+                  gameState === 'idle' && currentTurn === 'player' ? 'text-white' : 'text-white/20'
+                }`}>SHOOT</span>
+              </button>
+            </div>
+          ) : (
+            /* Mobile/Zoomed Simple Menu */
+            <div className="flex items-center gap-4 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
+              <button 
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
+                title="Fine Aim Left"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="flex flex-row items-center gap-2">
+                <Target className="w-4 h-4 text-sky-400" />
+                <span className="text-base font-bold whitespace-nowrap">미세조정</span>
+              </div>
+              <button 
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
+                title="Fine Aim Right"
+              >
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </div>
+          )
         )}
+      </div>
+    )}
+
+    {/* Expanded View Controls Container */}
+    {isExpanded && (
+      <div className="absolute inset-0 z-[200] pointer-events-none overflow-hidden">
 
 
         {/* 1. PC Layout (Landscape/Desktop only) */}
@@ -2162,14 +2184,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
                 disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                className={`shrink-0 h-[54px] px-8 rounded-xl font-black transition-all flex items-center justify-center border shadow-2xl ${
+                className={`shrink-0 h-[54px] px-8 rounded-xl font-black transition-all flex items-center justify-center shadow-2xl ${
                   gameState === 'idle' && currentTurn === 'player'
-                    ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-105 active:scale-95 shadow-[0_5px_25px_rgba(34,197,94,0.4)] border-transparent'
-                    : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-                } text-sm tracking-[0.2em] gap-2`}
+                    ? 'bg-gradient-to-r from-[#10b981] to-[#34d399] text-black hover:scale-105 active:scale-95 shadow-[#10b981]/40'
+                    : 'bg-white/10 text-white/40 cursor-not-allowed'
+                } text-sm tracking-[0.2em] gap-3`}
               >
-                <Target className="w-5 h-5" />
-                <span>SHOOT</span>
+                <Target className="w-6 h-6" />
+                <span className="text-base">SHOOT</span>
               </button>
             </div>
 
@@ -2225,13 +2247,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); soundManager.playClick(); window.dispatchEvent(new CustomEvent('app-shoot')); }}
               disabled={gameState !== 'idle' || currentTurn === 'ai'}
-              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-[0_0_30px_rgba(34,197,94,0.3)] border -mr-2 ${
+              className={`shrink-0 pointer-events-auto font-black transition-all flex items-center justify-center shadow-2xl -mr-2 ${
                 gameState === 'idle' && currentTurn === 'player'
-                  ? 'bg-gradient-to-br from-[var(--accent-neon)] to-emerald-500 text-black active:scale-90 shadow-[0_0_35px_rgba(34,197,94,0.5)] border-transparent'
+                  ? 'bg-gradient-to-br from-[#10b981] to-[#34d399] text-black active:scale-90 shadow-[#10b981]/50'
                   : 'bg-white/10 text-white/40 cursor-not-allowed border-white/10'
-              } w-[54px] h-[54px] rounded-full p-0 border border-white/20 backdrop-blur-xl`}
+              } w-[60px] h-[60px] rounded-full p-0 border border-white/20 backdrop-blur-xl`}
             >
-              <Target className="w-6 h-6" />
+              <Target className="w-7 h-7" />
             </button>
           </div>
         )}
@@ -2242,44 +2264,68 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
 
       {!isExpanded && (
-        <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative">
-          <div className="w-full flex flex-col md:flex-row gap-3 pb-1 md:pb-4 pointer-events-auto items-stretch">
-            {/* Manual Power Control */}
-            <div className="panel px-4 py-3 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
-              <div className="flex justify-between items-center mb-1.5">
-                <p className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)] font-bold">Power</p>
-                <p className="text-[12px] font-mono text-[var(--accent-neon)] font-bold">
-                  {((power / MAX_POWER) * 100).toFixed(1)}%
-                </p>
+        <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative gap-2">
+          <div className="w-full flex flex-col md:flex-row gap-2.5 pointer-events-auto items-stretch">
+            {/* 1. Manual Power Control & Shoot Row (Reduced Height for more space) */}
+            <div className="flex flex-row flex-1 gap-2.5 items-stretch h-[60px]">
+              <div className="panel px-4 py-2 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
+                <div className="flex justify-between items-center mb-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[9px] uppercase tracking-wider text-[var(--text-secondary)] font-bold">Power</p>
+                    <p className="text-[11px] font-mono text-[var(--accent-neon)] font-bold">
+                      {((power / MAX_POWER) * 100).toFixed(1)}%
+                    </p>
+                  </div>
+                </div>
+                <input 
+                  type="range"
+                  min="0.1"
+                  max={MAX_POWER}
+                  step="0.1"
+                  value={power}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setPower(val);
+                    aimStateRef.current.power = val;
+                    const cueBall = getActiveCueBall();
+                    if (cueBall) {
+                      setTrajectory(calculateTrajectoryPoints(cueBall, aimStateRef.current.angle, val));
+                    }
+                    onAimUpdate?.({
+                      angle: Number((((aimStateRef.current.angle * 180) / Math.PI + 360) % 360).toFixed(2)),
+                      power: Number(((val / MAX_POWER) * 100).toFixed(2))
+                    });
+                  }}
+                  className="w-full accent-[var(--accent-neon)] h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer"
+                />
               </div>
-              <input 
-                type="range"
-                min="0.1"
-                max={MAX_POWER}
-                step="0.1"
-                value={power}
-                onPointerDown={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value);
-                  setPower(val);
-                  aimStateRef.current.power = val;
-                  const cueBall = getActiveCueBall();
-                  if (cueBall) {
-                    setTrajectory(calculateTrajectoryPoints(cueBall, aimStateRef.current.angle, val));
-                  }
-                  onAimUpdate?.({
-                    angle: Number((((aimStateRef.current.angle * 180) / Math.PI + 360) % 360).toFixed(2)),
-                    power: Number(((val / MAX_POWER) * 100).toFixed(2))
-                  });
-                }}
-                className="w-full accent-[var(--accent-neon)] h-2 bg-white/10 rounded-lg appearance-none cursor-pointer"
-              />
+
+              {/* Collapsed Shoot Button (Slanted Design matching Request) */}
+              {!isMobile && (
+                <button
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundManager.playClick();
+                    window.dispatchEvent(new CustomEvent('app-shoot'));
+                  }}
+                  disabled={gameState !== 'idle' || currentTurn === 'ai'}
+                  className={`px-8 rounded-xl font-black text-[13px] tracking-[0.15em] transition-all flex items-center gap-3 shadow-xl pointer-events-auto ${
+                    gameState === 'idle' && currentTurn === 'player'
+                      ? 'bg-gradient-to-r from-[#10b981] to-[#34d399] text-black hover:brightness-110 active:scale-95 shadow-[#10b981]/30'
+                      : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
+                  }`}
+                >
+                  <Target className="w-5 h-5" />
+                  <span>SHOOT</span>
+                </button>
+              )}
             </div>
             
-            {/* Mobile/Collapsed Bottom Controls (New Layout) */}
+            {/* 2. Side Spin Control (Mobile/Rotated) */}
             {(isRotated || isMobile) && (
-              <div className="flex flex-row gap-2 w-full pointer-events-auto pb-2 items-stretch">
-                {/* 1. Left Column: SIDE (Spin) Control */}
+              <div className="flex flex-row gap-2 w-full pointer-events-auto items-stretch">
                 <div className="panel px-2 py-1 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[105px] h-[110px] rounded-xl shadow-lg relative overflow-hidden">
                   <p className="text-[8px] uppercase tracking-widest text-[var(--text-secondary)] font-bold mb-0.5">SIDE (Spin)</p>
                   {onUserSpinChange && (
@@ -2289,9 +2335,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   )}
                 </div>
 
-                {/* 2. Right Column: Stacked Micro-Aim and Shoot */}
                 <div className="flex flex-col gap-1.5 flex-1">
-                  {/* Top: Micro-Aim */}
                   <div className="panel px-2 flex flex-col gap-0.5 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[52px] rounded-xl shadow-lg">
                     <p className="text-[7.5px] uppercase tracking-wider text-sky-400 font-bold">미세조정</p>
                     <div className="flex gap-4">
@@ -2312,7 +2356,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     </div>
                   </div>
 
-                  {/* Bottom: Shoot */}
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
@@ -2322,61 +2365,70 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       window.dispatchEvent(event);
                     }}
                     disabled={gameState !== 'idle' || currentTurn === 'ai'}
-                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-1.5 shadow-lg pointer-events-auto border-2 h-[52px] ${
+                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-lg pointer-events-auto h-[52px] ${
                       gameState === 'idle' && currentTurn === 'player'
-                        ? 'bg-gradient-to-r from-[var(--accent-neon)] to-emerald-400 text-black hover:scale-[1.01] active:scale-95 shadow-[0_4px_15px_rgba(34,197,94,0.3)] border-white/20'
+                        ? 'bg-gradient-to-r from-[#10b981] to-[#34d399] text-black hover:scale-[1.01] active:scale-95 shadow-[#10b981]/30'
                         : 'bg-white/5 text-white/20 cursor-not-allowed border-white/5'
                     }`}
                   >
-                    <Target className="w-4 h-4" />
-                    <span className="text-[10px] font-black tracking-widest uppercase">SHOOT</span>
+                    <Target className="w-5 h-5" />
+                    <span className="text-[11px] font-black tracking-widest uppercase">SHOOT</span>
                   </button>
                 </div>
               </div>
             )}
           </div>
-          
-          {/* PC Collapsed Micro-Aim Control (Style matched to expanded view image as requested) */}
-          {(gameState === 'idle' && !isMobile && (currentTurn === 'player' || mode !== 'aimatch')) && (
-            <div className="hidden md:flex items-center gap-6 bg-black/80 backdrop-blur-md px-6 py-2.5 rounded-full border border-white/30 text-white font-bold shadow-2xl transition-all duration-300 mt-3 pointer-events-auto">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white pointer-events-auto"
-                        title="Left Aim"
-                      >
-                        <ArrowLeft className="w-4 h-4" />
-                      </button>
-                      <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
-                        className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 border border-white/30 rounded-lg active:scale-95 transition-all text-white pointer-events-auto"
-                        title="Right Aim"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="flex flex-col items-center gap-1 ml-2">
-                      <kbd className="px-2.5 py-1 bg-white/20 border border-white/40 rounded-md text-[13px] shadow-sm flex items-center gap-2">
-                        <Mouse className="w-4 h-4" />
-                        <span>마우스 휠</span>
-                      </kbd>
-                    </div>
-                    <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg border border-white/20">
-                      <div className="flex items-center gap-1">
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowLeft className="w-3.5 h-3.5" /></div>
-                        <div className="w-5 h-5 bg-white/20 rounded flex items-center justify-center border border-white/30"><ArrowRight className="w-3.5 h-3.5" /></div>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-sm md:text-base tracking-tight text-white font-medium">미세조정</span>
+
+          {/* PC Row 2: Micro-Aim Bar (Single Line) 배치 */}
+          {(!isMobile && gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch')) && (
+            <div className="flex items-center gap-4 bg-black/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300 pointer-events-auto">
+              {/* Fine Adjust Arrows */}
+              <div className="flex items-center gap-2">
+                <button 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
+                >
+                  <ArrowLeft className="w-4.5 h-4.5" />
+                </button>
+                <button 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
+                >
+                  <ArrowRight className="w-4.5 h-4.5" />
+                </button>
+              </div>
+
+              {/* Mouse Wheel Hint */}
+              <div className="bg-[#2a2a2a] border border-[#444] rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-inner">
+                <Mouse className="w-4 h-4 text-white/90" />
+                <span className="text-[12px] font-bold tracking-tight">마우스 휠</span>
+              </div>
+
+              {/* Step Adjust Buttons */}
+              <div className="flex items-center bg-[#2a2a2a] border border-[#444] rounded-lg p-1 gap-px pointer-events-auto">
+                <div 
+                  className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                >
+                  <ArrowLeft className="w-4 h-4 text-white/80" />
                 </div>
-                <div className="w-px h-5 bg-white/30" />
-                <div className="flex items-center gap-3 text-sky-400">
-                  <kbd className="px-3 py-1 bg-sky-500/30 border border-sky-500/50 rounded-md text-[13px] shadow-sm text-white">Space</kbd>
-                  <span className="text-sm md:text-base font-black tracking-widest uppercase text-white">SHOOT</span>
+                <div 
+                  className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                >
+                  <ArrowRight className="w-4 h-4 text-white/80" />
                 </div>
+              </div>
+
+              <span className="text-sm tracking-tight text-white/90 font-bold ml-1">미세조정</span>
+              
+              <div className="w-px h-5 bg-white/20 mx-1" />
+
+              {/* Final Shoot Hint */}
+              <div className="flex items-center gap-3">
+                <div className="px-3 py-1 rounded bg-[#003d5b] border border-[#005f8b] text-[11px] font-bold text-white">Space</div>
+                <span className="text-[14px] font-black tracking-widest uppercase text-white">SHOOT</span>
+              </div>
             </div>
           )}
         </div>
@@ -2384,7 +2436,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     </div>
   );
 };
-
 
 export default BilliardsTable;
 
