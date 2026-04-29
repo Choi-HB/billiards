@@ -168,11 +168,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     return () => cancelAnimationFrame(animationFrameId);
   }, [mode, currentTurn, isShiftPressed, onAimUpdate]);
 
+  const adjustIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
   // Helper for micro-adjustment via UI buttons
   const adjustAim = (direction: number, isFine: boolean = false) => {
     if (gameState !== 'idle') return;
     // Ultra-fine steps for absolute precision
-    const step = isFine ? 0.0005 : 0.004; 
+    const step = isFine ? 0.002 : 0.01; 
     // Use the ref value to ensure synchronization with physics loop
     const currentAngle = aimStateRef.current.angle;
     
@@ -212,6 +214,21 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         angle: roundedAngle, 
         power: Number(currentPower.toFixed(2)) 
       });
+    }
+  };
+
+  const startAdjustAim = (direction: number, isFine: boolean = false) => {
+    adjustAim(direction, isFine); // Initial tap
+    if (adjustIntervalRef.current) clearInterval(adjustIntervalRef.current);
+    adjustIntervalRef.current = setInterval(() => {
+      adjustAim(direction, isFine);
+    }, 50); // Fast continuous adjustment
+  };
+
+  const stopAdjustAim = () => {
+    if (adjustIntervalRef.current) {
+      clearInterval(adjustIntervalRef.current);
+      adjustIntervalRef.current = null;
     }
   };
 
@@ -2149,13 +2166,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             <div className="flex items-center gap-4 bg-black/90 backdrop-blur-md px-5 py-2 rounded-full border border-white/20 text-white font-bold shadow-2xl transition-all duration-300">
               <div className="flex items-center gap-2">
                 <button 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                   className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <button 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                   className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowRight className="w-5 h-5" />
@@ -2170,13 +2187,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               <div className="flex items-center bg-[#2a2a2a] border border-[#444] rounded-lg p-0.5 gap-px pointer-events-auto">
                 <div 
                   className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                 >
                   <ArrowLeft className="w-4 h-4 text-white/80" />
                 </div>
                 <div 
                   className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                 >
                   <ArrowRight className="w-4 h-4 text-white/80" />
                 </div>
@@ -2208,27 +2225,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         ) : isExpanded && (isMobile || isRotated) ? (
           /* Mobile/Zoomed Separated Menu - Top Left Side Spin, Top Right Fine Tuning */
           <>
-            {/* Top Left: Spin Controller (Slightly Reduced Size & Moved) */}
+            {/* Top Left: Spin Controller (Slightly Reduced Size) */}
             {onUserSpinChange && (
-              <div className="absolute top-[16%] left-[8%] z-[300] pointer-events-auto">
+              <div className="absolute top-6 left-6 z-[300] pointer-events-auto">
                 <div 
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="bg-black/80 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/30 scale-[0.6] md:scale-[0.7] origin-top-left"
+                  className="bg-black/80 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/30 scale-[0.65] md:scale-[0.75] origin-top-left"
                 >
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               </div>
             )}
             
-            {/* Top Right: Fine Tuning (Slightly Reduced Size & Moved) */}
-            <div className="absolute top-[16%] right-[8%] z-[300] pointer-events-auto">
+            {/* Top Right: Fine Tuning (Slightly Reduced Size) */}
+            <div className="absolute top-6 right-6 z-[300] pointer-events-auto">
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
-                className="flex flex-col items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-2.5 rounded-2xl border border-white/20 text-white font-bold shadow-2xl transition-all duration-300 scale-[0.75] md:scale-[0.85] origin-top-right"
+                className="flex flex-col items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-2.5 rounded-2xl border border-white/20 text-white font-bold shadow-2xl transition-all duration-300 scale-[0.8] md:scale-[0.9] origin-top-right"
               >
                 <div className="flex items-center gap-2">
                   <button 
-                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                     className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
                   >
                     <ArrowLeft className="w-5 h-5" />
@@ -2238,7 +2255,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     <span className="text-[11px] font-black whitespace-nowrap uppercase tracking-tight">미세조정</span>
                   </div>
                   <button 
-                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                     className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 transition-all text-white"
                   >
                     <ArrowRight className="w-5 h-5" />
@@ -2338,7 +2355,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               >
                 <div className="flex flex-col items-center justify-center border-r border-white/10 pr-4 mr-3 w-16 shrink-0 h-full">
                   <span className="text-[16px] font-black text-white leading-none">
-                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(0)}°
+                    {(((aimAngle * 180) / Math.PI + 360) % 360).toFixed(1)}°
                   </span>
                   <span className="text-[10px] uppercase tracking-tighter text-white/50 font-black mt-1">Angle</span>
                 </div>
@@ -2465,14 +2482,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                     <p className="text-[7.5px] uppercase tracking-wider text-sky-400 font-bold">미세조정</p>
                     <div className="flex gap-4">
                       <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                         className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Left"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                       </button>
                       <button 
-                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                         className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Right"
                       >
@@ -2510,13 +2527,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               {/* Fine Adjust Arrows */}
               <div className="flex items-center gap-2">
                 <button 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                   className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowLeft className="w-4.5 h-4.5" />
                 </button>
                 <button 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                   className="w-9 h-9 flex items-center justify-center bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#444] rounded-lg active:scale-90 transition-all text-white"
                 >
                   <ArrowRight className="w-4.5 h-4.5" />
@@ -2533,13 +2550,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               <div className="flex items-center bg-[#2a2a2a] border border-[#444] rounded-lg p-1 gap-px pointer-events-auto">
                 <div 
                   className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(-1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(-1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                 >
                   <ArrowLeft className="w-4 h-4 text-white/80" />
                 </div>
                 <div 
                   className="w-7 h-7 flex items-center justify-center hover:bg-white/10 rounded cursor-pointer transition-colors" 
-                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); adjustAim(1, true); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); startAdjustAim(1, true); }} onPointerUp={stopAdjustAim} onPointerLeave={stopAdjustAim} onPointerCancel={stopAdjustAim}
                 >
                   <ArrowRight className="w-4 h-4 text-white/80" />
                 </div>
