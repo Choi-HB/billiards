@@ -172,7 +172,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   const adjustAim = (direction: number, isFine: boolean = false) => {
     if (gameState !== 'idle') return;
     // Ultra-fine steps for absolute precision
-    const step = isFine ? 0.00015 : 0.0015; 
+    const step = isFine ? 0.0005 : 0.004; 
     // Use the ref value to ensure synchronization with physics loop
     const currentAngle = aimStateRef.current.angle;
     
@@ -2208,23 +2208,23 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         ) : isExpanded && (isMobile || isRotated) ? (
           /* Mobile/Zoomed Separated Menu - Top Left Side Spin, Top Right Fine Tuning */
           <>
-            {/* Top Left: Spin Controller (Slightly Reduced Size) */}
+            {/* Top Left: Spin Controller (Slightly Reduced Size & Moved) */}
             {onUserSpinChange && (
-              <div className="absolute top-4 left-4 z-[300] pointer-events-auto">
+              <div className="absolute top-[16%] left-[8%] z-[300] pointer-events-auto">
                 <div 
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="bg-black/80 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/30 scale-[0.65] md:scale-[0.75] origin-top-left"
+                  className="bg-black/80 rounded-full p-2 backdrop-blur-xl shadow-2xl border border-emerald-400/30 scale-[0.6] md:scale-[0.7] origin-top-left"
                 >
                   <SpinController value={userSpin} onChange={onUserSpinChange} />
                 </div>
               </div>
             )}
             
-            {/* Top Right: Fine Tuning (Slightly Reduced Size) */}
-            <div className="absolute top-4 right-4 z-[300] pointer-events-auto">
+            {/* Top Right: Fine Tuning (Slightly Reduced Size & Moved) */}
+            <div className="absolute top-[16%] right-[8%] z-[300] pointer-events-auto">
               <div 
                 onPointerDown={(e) => e.stopPropagation()}
-                className="flex flex-col items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-2.5 rounded-2xl border border-white/20 text-white font-bold shadow-2xl transition-all duration-300 scale-[0.8] md:scale-[0.9] origin-top-right"
+                className="flex flex-col items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-2.5 rounded-2xl border border-white/20 text-white font-bold shadow-2xl transition-all duration-300 scale-[0.75] md:scale-[0.85] origin-top-right"
               >
                 <div className="flex items-center gap-2">
                   <button 
@@ -2233,7 +2233,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   >
                     <ArrowLeft className="w-5 h-5" />
                   </button>
-                  <div className="flex flex-col items-center gap-0.5 min-w-[64px]">
+                  <div className="flex flex-col items-center gap-0.5 min-w-[60px]">
                     <Target className="w-4 h-4 text-sky-400" />
                     <span className="text-[11px] font-black whitespace-nowrap uppercase tracking-tight">미세조정</span>
                   </div>
@@ -2453,9 +2453,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             {(isRotated || isMobile) && (
               <div className="flex flex-row gap-2 w-full pointer-events-auto items-stretch">
                 <div className="panel px-2 py-1 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[105px] h-[110px] rounded-xl shadow-lg relative overflow-hidden">
-                  <p className="text-[8px] uppercase tracking-widest text-[var(--text-secondary)] font-bold mb-0.5">SIDE (Spin)</p>
                   {onUserSpinChange && (
-                    <div className="scale-[0.55] md:scale-[0.65] origin-center -my-6">
+                    <div className="scale-[0.55] md:scale-[0.65] origin-center -my-3">
                       <SpinController value={userSpin} onChange={(val) => { onUserSpinChange(val); }} />
                     </div>
                   )}
