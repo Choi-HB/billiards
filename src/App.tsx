@@ -390,7 +390,7 @@ export default function App() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${mode === 'theory' ? 'items-center justify-center' : (isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[240px_1fr_220px]')} gap-4 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}
+          className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${mode === 'theory' ? 'items-center justify-center' : (isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]')} gap-6 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}
         >
           
           {/* Top Game Navigation Bar (Mobile) - Order 0 */}
@@ -519,33 +519,35 @@ export default function App() {
 
                   <div className="hidden lg:flex flex-col gap-4">
                     <div className="bg-white/5 p-4 rounded-lg border border-white/10">
-                      <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
+                      <h4 className="font-bold mb-3 flex items-center gap-2 text-sm">
                         <Info className="w-4 h-4 text-[var(--accent-neon)]" />
                         조작 방법
                       </h4>
-                      <ul className="text-[10px] text-[var(--text-secondary)] space-y-2">
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">Shift</kbd>로 세밀 조절)
+                      <ul className="text-xs text-[var(--text-secondary)] space-y-3 break-keep">
+                        <li className="flex gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px] mt-0.5" /> <span className="leading-snug">화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[10px]">화살표</kbd>로 미세조정)</span>
                         </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 공의 회전을 줍니다.
+                        <li className="flex gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px] mt-0.5" /> <span className="leading-snug"><strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 공의 회전을 줍니다.</span>
                         </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
+                        <li className="flex gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px] mt-0.5" /> <span className="leading-snug">하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.</span>
                         </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
+                        <li className="flex gap-2">
+                          <ChevronRight className="w-3 h-3 min-w-[12px] mt-0.5" /> <span className="leading-snug">파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.</span>
                         </li>
                       </ul>
                     </div>
 
                     <div className="bg-white/5 p-4 rounded-lg border border-white/10">
-                      <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
+                      <h4 className="font-bold mb-3 flex items-center gap-2 text-sm">
                         <Target className="w-4 h-4 text-yellow-400" />
-                        전문가 팁: 4구 초구
+                        전문가 팁: {gameType === '4ball' ? '4구 초구' : gameType === '3ball' ? '3구 초구' : '포켓볼 브레이크'}
                       </h4>
-                      <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
-                        4구 초구는 먼 적구를 얇게 맞혀 상면-우면-하면 쿠션을 태우는 '파이브 앤 하프' 시스템을 활용하세요. 상단 회전과 부드러운 타격이 핵심입니다.
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-keep">
+                        {gameType === '4ball' && "4구 초구는 먼 적구를 얇게 맞혀 상면-우면-하면 쿠션을 태우는 '파이브 앤 하프' 시스템을 활용하세요. 상단 회전과 부드러운 타격이 핵심입니다."}
+                        {gameType === '3ball' && "3구 초구는 앞돌려치기 또는 뒤돌려치기가 가장 기본입니다. 목적구들의 두께와 당점을 세밀하게 컨트롤 하세요."}
+                        {gameType === '8ball' && "포켓볼 브레이크는 강한 타격이 중요합니다. 중심을 정확히 맞히고 강하게 쳐서 테이블 위 공들을 최대한 넓게 퍼뜨려 놓으세요."}
                       </p>
                     </div>
                   </div>
@@ -606,18 +608,18 @@ export default function App() {
                   <Info className="w-4 h-4 text-[var(--accent-neon)]" />
                   조작 방법
                 </h4>
-                <ul className="text-xs text-[var(--text-secondary)] space-y-2">
-                  <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 끄는 드래그로 <strong className="text-white text-[11px]">방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded">Shift</kbd>로 세밀 조절 가능)
+                <ul className="text-sm text-[var(--text-secondary)] space-y-3 break-keep">
+                  <li className="flex items-start gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">끄는 드래그로 <strong className="text-white text-[13px]">방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-xs">화살표</kbd>로 미세조정)</span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)] text-[11px]">SIDE(당점)</strong>로 공의 궤적을 제어하세요.
+                  <li className="flex items-start gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug"><strong className="text-[var(--accent-neon)] text-[13px]">SIDE(당점)</strong>로 공의 궤적을 제어하세요.</span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white text-[11px]">Power Bar</strong>로 정밀한 세기를 조절하세요.
+                  <li className="flex items-start gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">하단의 <strong className="text-white text-[13px]">Power Bar</strong>로 정밀한 세기를 조절하세요.</span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white text-[11px]">SHOOT</strong>버튼으로 발사하세요.
+                  <li className="flex items-start gap-2">
+                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">파워 조절 후 <strong className="text-white text-[13px]">SHOOT</strong>버튼으로 발사하세요.</span>
                   </li>
                 </ul>
               </div>
@@ -627,7 +629,7 @@ export default function App() {
                   <Target className="w-4 h-4 text-yellow-400" />
                   {mode === 'practice' ? '오늘의 목표' : '게임 승리 조건'}
                 </h4>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed break-keep">
                   {mode === 'practice' ? (
                     <>
                       {gameType === '8ball' && "포켓볼: 목적구를 넣으면 1점씩 올라갑니다. 점수를 7점 모은 뒤 검은색 8번 공을 넣으면 승리하며, 그 전에 8번 공을 넣으면 패배(파울)로 처리됩니다."}
@@ -649,15 +651,15 @@ export default function App() {
           {/* Game Control Panel - Sidebar 2 - Order 3 on Mobile */}
           {mode !== 'theory' && (
             <aside className={`panel p-5 flex flex-col gap-5 order-3 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
-            <div className="text-xs uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">물리 제어 파라미터</div>
+            <div className="text-sm uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">물리 제어 파라미터</div>
             <div className="hidden lg:block py-4">
-              <div className="text-[11px] text-[var(--text-secondary)] uppercase font-bold mb-4 flex items-center gap-2">
+              <div className="text-xs text-[var(--text-secondary)] uppercase font-bold mb-4 flex items-center gap-2">
                 <Target className="w-4 h-4 text-[var(--accent-neon)]" />
-                SIDE
+                SIDE(당점 SPIN)
               </div>
               <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} />
               <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} />
             </div>
