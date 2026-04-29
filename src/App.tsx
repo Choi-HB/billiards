@@ -394,7 +394,7 @@ export default function App() {
         >
           
           {/* Top Game Navigation Bar (Mobile) - Order 0 */}
-          {mode !== 'theory' && (
+          {mode !== 'theory' && !isExpanded && (
             <div className="col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton label="3구" active={gameType === '3ball'} onClick={() => setGameType('3ball')} />
