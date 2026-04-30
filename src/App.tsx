@@ -496,7 +496,7 @@ export default function App() {
                       </h4>
                       <ul className="text-[10px] md:text-[11px] text-[var(--text-secondary)] space-y-2">
                         <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">Shift</kbd>로 세밀 조절)
+                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">화살표</kbd>로 미세조정)
                         </li>
                         <li className="flex items-center gap-2">
                           <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
