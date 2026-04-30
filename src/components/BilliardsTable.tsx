@@ -646,9 +646,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     gameStateRef.current = gameState;
   }, [gameState]);
 
-  // Prevent body scroll when expanded
+  // Prevent body scroll when dragging (aiming) or expanded
   useEffect(() => {
-    if (isExpanded) {
+    if (isDragging || isExpanded) {
       const originalStyle = window.getComputedStyle(document.body).overflow;
       document.body.style.overflow = 'hidden';
       // Prevent pull-to-refresh and other gestures
@@ -658,7 +658,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         document.body.style.touchAction = 'auto';
       };
     }
-  }, [isExpanded]);
+  }, [isExpanded, isDragging]);
 
   // Hook to handle snapping cue stick (both for first shot and after turn passes)
   const prevGameStateRef = useRef(gameState);
@@ -1758,7 +1758,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   const wrapperClasses = isExpanded 
     ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center pt-0 p-2 md:p-4 touch-none overscroll-none select-none`
-    : `relative flex flex-col items-center w-full max-w-full z-10 touch-none select-none`;
+    : `relative flex flex-col items-center w-full max-w-full z-10 touch-none select-none overflow-hidden`;
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
   const fullTableHeight = TABLE_HEIGHT + RAIL_WIDTH_VAL * 2;
