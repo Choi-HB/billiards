@@ -1320,6 +1320,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (!isDragging || !canvasRef.current) return;
       
+      // Prevent page scrolling and jitter during mouse/touch aiming
+      if (e.cancelable) e.preventDefault();
+      
       const cueBall = getActiveCueBall();
       if (!cueBall) return;
 
@@ -1559,6 +1562,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       return;
     }
 
+    // Prevent default to stop scrolling/selection starts
+    if (e.cancelable) e.preventDefault();
+
     setIsDragging(true);
   };
 
@@ -1752,7 +1758,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   const wrapperClasses = isExpanded 
     ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center pt-0 p-2 md:p-4 touch-none overscroll-none select-none`
-    : "relative flex flex-col items-center w-full max-w-full z-10";
+    : `relative flex flex-col items-center w-full max-w-full z-10 touch-none select-none`;
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
   const fullTableHeight = TABLE_HEIGHT + RAIL_WIDTH_VAL * 2;
@@ -1765,7 +1771,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     <div 
       className={wrapperClasses} 
       ref={containerRef}
-      style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 200 } : {}}
+      style={!isExpanded ? { height: 'auto', minHeight: displayHeight + 120 } : {}}
     >
       {!isExpanded && gameState === 'idle' && (currentTurn === 'player' || mode !== 'aimatch') && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto hidden md:block">
