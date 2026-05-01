@@ -440,7 +440,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 
                 // Follow/Draw
                 if (Math.abs(spinY) > 0.1) {
-                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, spinY * 0.0035));
+                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * 0.0035));
                 }
                 
                 // Side spin Throw
@@ -926,7 +926,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             
             // 1. Follow/Draw (Multiplier 0.0035 matches prediction)
             if (Math.abs(spinY) > 0.1) {
-              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, spinY * 0.0035));
+              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * 0.0035));
             }
             
             // 2. Side spin Throw (Horizontal)
@@ -1298,6 +1298,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       gameStateRef.current = 'moving';
       setGameState('moving');
       scoredThisTurnRef.current = false;
+      isFoulThisTurnRef.current = false;
     }
   }, [externalForce, userSpin]);
 
@@ -1600,16 +1601,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         const errorMargin = Math.PI / 180; // 1 degree
         const randomFactor = aiDifficulty === 'beginner' 
-            ? errorMargin * 6.0 // <200
+            ? errorMargin * 3.0 // Reduced from 6.0
             : aiDifficulty === 'intermediate' 
-                ? errorMargin * 1.5 // 200-500
-                : errorMargin * 0.05; // 500+
+                ? errorMargin * 0.8 // Reduced from 1.5
+                : errorMargin * 0.01; // Reduced from 0.05
 
         const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
         
         if (targets.length > 0) {
           const luckFactor = Math.random();
-          const skillThreshold = aiDifficulty === 'beginner' ? 0.2 : aiDifficulty === 'intermediate' ? 0.6 : 0.95;
+          const skillThreshold = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.7 : 0.98;
           const isSmartShot = luckFactor < skillThreshold;
 
           if (gameType === '8ball') {
@@ -1640,7 +1641,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                      if (score > bestScore) {
                          bestScore = score;
                          bestAngle = angleToGhost;
-                         bestPower = Math.min(MAX_POWER, Math.max(12, (distC + distP) / MAX_POWER));
+                         bestPower = Math.min(MAX_POWER, Math.max(12, (distC + distP) / 8));
                      }
                  }
               });
@@ -1648,74 +1649,233 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             if (bestScore !== -Infinity) {
                 targetAngle = bestAngle;
-                powerAmt = Math.min(bestPower, 25);
+                powerAmt = bestPower;
             } else {
-                const target = targetSet[Math.floor(Math.random() * targetSet.length)];
+                const target = targets[Math.floor(Math.random() * targets.length)];
                 targetAngle = Math.atan2(target.position.y - cueBall.position.y, target.position.x - cueBall.position.x);
+                powerAmt = 20;
             }
           } else {
             // 3-ball / 4-ball AI
             let bestScore = -Infinity;
             let bestAngle = 0;
-            let bestPower = 15;
+            let bestPower = 20;
+
+            // Define evaluatePath to be shared across targets and bank shots
+            const evaluatePath = (t1: any, t2: any, targetX: number, targetY: number, label: string, startObj: {x: number, y: number} = cueBall.position, useActualCue: boolean = true) => {
+                const dx1 = t1.position.x - startObj.x;
+                const dy1 = t1.position.y - startObj.y;
+                const dist1 = Math.hypot(dx1, dy1);
+
+                const dx2 = targetX - t1.position.x;
+                const dy2 = targetY - t1.position.y;
+                const dist2 = Math.hypot(dx2, dy2);
+                const angle1 = Math.atan2(dy1, dx1);
+                const angle2 = Math.atan2(dy2, dx2);
+                let diff = angle2 - angle1;
+                while(diff < -Math.PI) diff += Math.PI * 2;
+                while(diff > Math.PI) diff -= Math.PI * 2;
+                
+                const hitThickness = Math.abs(diff) / (Math.PI / 2);
+                const offsetRatio = Math.max(-0.98, Math.min(0.98, Math.sin(diff) * 1.05)); 
+                const pX = -Math.sin(angle1);
+                const pY = Math.cos(angle1);
+                const contactDist = currentBallRadius * 2;
+                const ghostX = t1.position.x + pX * offsetRatio * contactDist;
+                const ghostY = t1.position.y + pY * offsetRatio * contactDist;
+                
+                const dxToGhost = ghostX - startObj.x;
+                const dyToGhost = ghostY - startObj.y;
+                let angleToGhost = Math.atan2(dyToGhost, dxToGhost);
+                
+                let score = 2500 - dist1 - dist2 - (Math.abs(diff) * 500);
+                let currentPower = Math.min(MAX_POWER, Math.max(35, (dist1 + dist2) / 3.8));
+                
+                if (gameType === '3ball' || gameType === '4ball') {
+                    const distT1T2 = Math.hypot(t1.position.x - t2.position.x, t1.position.y - t2.position.y);
+                    const naturalAngle = Math.abs(diff);
+                    
+                    if (!label.includes('bank')) {
+                        if (gameType === '3ball') {
+                            if (!label.includes('cushion')) {
+                                score -= 8000; // Nuclear penalty for direct "Al-dama" in 3-ball
+                            } else {
+                                if (label.includes('3-cushion')) score += 6000; // High priority for 3C
+                                else if (label.includes('2-cushion')) score += 3000;
+                                else score += 1500;
+                            }
+                        } else {
+                            if (naturalAngle < Math.PI / 6) score += 3500;
+                            else if (naturalAngle < Math.PI / 3) score += 2000;
+                            
+                            // In 4-ball, if balls are clustered, direct hit is highly rewarded!
+                            if (distT1T2 < 140) {
+                                score += 8000; // Priority 1: Direct hit on clustered balls in 4-ball
+                                // Use soft power to keep them gathered ("모아치기")
+                                currentPower = Math.min(MAX_POWER, Math.max(15, (dist1 + dist2) / 4.8));
+                            }
+                        }
+                        
+                        if (aiDifficulty === 'advanced' && label.includes('cushion')) {
+                            score += 2500;
+                        }
+                        if (hitThickness > 0.85) score -= 1500; 
+                    } else {
+                        if (gameType === '3ball') {
+                            if (distT1T2 < 140) {
+                                score += 7000; // Priority 1: Cluster Bank in 3-ball
+                            } else if (dist1 < 450 && naturalAngle < Math.PI / 3.5) {
+                                score += 2000;
+                            } else {
+                                score -= 1000;
+                            }
+                        } else { // 4ball bank
+                            if (distT1T2 < 140) {
+                                score -= 5000; // Do NOT bank shot clustered balls in 4-ball (might scatter them)
+                            } else if (dist1 < 450 && naturalAngle < Math.PI / 3.5) {
+                                score += 1500;
+                            } else {
+                                score -= 1000;
+                            }
+                        }
+                    }
+                    if (dist1 + dist2 > 2100) score -= 2500;
+                } else if (label.includes('bank')) {
+                    score += 500; 
+                }
+
+                if (gameType === '4ball') {
+                   const isT1Red = t1.label.startsWith('ball-red');
+                   const isT2Red = t2.label.startsWith('ball-red');
+                   const isT1Opponent = t1.label === 'cue-ball' || t1.label === 'ball-yellow';
+                   const isT2Opponent = t2.label === 'cue-ball' || t2.label === 'ball-yellow';
+                   
+                   if (isT1Red && isT2Red) {
+                       score += 6000; 
+                   } else {
+                       score -= 2000; // Strongly prefer hitting both red balls
+                   }
+                   
+                   if (isT1Opponent || isT2Opponent) {
+                       score -= 20000; // Critical penalty for hitting opponent's ball in 4-ball
+                   }
+                }
+
+                if (aiDifficulty === 'advanced') {
+                    score += (2500 - (dist1 + dist2)) * 0.15;
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestAngle = angleToGhost;
+                    bestPower = currentPower;
+                }
+            };
+
+            const searchLevels = aiDifficulty === 'beginner' ? 0 : aiDifficulty === 'intermediate' ? 1 : 2;
 
             for(let i=0; i<targets.length; i++) {
                for(let j=0; j<targets.length; j++) {
                   if (i===j) continue;
                   const t1 = targets[i];
                   const t2 = targets[j];
-                  const dx1 = t1.position.x - cueBall.position.x;
-                  const dy1 = t1.position.y - cueBall.position.y;
-                  const dist1 = Math.hypot(dx1, dy1);
-                  const dx2 = t2.position.x - t1.position.x;
-                  const dy2 = t2.position.y - t1.position.y;
-                  const dist2 = Math.hypot(dx2, dy2);
-                  const angle1 = Math.atan2(dy1, dx1);
-                  const angle2 = Math.atan2(dy2, dx2);
-                  let diff = angle2 - angle1;
-                  while(diff < -Math.PI) diff += Math.PI * 2;
-                  while(diff > Math.PI) diff -= Math.PI * 2;
-                  const offsetRatio = Math.max(-1, Math.min(1, diff / (Math.PI / 2.5)));
-                  const pX = -Math.sin(angle1);
-                  const pY = Math.cos(angle1);
-                  const contactDist = currentBallRadius * 2;
-                  const ghostX = t1.position.x + pX * offsetRatio * contactDist;
-                  const ghostY = t1.position.y + pY * offsetRatio * contactDist;
-                  const dxGhost = ghostX - cueBall.position.x;
-                  const dyGhost = ghostY - cueBall.position.y;
-                  const angleToGhost = Math.atan2(dyGhost, dxGhost);
-                  let score = 2000 - dist1 - dist2 - (Math.abs(diff) * 100);
                   
-                  if (gameType === '4ball') {
-                     const isT1Red = t1.label.startsWith('ball-red');
-                     const isT2Red = t2.label.startsWith('ball-red');
-                     const isT1Opponent = t1.label === 'cue-ball' || t1.label === 'ball-yellow';
-                     const isT2Opponent = t2.label === 'cue-ball' || t2.label === 'ball-yellow';
-                     if (isT1Red && isT2Red) score += 3000;
-                     else if (isT1Red) score += 1000;
-                     if (isT1Opponent) score -= 5000;
-                     if (isT2Opponent) score -= 1000;
+                  // 1. Check direct
+                  evaluatePath(t1, t2, t2.position.x, t2.position.y, 'direct');
+
+                  // 2. Check 1-Rail Bank Shots
+                  const bankReflectedCues = [
+                    { x: cueBall.position.x, y: -cueBall.position.y, rail: 'top' },
+                    { x: cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, rail: 'bottom' },
+                    { x: -cueBall.position.x, y: cueBall.position.y, rail: 'left' },
+                    { x: 2 * TABLE_WIDTH - cueBall.position.x, y: cueBall.position.y, rail: 'right' }
+                  ];
+
+                  bankReflectedCues.forEach(ref => {
+                      const prevBestScore = bestScore;
+                      evaluatePath(t1, t2, t2.position.x, t2.position.y, 'bank-' + ref.rail, ref, false);
+                      if (bestScore > prevBestScore) {
+                          if (ref.rail === 'top' || ref.rail === 'bottom') {
+                              bestAngle = -bestAngle;
+                          } else {
+                              bestAngle = Math.PI - bestAngle;
+                          }
+                      }
+                  });
+
+                  if (searchLevels > 0) {
+                     // 1-CUSHION REFLECTIONS (Cue -> T1 -> Rail -> T2)
+                     const reflections = [
+                       { x: t2.position.x, y: -t2.position.y }, // Top
+                       { x: t2.position.x, y: 2 * TABLE_HEIGHT - t2.position.y }, // Bottom
+                       { x: -t2.position.x, y: t2.position.y }, // Left
+                       { x: 2 * TABLE_WIDTH - t2.position.x, y: t2.position.y } // Right
+                     ];
+                     reflections.forEach(r => evaluatePath(t1, t2, r.x, r.y, '1-cushion'));
                   }
 
-                  if (score > bestScore) {
-                      bestScore = score;
-                      bestAngle = angleToGhost;
-                      bestPower = Math.min(MAX_POWER, Math.max(16, (dist1 + dist2) / (MAX_POWER * 0.1))); // Adjusted for power calculation
+                  if (searchLevels > 1) {
+                     // 2-CUSHION REFLECTIONS
+                     const r2 = [
+                        { x: -t2.position.x, y: -t2.position.y, l: '2c' },
+                        { x: 2 * TABLE_WIDTH - t2.position.x, y: -t2.position.y, l: '2c' },
+                        { x: -t2.position.x, y: 2 * TABLE_HEIGHT - t2.position.y, l: '2c' },
+                        { x: 2 * TABLE_WIDTH - t2.position.x, y: 2 * TABLE_HEIGHT - t2.position.y, l: '2c' }
+                     ];
+                     r2.forEach(r => evaluatePath(t1, t2, r.x, r.y, '2-cushion'));
+                     
+                     if (aiDifficulty === 'advanced') {
+                         // 3-CUSHION REFLECTIONS
+                         const r3 = [
+                            { x: 2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
+                            { x: -2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
+                            { x: t2.position.x, y: 2 * TABLE_HEIGHT + t2.position.y, l: '3c' },
+                            { x: t2.position.x, y: -2 * TABLE_HEIGHT + t2.position.y, l: '3c' }
+                         ];
+                         r3.forEach(r => evaluatePath(t1, t2, r.x, r.y, '3-cushion'));
+                     }
                   }
                }
             }
+            
+            // 3. Advanced 3-Rail Bank Shots (가락구)
+            if (aiDifficulty === 'advanced' && (gameType === '3ball' || gameType === '4ball')) {
+                const bank3Cushion = [
+                    { x: -cueBall.position.x, y: -cueBall.position.y, r: 'top-left' },
+                    { x: 2 * TABLE_WIDTH - cueBall.position.x, y: -cueBall.position.y, r: 'top-right' },
+                    { x: -cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-left' },
+                    { x: 2 * TABLE_WIDTH - cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-right' }
+                ];
+                bank3Cushion.forEach(ref => {
+                    const prevBest = bestScore;
+                    // For bank shots, treat the first target as T1 and second as T2
+                    if (targets.length >= 2) {
+                        evaluatePath(targets[0], targets[1], targets[1].position.x, targets[1].position.y, 'bank-3c-' + ref.r, ref, false);
+                        if (bestScore > prevBest) {
+                            bestAngle = Math.atan2(-(targets[1].position.y - ref.y), -(targets[1].position.x - ref.x));
+                        }
+                    }
+                });
+            }
             if (bestScore !== -Infinity) {
                 targetAngle = bestAngle;
-                powerAmt = 25; // Standard aim point
+                powerAmt = bestPower;
             } else {
                 targetAngle = Math.atan2(targets[0].position.y - cueBall.position.y, targets[0].position.x - cueBall.position.x);
+                powerAmt = 20;
             }
           }
         }
 
         targetAngle += (Math.random() - 0.5) * randomFactor;
-        let finalPower = powerAmt * (aiDifficulty === 'advanced' ? 3.5 : aiDifficulty === 'intermediate' ? 2.5 : 1.8);
-        finalPower = Math.min(MAX_POWER, Math.max(20, finalPower));
+        
+        let finalPower = powerAmt * (aiDifficulty === 'advanced' ? 3.8 : aiDifficulty === 'intermediate' ? 3.0 : 2.5);
+        if (gameType === '3ball' || gameType === '4ball') {
+            // Carom needs even more baseline power to complete travel
+            finalPower = Math.min(MAX_POWER, Math.max(35, finalPower));
+        } else {
+            finalPower = Math.min(MAX_POWER, Math.max(20, finalPower));
+        }
 
         setAimAngle(targetAngle);
         setPower(finalPower);
