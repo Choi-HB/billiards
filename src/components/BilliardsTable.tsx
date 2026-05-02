@@ -440,13 +440,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 
                 // Follow/Draw
                 if (Math.abs(spinY) > 0.1) {
-                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * 0.0035));
+                  const combinedVelocity = Math.max(1.0, Math.hypot(cue.velocity.x - otherBall.velocity.x, cue.velocity.y - otherBall.velocity.y));
+                  // Scale follow/draw effect by impact velocity (the harder you hit, the more follow/draw)
+                  // Use a robust multiplier because Matter.js forces are Mass*Acceleration. Mass is ~0.314 here.
+                  Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * combinedVelocity * 0.04));
                 }
                 
                 // Side spin Throw
                 if (Math.abs(cue.angularVelocity) > 0.1) {
                   const tangent = { x: -normal.y, y: normal.x };
-                  const throwMagnitude = cue.angularVelocity * 0.0008; 
+                  const throwMagnitude = cue.angularVelocity * 0.45; // Increased to be physically meaningful
                   Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(tangent, throwMagnitude));
                 }
             }
@@ -675,7 +678,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         const { x, y } = cueBall.position;
         
         // Find best target for the current game state
-        const targets = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
+        let targets = ballsRef.current.filter(b => b !== cueBall && b.render.visible !== false);
+        if (gameType === '4ball') {
+           targets = targets.filter(b => b.label.includes('ball-red'));
+        }
         let defaultAngle = 0;
         
         if (targets.length > 0) {
@@ -924,15 +930,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             const collisionVector = Matter.Vector.sub(other.position, cue.position);
             const normal = Matter.Vector.normalise(collisionVector);
             
-            // 1. Follow/Draw (Multiplier 0.0035 matches prediction)
+            // 1. Follow/Draw
             if (Math.abs(spinY) > 0.1) {
-              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * 0.0035));
+              const impactVel = Math.max(1.0, combinedVelocity);
+              Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(normal, -spinY * impactVel * 0.04));
             }
             
             // 2. Side spin Throw (Horizontal)
             if (Math.abs(cue.angularVelocity) > 0.1) {
               const tangent = { x: -normal.y, y: normal.x };
-              const throwMagnitude = cue.angularVelocity * 0.0008; 
+              // Increase the force to make collision throw actually noticeable
+              const throwMagnitude = cue.angularVelocity * 0.45;
               Matter.Body.applyForce(cue, cue.position, Matter.Vector.mult(tangent, throwMagnitude));
             }
           }
@@ -1601,12 +1609,16 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         const errorMargin = Math.PI / 180; // 1 degree
         const randomFactor = aiDifficulty === 'beginner' 
-            ? errorMargin * 3.0 // Reduced from 6.0
+            ? errorMargin * 2.0 // Reduced from 3.0
             : aiDifficulty === 'intermediate' 
-                ? errorMargin * 0.8 // Reduced from 1.5
-                : errorMargin * 0.01; // Reduced from 0.05
+                ? errorMargin * 0.4 // Reduced from 0.8
+                : 0; // Extremely precise for advanced
 
-        const targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
+        let targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
+        
+        if (gameType === '4ball') {
+            targets = targets.filter(b => b.label.includes('ball-red'));
+        }
         
         if (targets.length > 0) {
           const luckFactor = Math.random();
@@ -1689,7 +1701,70 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 let angleToGhost = Math.atan2(dyToGhost, dxToGhost);
                 
                 let score = 2500 - dist1 - dist2 - (Math.abs(diff) * 500);
-                let currentPower = Math.min(MAX_POWER, Math.max(35, (dist1 + dist2) / 3.8));
+                
+                if (dist1 < contactDist * 1.5) {
+                    if (Math.abs(diff) > Math.PI / 6) {
+                        score -= 5000; // Impossible cut shot if balls are too close
+                    }
+                    if (dist1 < contactDist * 1.05) {
+                        angleToGhost = angle1; // Prevent NaN/erratic angles from ghost ball overlap
+                    }
+                }
+
+                let currentPower = Math.min(MAX_POWER, Math.max(35, (dist1 + dist2) / 1.5));
+                
+                // Obstacle check for all balls in play
+                ballsRef.current.forEach(ball => {
+                    if (ball.render.visible === false) return;
+                    if (ball === cueBall) return;
+                    
+                    const bx = ball.position.x;
+                    const by = ball.position.y;
+                    
+                    const distToSegment = (x: number, y: number, x1: number, y1: number, x2: number, y2: number) => {
+                        const A = x - x1;
+                        const B = y - y1;
+                        const C = x2 - x1;
+                        const D = y2 - y1;
+                        
+                        const dot = A * C + B * D;
+                        const len_sq = C * C + D * D;
+                        let param = -1;
+                        if (len_sq != 0) param = dot / len_sq;
+                        
+                        let xx, yy;
+                        if (param < 0) {
+                            xx = x1; yy = y1;
+                        } else if (param > 1) {
+                            xx = x2; yy = y2;
+                        } else {
+                            xx = x1 + param * C;
+                            yy = y1 + param * D;
+                        }
+                        const dx = x - xx;
+                        const dy = y - yy;
+                        return Math.hypot(dx, dy);
+                    };
+
+                    const isOpponent = gameType === '4ball' && ball.label === (cueBall.label === 'cue-ball' ? 'ball-yellow' : 'cue-ball');
+                    const penaltyAmount = isOpponent ? 20000 : 10000;
+
+                    // Obstacle on path 1: Cue -> T1
+                    if (ball !== t1) {
+                        const d1 = distToSegment(bx, by, startObj.x, startObj.y, t1.position.x, t1.position.y);
+                        if (d1 < currentBallRadius * 2.2) {
+                            score -= penaltyAmount; 
+                        }
+                    }
+
+                    // Obstacle on path 2: T1 -> T2 (or intermediate target point)
+                    if (ball !== t1 && ball !== t2) {
+                        const d2 = distToSegment(bx, by, t1.position.x, t1.position.y, targetX, targetY);
+                        if (d2 < currentBallRadius * 2.2) {
+                            score -= penaltyAmount; 
+                        }
+                    }
+                });
                 
                 if (gameType === '3ball' || gameType === '4ball') {
                     const distT1T2 = Math.hypot(t1.position.x - t2.position.x, t1.position.y - t2.position.y);
@@ -1700,7 +1775,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                             if (!label.includes('cushion')) {
                                 score -= 8000; // Nuclear penalty for direct "Al-dama" in 3-ball
                             } else {
-                                if (label.includes('3-cushion')) score += 6000; // High priority for 3C
+                                if (label.includes('3-cushion')) {
+                                    score += 6000; // High priority for 3C
+                                    currentPower = Math.min(MAX_POWER, Math.max(50, (dist1 + dist2) / 1.2)); // Strong for 3C
+                                }
                                 else if (label.includes('2-cushion')) score += 3000;
                                 else score += 1500;
                             }
@@ -1711,16 +1789,19 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                             // In 4-ball, if balls are clustered, direct hit is highly rewarded!
                             if (distT1T2 < 140) {
                                 score += 8000; // Priority 1: Direct hit on clustered balls in 4-ball
-                                // Use soft power to keep them gathered ("모아치기")
-                                currentPower = Math.min(MAX_POWER, Math.max(15, (dist1 + dist2) / 4.8));
+                                // Use soft power to keep them gathered ("모아치기") - roughly 1.0 to 1.5 multiplier, which translates to 35-40 power output
+                                currentPower = 38;
                             }
                         }
                         
                         if (aiDifficulty === 'advanced' && label.includes('cushion')) {
                             score += 2500;
+                            currentPower += 15; // Cushion shots need more travel power
                         }
                         if (hitThickness > 0.85) score -= 1500; 
                     } else {
+                        // Bank Shots
+                        currentPower = Math.min(MAX_POWER, Math.max(55, (dist1 + dist2) / 1.0)); // Banks need lots of power
                         if (gameType === '3ball') {
                             if (distT1T2 < 140) {
                                 score += 7000; // Priority 1: Cluster Bank in 3-ball
@@ -1835,27 +1916,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                          r3.forEach(r => evaluatePath(t1, t2, r.x, r.y, '3-cushion'));
                      }
                   }
+                  
+                  // 3. Advanced 3-Rail Bank Shots (가락구)
+                  if (aiDifficulty === 'advanced' && (gameType === '3ball' || gameType === '4ball')) {
+                     const bank3Cushion = [
+                         { x: -cueBall.position.x, y: -cueBall.position.y, r: 'top-left' },
+                         { x: 2 * TABLE_WIDTH - cueBall.position.x, y: -cueBall.position.y, r: 'top-right' },
+                         { x: -cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-left' },
+                         { x: 2 * TABLE_WIDTH - cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-right' }
+                     ];
+                     bank3Cushion.forEach(ref => {
+                         const prevBest = bestScore;
+                         evaluatePath(t1, t2, t2.position.x, t2.position.y, 'bank-3c-' + ref.r, ref, false);
+                         if (bestScore > prevBest) {
+                             bestAngle = Math.atan2(-(t2.position.y - ref.y), -(t2.position.x - ref.x));
+                         }
+                     });
+                  }
                }
-            }
-            
-            // 3. Advanced 3-Rail Bank Shots (가락구)
-            if (aiDifficulty === 'advanced' && (gameType === '3ball' || gameType === '4ball')) {
-                const bank3Cushion = [
-                    { x: -cueBall.position.x, y: -cueBall.position.y, r: 'top-left' },
-                    { x: 2 * TABLE_WIDTH - cueBall.position.x, y: -cueBall.position.y, r: 'top-right' },
-                    { x: -cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-left' },
-                    { x: 2 * TABLE_WIDTH - cueBall.position.x, y: 2 * TABLE_HEIGHT - cueBall.position.y, r: 'bot-right' }
-                ];
-                bank3Cushion.forEach(ref => {
-                    const prevBest = bestScore;
-                    // For bank shots, treat the first target as T1 and second as T2
-                    if (targets.length >= 2) {
-                        evaluatePath(targets[0], targets[1], targets[1].position.x, targets[1].position.y, 'bank-3c-' + ref.r, ref, false);
-                        if (bestScore > prevBest) {
-                            bestAngle = Math.atan2(-(targets[1].position.y - ref.y), -(targets[1].position.x - ref.x));
-                        }
-                    }
-                });
             }
             if (bestScore !== -Infinity) {
                 targetAngle = bestAngle;
@@ -1869,7 +1947,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         targetAngle += (Math.random() - 0.5) * randomFactor;
         
-        let finalPower = powerAmt * (aiDifficulty === 'advanced' ? 3.8 : aiDifficulty === 'intermediate' ? 3.0 : 2.5);
+        let finalPower = 0;
+        if (gameType === '3ball' || gameType === '4ball') {
+            finalPower = powerAmt; // Carom power is calculated absolute inside evaluatePath
+        } else {
+            finalPower = powerAmt * (aiDifficulty === 'advanced' ? 3.8 : aiDifficulty === 'intermediate' ? 3.0 : 2.5);
+        }
+        
         if (gameType === '3ball' || gameType === '4ball') {
             // Carom needs even more baseline power to complete travel
             finalPower = Math.min(MAX_POWER, Math.max(35, finalPower));

@@ -320,11 +320,11 @@ export default function App() {
               >
                 <span className="text-sm font-mono tracking-[0.4em] text-[var(--accent-neon)] uppercase mb-2 block">Premium Billiards Engine</span>
                 <h2 className="text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
-                  MASTER<br/>
-                  <span className="text-[var(--accent-neon)]">THE TABLE.</span>
+                  PLAY &<br/>
+                  <span className="text-[var(--accent-neon)]">IMPROVE.</span>
                 </h2>
                 <p className="text-lg text-[var(--text-secondary)] max-w-md leading-relaxed">
-                  정밀한 물리 엔진과 실시간 궤적 예측을 통해 실전 당구의 모든 것을 마스터하세요. 기초 이론부터 고성능 AI와의 실전 매치까지, 데이터 기반의 훈련이 당신의 실력을 혁신합니다.
+                  가볍고 재미있게 즐기는 물리엔진 기반 당구 시뮬레이션 게임입니다. 다양한 모드와 AI 매치를 통해 게임을 즐기다 보면 어느새 자연스럽게 당구 실력이 향상되는 것을 느낄 수 있습니다.
                 </p>
               </motion.div>
 
