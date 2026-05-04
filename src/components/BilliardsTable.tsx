@@ -1609,9 +1609,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
         const errorMargin = Math.PI / 180; // 1 degree
         const randomFactor = aiDifficulty === 'beginner' 
-            ? errorMargin * 2.0 // Reduced from 3.0
+            ? errorMargin * 1.0 // Reduced from 2.0
             : aiDifficulty === 'intermediate' 
-                ? errorMargin * 0.4 // Reduced from 0.8
+                ? errorMargin * 0.15 // Reduced from 0.4
                 : 0; // Extremely precise for advanced
 
         let targets = ballsRef.current.filter(b => b.render.visible !== false && b !== cueBall);
@@ -1622,7 +1622,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         
         if (targets.length > 0) {
           const luckFactor = Math.random();
-          const skillThreshold = aiDifficulty === 'beginner' ? 0.3 : aiDifficulty === 'intermediate' ? 0.7 : 0.98;
+          const skillThreshold = aiDifficulty === 'beginner' ? 0.6 : aiDifficulty === 'intermediate' ? 0.9 : 1.0;
           const isSmartShot = luckFactor < skillThreshold;
 
           if (gameType === '8ball') {
@@ -1688,8 +1688,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 while(diff < -Math.PI) diff += Math.PI * 2;
                 while(diff > Math.PI) diff -= Math.PI * 2;
                 
-                const hitThickness = Math.abs(diff) / (Math.PI / 2);
+                const clampedDiff = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, diff));
                 const offsetRatio = Math.max(-0.98, Math.min(0.98, Math.sin(diff) * 1.05)); 
+                
+                const hitThickness = Math.abs(diff) / (Math.PI / 2);
                 const pX = -Math.sin(angle1);
                 const pY = Math.cos(angle1);
                 const contactDist = currentBallRadius * 2;
@@ -1700,7 +1702,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 const dyToGhost = ghostY - startObj.y;
                 let angleToGhost = Math.atan2(dyToGhost, dxToGhost);
                 
-                let score = 2500 - dist1 - dist2 - (Math.abs(diff) * 500);
+                let score = 2500 - dist1 - dist2;
+                
+                // The easiest carom shots are "natural angles" (approx 15 to 50 degrees deflection).
+                const idealDiff = Math.PI / 6; // 30 degrees
+                const diffPenalty = Math.abs(Math.abs(diff) - idealDiff) * 500;
+                score -= diffPenalty;
+                
+                // High penalty for angles > 60 degrees because without draw spin, 
+                // the cue ball cannot physically deflect more than ~60 degrees in Matter.js with restitution=0.88
+                if (Math.abs(diff) > Math.PI / 2.8) {
+                    score -= 5000;
+                }
                 
                 if (dist1 < contactDist * 1.5) {
                     if (Math.abs(diff) > Math.PI / 6) {
@@ -1789,8 +1802,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                             // In 4-ball, if balls are clustered, direct hit is highly rewarded!
                             if (distT1T2 < 140) {
                                 score += 8000; // Priority 1: Direct hit on clustered balls in 4-ball
-                                // Use soft power to keep them gathered ("모아치기") - roughly 1.0 to 1.5 multiplier, which translates to 35-40 power output
-                                currentPower = 38;
+                                // Use softer power to keep them gathered ("모아치기"), but proportional to distance!
+                                currentPower = Math.min(MAX_POWER, Math.max(35, (dist1 + dist2) / 2.0));
                             }
                         }
                         
@@ -1853,7 +1866,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 }
             };
 
-            const searchLevels = aiDifficulty === 'beginner' ? 0 : aiDifficulty === 'intermediate' ? 1 : 2;
+            const searchLevels = aiDifficulty === 'beginner' ? 1 : aiDifficulty === 'intermediate' ? 2 : 2;
 
             for(let i=0; i<targets.length; i++) {
                for(let j=0; j<targets.length; j++) {
@@ -1905,16 +1918,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                      ];
                      r2.forEach(r => evaluatePath(t1, t2, r.x, r.y, '2-cushion'));
                      
-                     if (aiDifficulty === 'advanced') {
-                         // 3-CUSHION REFLECTIONS
-                         const r3 = [
-                            { x: 2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
-                            { x: -2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
-                            { x: t2.position.x, y: 2 * TABLE_HEIGHT + t2.position.y, l: '3c' },
-                            { x: t2.position.x, y: -2 * TABLE_HEIGHT + t2.position.y, l: '3c' }
-                         ];
-                         r3.forEach(r => evaluatePath(t1, t2, r.x, r.y, '3-cushion'));
-                     }
+                     // 3-CUSHION REFLECTIONS
+                     const r3 = [
+                        { x: 2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
+                        { x: -2 * TABLE_WIDTH + t2.position.x, y: -t2.position.y, l: '3c' },
+                        { x: t2.position.x, y: 2 * TABLE_HEIGHT + t2.position.y, l: '3c' },
+                        { x: t2.position.x, y: -2 * TABLE_HEIGHT + t2.position.y, l: '3c' }
+                     ];
+                     r3.forEach(r => evaluatePath(t1, t2, r.x, r.y, '3-cushion'));
                   }
                   
                   // 3. Advanced 3-Rail Bank Shots (가락구)
@@ -1929,7 +1940,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                          const prevBest = bestScore;
                          evaluatePath(t1, t2, t2.position.x, t2.position.y, 'bank-3c-' + ref.r, ref, false);
                          if (bestScore > prevBest) {
-                             bestAngle = Math.atan2(-(t2.position.y - ref.y), -(t2.position.x - ref.x));
+                             bestAngle = bestAngle + Math.PI;
                          }
                      });
                   }
