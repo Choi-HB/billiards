@@ -679,13 +679,15 @@ function NavItem({ icon, label, active, onClick }: { icon?: React.ReactNode, lab
   )
 }
 
-function StatGroup({ label, value }: { label: string, value: string }) {
+function StatGroup({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 min-w-fit">
-      <div className="text-[9px] text-[var(--text-secondary)] uppercase leading-none">{label}</div>
-      <div className="text-base font-bold font-mono leading-none">{value}</div>
+    <div className="flex flex-col gap-1.5 min-w-fit items-center">
+      <div className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold text-center">
+        {label}
+      </div>
+      <div className="text-xl font-bold font-mono text-center">{value}</div>
     </div>
-  )
+  );
 }
 
 function GameTypeButton({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
