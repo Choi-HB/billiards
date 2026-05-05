@@ -39,7 +39,7 @@ export default function App() {
   const [isExpanded, setIsExpanded] = useState(false);
 
   // AI Match specific state
-  const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty>('beginner');
+  const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty>('advanced');
   const [aiMatchActive, setAiMatchActive] = useState(false);
   const [playerGameScore, setPlayerGameScore] = useState(0);
   const [aiGameScore, setAiGameScore] = useState(0);
@@ -402,13 +402,6 @@ export default function App() {
                 <GameTypeButton label="포켓볼" active={gameType === '8ball'} onClick={() => setGameType('8ball')} />
               </div>
 
-              {mode === 'aimatch' && (
-                <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
-                  <GameTypeButton label="초급" active={aiDifficulty === 'beginner'} onClick={() => setAiDifficulty('beginner')} />
-                  <GameTypeButton label="중급" active={aiDifficulty === 'intermediate'} onClick={() => setAiDifficulty('intermediate')} />
-                  <GameTypeButton label="고급" active={aiDifficulty === 'advanced'} onClick={() => setAiDifficulty('advanced')} />
-                </div>
-              )}
 
               <div className="flex gap-2 ml-auto shrink-0">
                 {mode === 'aimatch' && !aiMatchActive && (

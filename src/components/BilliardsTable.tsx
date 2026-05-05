@@ -57,7 +57,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
   isExpanded = false,
   onToggleExpand,
   currentTurn = "player",
-  aiDifficulty = "beginner",
+  aiDifficulty = "advanced",
   userSpin = { x: 0, y: 0 },
   onUserSpinChange,
   manualAimAngle,
