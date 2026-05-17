@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import TheorySection from './components/TheorySection';
+import { PrivacyPolicy, TermsOfService, AboutUs, ContactUs } from './components/LegalPages';
 import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
 import { soundManager } from './lib/sound';
@@ -384,6 +385,19 @@ export default function App() {
             </motion.div>
           </div>
         </motion.main>
+      ) : mode === 'policy' || mode === 'terms' || mode === 'about' || mode === 'contact' ? (
+        <motion.main 
+          key="legal-section"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          className="flex-1 p-4 lg:p-8 overflow-y-auto w-full"
+        >
+          {mode === 'policy' && <PrivacyPolicy />}
+          {mode === 'terms' && <TermsOfService />}
+          {mode === 'about' && <AboutUs />}
+          {mode === 'contact' && <ContactUs />}
+        </motion.main>
       ) : (
         <motion.main 
           key="game-section"
@@ -663,8 +677,16 @@ export default function App() {
       )}
       </AnimatePresence>
 
-      <footer className="h-[40px] bg-[#111] flex items-center justify-center text-[10px] text-[#555] tracking-widest uppercase">
-        DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0
+      <footer className="h-auto md:h-[60px] py-4 bg-[#0a0c0f] flex flex-col md:flex-row items-center justify-between px-8 text-[10px] text-[#888] tracking-widest uppercase border-t border-white/5 gap-4 shrink-0">
+        <div className="flex gap-4 items-center font-bold">
+          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('about')}>About</span>
+          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('contact')}>문의하기</span>
+          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('terms')}>이용약관</span>
+          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('policy')}>개인정보처리방침</span>
+        </div>
+        <div>
+          DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0
+        </div>
       </footer>
     </div>
   );
