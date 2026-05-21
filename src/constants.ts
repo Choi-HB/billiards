@@ -5,7 +5,7 @@ export const CAROM_BALL_RADIUS = 12.5; // Slightly larger for 3/4 ball carom
 export const POCKET_RADIUS = 22;
 export const FRICTION = 0.01; // Professional carom cloth damping
 export const WALL_BOUNCE = 0.75; // Natural cushion damping
-export const BALL_RESTITUTION = 0.88; // Reduced to 0.88 per user request to prevent "flying" balls
+export const BALL_RESTITUTION = 0.75; // Reduced to 0.75 per user request to limit rebound
 export const MAX_POWER = 100;
 
 export const BALL_COLORS = [

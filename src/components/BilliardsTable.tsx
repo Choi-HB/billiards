@@ -474,6 +474,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     let collisionOccurred = false;
     let collisionType: "wall" | "ball" | undefined = undefined;
     let virtualTime = 0;
+    const pSpinEffectsQueue: { body: Matter.Body; deltaV: { x: number; y: number }, duration: number, delay: number }[] = [];
 
     Matter.Events.on(pEngine, "collisionStart", (event) => {
       event.pairs.forEach((pair) => {
@@ -541,13 +542,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   cue.velocity.y - otherBall.velocity.y,
                 ),
               );
-              // Scale follow/draw effect by impact velocity (the harder you hit, the more follow/draw)
-              // Use a robust multiplier because Matter.js forces are Mass*Acceleration. Mass is ~0.314 here.
-              Matter.Body.applyForce(
-                cue,
-                cue.position,
-                Matter.Vector.mult(normal, -spinY * combinedVelocity * 0.04),
-              );
+              // Queue velocity adjustment for realistic draw/follow effect
+              const drawVelocityEffect = Matter.Vector.mult(normal, -spinY * combinedVelocity * 0.7);
+              // Apply over 15 frames, after a 5 frame delay, for a curved follow/draw effect
+              const duration = 15;
+              const delay = 5;
+              pSpinEffectsQueue.push({ 
+                body: cue, 
+                deltaV: { x: drawVelocityEffect.x / duration, y: drawVelocityEffect.y / duration },
+                duration,
+                delay
+              });
+              
+              // Decrease spin energy upon ball contact
+              (cue as any).userSpinY = spinY * 0.3;
             }
 
             // Side spin Throw
@@ -559,6 +567,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 cue.position,
                 Matter.Vector.mult(tangent, throwMagnitude),
               );
+              
+              // Decrease side spin energy upon ball contact
+              Matter.Body.setAngularVelocity(cue, cue.angularVelocity * 0.5);
             }
           }
         }
@@ -696,6 +707,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
       // 3. Update Engine
       Matter.Engine.update(pEngine, timeStep);
+      
+      if (pSpinEffectsQueue.length > 0) {
+        for (let i = pSpinEffectsQueue.length - 1; i >= 0; i--) {
+          const effect = pSpinEffectsQueue[i];
+          if (effect.delay > 0) {
+            effect.delay--;
+          } else if (effect.duration > 0) {
+            Matter.Body.setVelocity(effect.body, {
+              x: effect.body.velocity.x + effect.deltaV.x,
+              y: effect.body.velocity.y + effect.deltaV.y,
+            });
+            effect.duration--;
+          } else {
+            pSpinEffectsQueue.splice(i, 1);
+          }
+        }
+      }
+      
       virtualTime += timeStep;
 
       const speed = Math.hypot(pCueBall.velocity.x, pCueBall.velocity.y);
@@ -758,13 +787,18 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     } else {
       setIsRotated(false);
       const containerWidth =
-        containerRef.current?.offsetWidth || window.innerWidth;
+        containerRef.current?.parentElement?.offsetWidth || window.innerWidth;
+      const availableHeight = Math.max(300, window.innerHeight - 250); // Account for headers and padding
       // Normal scaling for non-expanded
       const multiplier = window.innerWidth < 768 ? 0.95 : 1;
+      
+      const scaleX = (containerWidth - 40) / fullTableWidth;
+      const scaleY = availableHeight / fullTableHeight;
+
       setScale(
         Math.max(
           0.1,
-          Math.min((containerWidth - 40) / fullTableWidth, 1) * multiplier,
+          Math.min(scaleX, scaleY, 1) * multiplier,
         ),
       );
     }
@@ -797,16 +831,27 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     gameStateRef.current = gameState;
   }, [gameState]);
 
-  // Prevent body scroll when dragging (aiming) or expanded
+  // Prevent page scroll when dragging (aiming) or expanded
   useEffect(() => {
     if (isDragging || isExpanded) {
       const originalStyle = window.getComputedStyle(document.body).overflow;
       document.body.style.overflow = "hidden";
       // Prevent pull-to-refresh and other gestures
       document.body.style.touchAction = "none";
+      
+      const preventTouchScroll = (e: TouchEvent) => {
+        // Prevent all touch scrolling while aiming or in full-screen
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      };
+      
+      window.addEventListener("touchmove", preventTouchScroll, { passive: false });
+
       return () => {
         document.body.style.overflow = originalStyle;
         document.body.style.touchAction = "auto";
+        window.removeEventListener("touchmove", preventTouchScroll);
       };
     }
   }, [isExpanded, isDragging]);
@@ -1083,6 +1128,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
     Matter.World.add(engine.world, [...walls, ...balls]);
 
     // Consolidated Collision Handler: Logic for Sounds, Scoring, and Spin (English)
+    const spinEffectsQueue: { body: Matter.Body; deltaV: { x: number; y: number }, duration: number, delay: number }[] = [];
+
     Matter.Events.on(engine, "collisionStart", (event) => {
       event.pairs.forEach((pair) => {
         const { bodyA, bodyB } = pair;
@@ -1187,11 +1234,20 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             // 1. Follow/Draw
             if (Math.abs(spinY) > 0.1) {
               const impactVel = Math.max(1.0, combinedVelocity);
-              Matter.Body.applyForce(
-                cue,
-                cue.position,
-                Matter.Vector.mult(normal, -spinY * impactVel * 0.04),
-              );
+              // Queue velocity adjustment for reliable and robust follow/draw physics
+              const drawVelocityEffect = Matter.Vector.mult(normal, -spinY * impactVel * 0.7);
+              // Apply over 15 frames, after a 5 frame delay, for realistic follow/draw delay
+              const duration = 15;
+              const delay = 5;
+              spinEffectsQueue.push({ 
+                body: cue, 
+                deltaV: { x: drawVelocityEffect.x / duration, y: drawVelocityEffect.y / duration },
+                duration,
+                delay
+              });
+              
+              // Decrease spin energy significantly upon first ball contact
+              (cue as any).userSpinY = spinY * 0.3;
             }
 
             // 2. Side spin Throw (Horizontal)
@@ -1204,6 +1260,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 cue.position,
                 Matter.Vector.mult(tangent, throwMagnitude),
               );
+              
+              // Decrease side spin energy upon ball contact
+              Matter.Body.setAngularVelocity(cue, cue.angularVelocity * 0.5);
             }
           }
         }
@@ -1269,6 +1328,24 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           });
 
           Matter.Engine.update(engine, timeStep);
+          
+          if (spinEffectsQueue.length > 0) {
+            for (let i = spinEffectsQueue.length - 1; i >= 0; i--) {
+              const effect = spinEffectsQueue[i];
+              if (effect.delay > 0) {
+                effect.delay--;
+              } else if (effect.duration > 0) {
+                Matter.Body.setVelocity(effect.body, {
+                  x: effect.body.velocity.x + effect.deltaV.x,
+                  y: effect.body.velocity.y + effect.deltaV.y,
+                });
+                effect.duration--;
+              } else {
+                spinEffectsQueue.splice(i, 1);
+              }
+            }
+          }
+
           deltaTime -= timeStep;
           lastTimeRef.current += timeStep;
         }
@@ -2588,7 +2665,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses}
       ref={containerRef}
       style={
-        !isExpanded ? { height: "auto", minHeight: displayHeight + 120 } : {}
+        !isExpanded ? { minHeight: displayHeight + 120, height: displayHeight + 120 } : {}
       }
     >
       {!isExpanded &&

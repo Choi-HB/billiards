@@ -228,7 +228,7 @@ export default function App() {
   }, [gameType, mode, aiDifficulty, handleReset]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-x-hidden overflow-y-auto">
+    <div className="h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-hidden">
       {/* Header */}
       {!isExpanded && (
         <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full shrink-0">
