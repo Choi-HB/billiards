@@ -788,9 +788,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setIsRotated(false);
       const containerWidth =
         containerRef.current?.parentElement?.offsetWidth || window.innerWidth;
-      const availableHeight = Math.max(300, window.innerHeight - 250); // Account for headers and padding
+      
+      const paddingBottom = mobileStatus ? 210 : 130; 
+      const availableHeight = Math.max(300, window.innerHeight - paddingBottom - 60); // 60 for top header
       // Normal scaling for non-expanded
-      const multiplier = window.innerWidth < 768 ? 0.95 : 1;
+      const multiplier = mobileStatus ? 0.95 : 1;
       
       const scaleX = (containerWidth - 40) / fullTableWidth;
       const scaleY = availableHeight / fullTableHeight;
@@ -2665,7 +2667,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses}
       ref={containerRef}
       style={
-        !isExpanded ? { minHeight: displayHeight + 120, height: displayHeight + 120 } : {}
+        !isExpanded ? { minHeight: displayHeight + (isMobile ? 200 : 120), height: displayHeight + (isMobile ? 200 : 120) } : {}
       }
     >
       {!isExpanded &&
@@ -3543,7 +3545,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                 />
               </div>
 
-              {/* Collapsed Shoot Button (Slanted Design matching Request) */}
+              {/* Collapsed Shoot Button (PC) */}
               {!isMobile && (
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
@@ -3560,17 +3562,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   }`}
                 >
                   <Target className="w-5 h-5" />
-                  <span>SHOOT</span>
+                  <span className="hidden sm:inline">SHOOT</span>
                 </button>
               )}
             </div>
 
             {/* 2. Side Spin Control (Mobile/Rotated) */}
             {(isRotated || isMobile) && (
-              <div className="flex flex-row gap-2 w-full pointer-events-auto items-stretch">
-                <div className="panel px-2 py-1 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 min-h-[105px] h-[110px] rounded-xl shadow-lg relative overflow-hidden">
+              <div className="flex flex-row gap-2 w-full pointer-events-auto items-stretch h-[120px]">
+                <div className="panel py-2 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 rounded-xl shadow-lg overflow-hidden relative">
                   {onUserSpinChange && (
-                    <div className="scale-[0.55] md:scale-[0.65] origin-center -my-3">
+                    <div className="scale-[0.65] origin-center shrink-0">
                       <SpinController
                         value={userSpin}
                         onChange={(val) => {
@@ -3581,9 +3583,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-col gap-1.5 flex-1">
-                  <div className="panel px-2 flex flex-col gap-0.5 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[52px] rounded-xl shadow-lg">
-                    <p className="text-[7.5px] uppercase tracking-wider text-sky-400 font-bold">
+                <div className="flex flex-col gap-2 flex-1">
+                  <div className="panel px-2 flex flex-col gap-0 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[50px] rounded-xl shadow-lg shrink-0">
+                    <p className="text-[9px] uppercase tracking-wider text-sky-400 font-bold">
                       미세조정
                     </p>
                     <div className="flex gap-4">
@@ -3627,14 +3629,14 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       window.dispatchEvent(event);
                     }}
                     disabled={gameState !== "idle" || currentTurn === "ai"}
-                    className={`flex-1 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-lg pointer-events-auto h-[52px] ${
+                    className={`h-[62px] shrink-0 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-lg pointer-events-auto ${
                       gameState === "idle" && currentTurn === "player"
                         ? "bg-gradient-to-r from-[#10b981] to-[#34d399] text-black hover:scale-[1.01] active:scale-95 shadow-[#10b981]/30"
                         : "bg-white/5 text-white/20 cursor-not-allowed border-white/5"
                     }`}
                   >
-                    <Target className="w-5 h-5" />
-                    <span className="text-[11px] font-black tracking-widest uppercase">
+                    <Target className="w-6 h-6" />
+                    <span className="text-[13px] font-black tracking-widest uppercase">
                       SHOOT
                     </span>
                   </button>
