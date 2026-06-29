@@ -106,6 +106,31 @@ const TheorySection: React.FC = () => {
         </p>
       </section>
 
+      <section className="bg-black/40 p-8 rounded-2xl border border-white/5 relative">
+        <h3 className="text-2xl font-bold text-purple-400 flex items-center gap-3 mb-6">
+          <Target className="w-7 h-7" /> AI 당구 시뮬레이션의 가치
+        </h3>
+        
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-6">
+          CueMaster AI는 정교한 2D 물리 엔진을 기반으로 설계되었습니다. 단순한 미니 게임을 넘어, 실제 당구에서 발생할 수 있는 마찰력, 충돌 계수, 쿠션의 반발력 등을 수식으로 계산하여 실시간으로 렌더링합니다. 
+        </p>
+        
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="bg-white/5 p-5 rounded-xl">
+             <h4 className="text-white font-bold mb-2">실시간 궤적 예측 알고리즘</h4>
+             <p className="text-[13px] text-[var(--text-secondary)]">
+               사용자가 큐대의 각도와 파워, 회전(당점)을 조절하면, 시스템은 수백 번의 Ray-casting(광선 추적) 기법을 활용하여 충돌 예상 지점과 분리각을 밀리초 단위로 계산합니다. 이를 통해 시각적인 가이드라인을 제공하여, 초보자도 쉽게 분리각의 원리를 눈으로 확인할 수 있습니다.
+             </p>
+          </div>
+          <div className="bg-white/5 p-5 rounded-xl">
+             <h4 className="text-white font-bold mb-2">AI와의 인터랙티브 매치</h4>
+             <p className="text-[13px] text-[var(--text-secondary)]">
+               내장된 AI 플레이어는 테이블 위의 모든 공의 좌표를 스캔하고, 가장 득점 확률이 높은 경로(Pathfinding)를 탐색합니다. 난이도에 따라 AI의 정밀도와 창의적인 쿠션 활용 능력이 달라지며, 이는 플레이어에게 훌륭한 스파링 파트너이자 교보재 역할을 합니다.
+             </p>
+          </div>
+        </div>
+      </section>
+
     </div>
   );
 };

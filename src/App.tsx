@@ -302,89 +302,104 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex-1 flex flex-col items-center justify-center p-4 lg:p-8 relative overflow-hidden"
+            className="flex-1 overflow-y-auto w-full relative"
           >
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none overflow-hidden opacity-20">
-               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite]" style={{ top: '20%' }} />
-               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_1.5s]" style={{ top: '50%' }} />
-               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_3s]" style={{ top: '80%' }} />
-               <div className="absolute left-[30%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
-               <div className="absolute left-[70%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
-            </div>
-
-            <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10">
-            <div className="flex flex-col gap-6">
-              <motion.div
-                initial={{ opacity: 0, x: -50 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.8 }}
-              >
-                <span className="text-sm font-mono tracking-[0.4em] text-[var(--accent-neon)] uppercase mb-2 block">Premium Billiards Engine</span>
-                <h2 className="text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
-                  PLAY &<br/>
-                  <span className="text-[var(--accent-neon)]">IMPROVE.</span>
-                </h2>
-                <p className="text-lg text-[var(--text-secondary)] max-w-md leading-relaxed">
-                  가볍고 재미있게 즐기는 물리엔진 기반 당구 시뮬레이션 게임입니다. 다양한 모드와 AI 매치를 통해 게임을 즐기다 보면 어느새 자연스럽게 당구 실력이 향상되는 것을 느낄 수 있습니다.
-                </p>
-              </motion.div>
-
-              <motion.div 
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4, duration: 0.6 }}
-                className="flex flex-wrap gap-4 mt-4"
-              >
-                <button 
-                  onClick={() => setMode('practice')}
-                  className="px-8 py-4 bg-[var(--accent-neon)] text-black font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_10px_30px_rgba(0,255,204,0.3)] hover:shadow-[0_15px_40px_rgba(255,255,255,0.4)] flex items-center gap-3"
-                >
-                  지금 시작하기 <ChevronRight className="w-5 h-5" />
-                </button>
-              </motion.div>
-              
-              <div className="grid grid-cols-3 gap-8 mt-12 border-t border-white/10 pt-8 max-w-sm">
-                <div className="flex flex-col">
-                  <span className="text-2xl font-bold font-mono">01.</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Physics</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-2xl font-bold font-mono">02.</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">AI Match</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-2xl font-bold font-mono">03.</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Theory</span>
-                </div>
+            <div className="w-full min-h-[calc(100vh-60px)] flex flex-col items-center justify-center p-4 lg:p-8 relative">
+              <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden opacity-20">
+                 <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite]" style={{ top: '20%' }} />
+                 <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_1.5s]" style={{ top: '50%' }} />
+                 <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-[var(--accent-neon)] to-transparent animate-[shimmer_5s_infinite_3s]" style={{ top: '80%' }} />
+                 <div className="absolute left-[30%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
+                 <div className="absolute left-[70%] top-0 h-full w-[1px] bg-[var(--border-color)]" />
               </div>
-            </div>
 
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.8, rotate: 5 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              transition={{ delay: 0.2, duration: 1 }}
-              className="relative hidden lg:block"
-            >
-              <div className="aspect-[4/3] bg-[var(--table-green)] rounded-2xl shadow-[0_50px_100px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] border-[8px] border-[var(--table-wood)] relative overflow-hidden group">
-                <div className="absolute top-1/4 left-1/4 w-12 h-12 bg-white rounded-full shadow-[0_0_20px_white] blur-[2px]" />
-                <div className="absolute top-1/2 left-2/3 w-12 h-12 bg-red-600 rounded-full shadow-[0_0_30px_rgba(220,38,38,0.5)]" />
-                <div className="absolute bottom-1/4 left-1/2 w-12 h-12 bg-yellow-400 rounded-full shadow-[0_0_30px_rgba(250,204,21,0.5)]" />
-                <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_2px,3px_100%] pointer-events-none" />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                  <div className="p-6 border-2 border-[var(--accent-neon)] text-[var(--accent-neon)] font-black uppercase tracking-[0.5em] -rotate-12 translate-y-4 group-hover:translate-y-0 transition-transform">
-                    Play Now
+              <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10 my-auto">
+                <div className="flex flex-col gap-6">
+                  <motion.div
+                    initial={{ opacity: 0, x: -50 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.8 }}
+                  >
+                    <span className="text-sm font-mono tracking-[0.4em] text-[var(--accent-neon)] uppercase mb-2 block">Premium Billiards Engine</span>
+                    <h1 className="text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
+                      PLAY &<br/>
+                      <span className="text-[var(--accent-neon)]">IMPROVE.</span>
+                    </h1>
+                    <p className="text-lg text-[var(--text-secondary)] max-w-md leading-relaxed">
+                      가볍고 재미있게 즐기는 물리엔진 기반 당구 시뮬레이션 게임입니다. 3구, 4구, 포켓볼 등 다양한 모드와 AI 매치를 통해 게임을 즐기다 보면 어느새 자연스럽게 당구 실력이 향상되는 것을 느낄 수 있습니다. 당구 규칙과 스핀, 분리각 등의 핵심 이론도 함께 제공합니다.
+                    </p>
+                  </motion.div>
+
+                  <motion.div 
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4, duration: 0.6 }}
+                    className="flex flex-wrap gap-4 mt-4"
+                  >
+                    <button 
+                      onClick={() => setMode('practice')}
+                      className="px-8 py-4 bg-[var(--accent-neon)] text-black font-black uppercase tracking-widest rounded hover:bg-white transition-all shadow-[0_10px_30px_rgba(0,255,204,0.3)] hover:shadow-[0_15px_40px_rgba(255,255,255,0.4)] flex items-center gap-3"
+                    >
+                      지금 시작하기 <ChevronRight className="w-5 h-5" />
+                    </button>
+                    <button 
+                      onClick={() => {
+                        const theoryEl = document.getElementById('theory-section-home');
+                        if (theoryEl) theoryEl.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="px-8 py-4 bg-transparent border border-white/20 text-white font-black uppercase tracking-widest rounded hover:bg-white/5 transition-all flex items-center gap-3"
+                    >
+                      <BookOpen className="w-5 h-5" /> 이론 학습
+                    </button>
+                  </motion.div>
+                  
+                  <div className="grid grid-cols-3 gap-8 mt-12 border-t border-white/10 pt-8 max-w-sm">
+                    <div className="flex flex-col">
+                      <span className="text-2xl font-bold font-mono">01.</span>
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Physics</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-2xl font-bold font-mono">02.</span>
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">AI Match</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-2xl font-bold font-mono">03.</span>
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">Theory</span>
+                    </div>
                   </div>
                 </div>
+
+                <motion.div 
+                  initial={{ opacity: 0, scale: 0.8, rotate: 5 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  transition={{ delay: 0.2, duration: 1 }}
+                  className="relative hidden lg:block"
+                >
+                  <div className="aspect-[4/3] bg-[var(--table-green)] rounded-2xl shadow-[0_50px_100px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] border-[8px] border-[var(--table-wood)] relative overflow-hidden group">
+                    <div className="absolute top-1/4 left-1/4 w-12 h-12 bg-white rounded-full shadow-[0_0_20px_white] blur-[2px]" />
+                    <div className="absolute top-1/2 left-2/3 w-12 h-12 bg-red-600 rounded-full shadow-[0_0_30px_rgba(220,38,38,0.5)]" />
+                    <div className="absolute bottom-1/4 left-1/2 w-12 h-12 bg-yellow-400 rounded-full shadow-[0_0_30px_rgba(250,204,21,0.5)]" />
+                    <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_2px,3px_100%] pointer-events-none" />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                      <div className="p-6 border-2 border-[var(--accent-neon)] text-[var(--accent-neon)] font-black uppercase tracking-[0.5em] -rotate-12 translate-y-4 group-hover:translate-y-0 transition-transform">
+                        Play Now
+                      </div>
+                    </div>
+                  </div>
+                  <div className="absolute -top-6 -right-6 p-4 panel border-[var(--accent-neon)] shadow-[0_0_20px_rgba(0,255,204,0.2)] animate-bounce-slow">
+                     <Target className="w-8 h-8 text-[var(--accent-neon)]" />
+                  </div>
+                  <div className="absolute -bottom-6 -left-6 p-4 panel border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.2)]">
+                     <Gamepad2 className="w-8 h-8 text-yellow-400" />
+                  </div>
+                </motion.div>
               </div>
-              <div className="absolute -top-6 -right-6 p-4 panel border-[var(--accent-neon)] shadow-[0_0_20px_rgba(0,255,204,0.2)] animate-bounce-slow">
-                 <Target className="w-8 h-8 text-[var(--accent-neon)]" />
-              </div>
-              <div className="absolute -bottom-6 -left-6 p-4 panel border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.2)]">
-                 <Gamepad2 className="w-8 h-8 text-yellow-400" />
-              </div>
-            </motion.div>
-          </div>
-        </motion.main>
+            </div>
+
+            <div id="theory-section-home" className="w-full pb-32">
+               <TheorySection />
+            </div>
+          </motion.main>
       ) : mode === 'policy' || mode === 'terms' || mode === 'about' || mode === 'contact' ? (
         <motion.main 
           key="legal-section"
