@@ -1,0 +1,65 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#022c22" />
+    </radialGradient>
+    
+    <radialGradient id="shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="20%" stop-color="#000000" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Cue Ball Gradient -->
+    <radialGradient id="cueBallGrad" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="70%" stop-color="#e5e7eb" />
+      <stop offset="95%" stop-color="#9ca3af" />
+      <stop offset="100%" stop-color="#374151" />
+    </radialGradient>
+    
+    <!-- Red Ball Gradient -->
+    <radialGradient id="redBallGrad" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#fca5a5" />
+      <stop offset="20%" stop-color="#ef4444" />
+      <stop offset="70%" stop-color="#991b1b" />
+      <stop offset="100%" stop-color="#450a0a" />
+    </radialGradient>
+
+    <linearGradient id="stickWood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#92400e" />
+      <stop offset="30%" stop-color="#f59e0b" />
+      <stop offset="70%" stop-color="#b45309" />
+      <stop offset="100%" stop-color="#451a03" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#felt)" />
+  
+  <!-- Shadows -->
+  <ellipse cx="820" cy="420" rx="150" ry="45" fill="url(#shadow)" />
+  <ellipse cx="440" cy="380" rx="140" ry="40" fill="url(#shadow)" />
+
+  <!-- Red Ball -->
+  <circle cx="750" cy="330" r="140" fill="url(#redBallGrad)" />
+  
+  <!-- Cue Ball -->
+  <circle cx="400" cy="290" r="130" fill="url(#cueBallGrad)" />
+
+  <!-- Specular Highlights -->
+  <ellipse cx="690" cy="240" rx="35" ry="18" fill="#ffffff" opacity="0.65" transform="rotate(-35 690 240)" style="filter: blur(2px);" />
+  <ellipse cx="350" cy="210" rx="30" ry="15" fill="#ffffff" opacity="0.8" transform="rotate(-35 350 210)" style="filter: blur(1px);" />
+
+  <!-- Cue Stick -->
+  <g transform="rotate(18 200 200)">
+    <!-- Shaft -->
+    <polygon points="-250,185 240,202 240,218 -250,235" fill="url(#stickWood)" />
+    <!-- Ferrule -->
+    <polygon points="240,202 290,204 290,216 240,218" fill="#f3f4f6" />
+    <!-- Tip -->
+    <path d="M 290 204 Q 305 210 290 216 Z" fill="#1e3a8a" />
+    <!-- Highlight on stick -->
+    <polygon points="-250,192 290,206 290,210 -250,205" fill="#ffffff" opacity="0.25" />
+  </g>
+</svg>

@@ -30,7 +30,7 @@ import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
 import { soundManager } from './lib/sound';
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>('dashboard');
+  const [mode, setMode] = useState<AppMode>('practice');
   const [gameType, setGameType] = useState<GameType>('3ball');
   const [score, setScore] = useState(0);
   const [consecutiveScore, setConsecutiveScore] = useState(0);
