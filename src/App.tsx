@@ -24,13 +24,51 @@ import {
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import TheorySection from './components/TheorySection';
+import { GameGuideSection } from './components/GameGuideSection';
 import { PrivacyPolicy, TermsOfService, AboutUs, ContactUs } from './components/LegalPages';
 import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
 import { soundManager } from './lib/sound';
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>('practice');
+  const [mode, setModeState] = useState<AppMode>(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash.replace('#', '');
+      if (['practice', 'aimatch', 'theory', 'dashboard', 'about', 'contact', 'terms', 'policy'].includes(hash)) {
+        return hash as AppMode;
+      }
+    }
+    return 'practice';
+  });
+
+  const setMode = useCallback((newMode: AppMode) => {
+    setModeState(newMode);
+    if (typeof window !== 'undefined') {
+      const hash = newMode === 'practice' ? '' : `#${newMode}`;
+      if (window.location.hash !== hash) {
+        window.history.pushState(null, '', hash || window.location.pathname);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleHash = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (['practice', 'aimatch', 'theory', 'dashboard', 'about', 'contact', 'terms', 'policy'].includes(hash)) {
+        setModeState(hash as AppMode);
+      } else if (!hash) {
+        setModeState('practice');
+      }
+    };
+    window.addEventListener('hashchange', handleHash);
+    window.addEventListener('popstate', handleHash);
+    return () => {
+      window.removeEventListener('hashchange', handleHash);
+      window.removeEventListener('popstate', handleHash);
+    };
+  }, []);
+
   const [gameType, setGameType] = useState<GameType>('3ball');
   const [score, setScore] = useState(0);
   const [consecutiveScore, setConsecutiveScore] = useState(0);
@@ -239,7 +277,7 @@ export default function App() {
           <div className="flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
             <NavItem 
               icon={<LayoutDashboard className="w-4 h-4" />}
-              label="HOME" 
+              label="홈 (대시보드)" 
               active={mode === 'dashboard'} 
               onClick={() => setMode('dashboard')} 
             />
@@ -260,6 +298,12 @@ export default function App() {
               label="이론 학습" 
               active={mode === 'theory'} 
               onClick={() => setMode('theory')} 
+            />
+            <NavItem 
+              icon={<Info className="w-4 h-4" />}
+              label="소개" 
+              active={mode === 'about'} 
+              onClick={() => setMode('about')} 
             />
           </div>
 
@@ -419,11 +463,19 @@ export default function App() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className={`flex-1 p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${mode === 'theory' ? 'items-center justify-center' : (isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]')} gap-6 relative overflow-x-hidden overflow-y-auto select-none transition-all duration-500`}
+          className="flex-1 w-full flex flex-col overflow-x-hidden overflow-y-auto"
         >
-          
-          {/* Top Game Navigation Bar (Mobile) - Order 0 */}
-          {mode !== 'theory' && !isExpanded && (
+          {mode === 'theory' ? (
+            <div className="w-full p-4 lg:p-8 flex items-center justify-center">
+              <TheorySection />
+            </div>
+          ) : (
+            <>
+              {/* Game Table Arena */}
+              <div className={`w-full p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]'} gap-6 relative select-none transition-all duration-500`}>
+                
+                {/* Top Game Navigation Bar (Mobile) - Order 0 */}
+                {!isExpanded && (
             <div className="col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton label="3구" active={gameType === '3ball'} onClick={() => setGameType('3ball')} />
@@ -482,55 +534,55 @@ export default function App() {
                     </div>
                   </div>
 
-                    {/* 게임 규칙 안내 */}
-                    <div className="bg-white/5 p-4 rounded-lg mt-2 border border-white/10">
-                      <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
-                        <ScrollText className="w-4 h-4 text-emerald-400" />
-                        게임 규칙 안내
-                      </h4>
-                      <div className="text-[10px] md:text-[11px] text-[var(--text-secondary)] leading-relaxed space-y-3">
-                        {gameType === '8ball' && (
-                          <div className="animate-in fade-in duration-300">
-                            <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 규칙:</p>
-                            <ul className="list-disc pl-3 space-y-1">
-                              <li>목적구들을 포켓에 넣으세요. 모든 공은 1점입니다.</li>
-                              <li>7점을 모은 후 8번 공을 넣으면 승리합니다!</li>
-                            </ul>
-                          </div>
-                        )}
-                        {(gameType === '3ball' || gameType === '4ball') && (
-                          <div className="animate-in fade-in duration-300">
-                            <p className="font-bold text-[var(--accent-neon)] mb-1">{gameType === '3ball' ? '3구' : '4구'} 규칙:</p>
-                            <ul className="list-disc pl-3 space-y-1">
-                              <li>{gameType === '3ball' ? '두 개의 목적구를 모두 맞춰야 합니다. (쓰리쿠션 필요)' : '목적구 2개를 연달아 맞추면 1점입니다.'}</li>
-                              <li>먼저 <strong className="text-white">10점</strong>을 달성하면 승리합니다!</li>
-                            </ul>
-                          </div>
-                        )}
-                      </div>
+                  {/* 게임 규칙 안내 */}
+                  <div className="bg-white/5 p-4 rounded-lg mt-2 border border-white/10">
+                    <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
+                      <ScrollText className="w-4 h-4 text-emerald-400" />
+                      게임 규칙 안내
+                    </h4>
+                    <div className="text-[10px] md:text-[11px] text-[var(--text-secondary)] leading-relaxed space-y-3">
+                      {gameType === '8ball' && (
+                        <div className="animate-in fade-in duration-300">
+                          <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 규칙:</p>
+                          <ul className="list-disc pl-3 space-y-1">
+                            <li>목적구들을 포켓에 넣으세요. 모든 공은 1점입니다.</li>
+                            <li>7점을 모은 후 8번 공을 넣으면 승리합니다!</li>
+                          </ul>
+                        </div>
+                      )}
+                      {(gameType === '3ball' || gameType === '4ball') && (
+                        <div className="animate-in fade-in duration-300">
+                          <p className="font-bold text-[var(--accent-neon)] mb-1">{gameType === '3ball' ? '3구' : '4구'} 규칙:</p>
+                          <ul className="list-disc pl-3 space-y-1">
+                            <li>{gameType === '3ball' ? '두 개의 목적구를 모두 맞춰야 합니다. (쓰리쿠션 필요)' : '목적구 2개를 연달아 맞추면 1점입니다.'}</li>
+                            <li>먼저 <strong className="text-white">10점</strong>을 달성하면 승리합니다!</li>
+                          </ul>
+                        </div>
+                      )}
                     </div>
+                  </div>
 
-                    {/* 조작 방법 */}
-                    <div className="bg-white/5 p-4 rounded-lg mt-4 border border-white/10">
-                      <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
-                        <Info className="w-4 h-4 text-[var(--accent-neon)]" />
-                        조작 방법
-                      </h4>
-                      <ul className="text-[10px] md:text-[11px] text-[var(--text-secondary)] space-y-2">
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">화살표</kbd>로 미세조정)
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
-                        </li>
-                      </ul>
-                    </div>
+                  {/* 조작 방법 */}
+                  <div className="bg-white/5 p-4 rounded-lg mt-4 border border-white/10">
+                    <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
+                      <Info className="w-4 h-4 text-[var(--accent-neon)]" />
+                      조작 방법
+                    </h4>
+                    <ul className="text-[10px] md:text-[11px] text-[var(--text-secondary)] space-y-2">
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">화살표</kbd>로 미세조정)
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-col gap-6">
@@ -686,21 +738,36 @@ export default function App() {
               <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} />
             </div>
             {/* Shoot button moved to BilliardsTable component */}
-          </aside>
+            </aside>
+          )}
+        </div>
+
+              {/* Comprehensive Educational Publisher Content - Placed strictly at the bottom of the page */}
+              <div className="w-full px-4 md:px-8 pb-20 max-w-6xl mx-auto">
+                <GameGuideSection 
+                  gameType={gameType} 
+                  onOpenTheory={() => setMode('theory')} 
+                />
+              </div>
+            </>
           )}
         </motion.main>
       )}
       </AnimatePresence>
 
-      <footer className="h-auto md:h-[60px] py-4 bg-[#0a0c0f] flex flex-col md:flex-row items-center justify-between px-8 text-[10px] text-[#888] tracking-widest uppercase border-t border-white/5 gap-4 shrink-0">
-        <div className="flex gap-4 items-center font-bold">
-          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('about')}>About</span>
-          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('contact')}>문의하기</span>
-          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('terms')}>이용약관</span>
-          <span className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('policy')}>개인정보처리방침</span>
+      <footer className="h-auto py-5 bg-[#0a0c0f] flex flex-col md:flex-row items-center justify-between px-6 md:px-10 text-[11px] text-[#888] border-t border-white/5 gap-4 shrink-0 select-text">
+        <div className="flex flex-wrap gap-4 items-center font-bold">
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('dashboard')}>홈</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('practice')}>실전 당구</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('aimatch')}>AI 대결</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('theory')}>당구 이론 & 시스템</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('about')}>소개 (About)</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('contact')}>문의하기 (Contact)</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('terms')}>이용약관</button>
+          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('policy')}>개인정보처리방침</button>
         </div>
-        <div>
-          DESIGNED FOR AI-DRIVEN BILLIARDS EDUCATION • SYSTEM v2.4.0
+        <div className="text-[10px] text-white/50 text-center md:text-right">
+          © 2026 CUEMASTER • AI & PHYSICS BILLIARDS EDUCATION PLATFORM • ALL RIGHTS RESERVED
         </div>
       </footer>
     </div>

@@ -1,65 +1,94 @@
 import React from 'react';
+import { Shield, FileText, Info, Mail, CheckCircle2, Lock, ExternalLink } from 'lucide-react';
 
 export const PrivacyPolicy: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-black/40 rounded-xl border border-white/10 text-[var(--text-secondary)] leading-relaxed">
-      <h2 className="text-3xl font-bold text-white mb-8 border-b border-white/20 pb-4">개인정보처리방침</h2>
-      <div className="space-y-6">
+    <div className="max-w-4xl mx-auto p-6 md:p-10 bg-[#161a1f] rounded-2xl border border-white/10 text-[var(--text-secondary)] leading-relaxed shadow-2xl">
+      <div className="flex items-center gap-3 mb-6 border-b border-white/15 pb-4">
+        <Shield className="w-8 h-8 text-[var(--accent-neon)]" />
+        <div>
+          <h2 className="text-2xl md:text-3xl font-black text-white">개인정보처리방침 (Privacy Policy)</h2>
+          <p className="text-xs text-[var(--text-secondary)]">CueMaster AI 서비스의 이용자 정보 보호 및 구글 애드센스 정책 준수</p>
+        </div>
+      </div>
+
+      <div className="space-y-8 text-sm md:text-base">
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">1. 개인정보의 처리 목적</h3>
-          <p>CueMaster AI (이하 '회사')는 다음의 목적을 위하여 개인정보를 처리합니다. 처리하고 있는 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며 이용 목적이 변경될 시에는 「개인정보 보호법」 에 따라 별도의 동의를 받는 등 필요한 조치를 이행할 예정입니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>서비스 제공: 게임 시뮬레이션 및 사용자 환경 커스터마이징, 점수 기록 및 분석 등</li>
-            <li>서비스 개선: AI 모델 학습 및 시스템 오류 수정, 신규 기능 개발</li>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">01.</span> 총칙 및 기본 방침
+          </h3>
+          <p>
+            CueMaster(이하 '서비스' 또는 '운영자')는 이용자의 개인정보를 매우 소중하게 생각하며, 「개인정보 보호법」, 「정보통신망 이용촉진 및 정보보호 등에 관한 법률」 및 Google AdSense 프로그램 정책을 엄격히 준수합니다. 본 방침을 통해 수집되는 데이터와 이용 목적, 그리고 쿠키(Cookie) 관리에 관한 이용자의 권리를 투명하게 공개합니다.
+          </p>
+        </section>
+
+        <section className="bg-black/30 p-5 rounded-xl border border-white/5">
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">02.</span> Google AdSense 및 쿠키(Cookie) 정책 (필수 고지)
+          </h3>
+          <p className="mb-3">
+            본 웹사이트는 구글(Google LLC)이 제공하는 웹 광고 서비스인 <strong>Google AdSense</strong>를 게재하고 있습니다. 구글 및 제3자 광고 네트워크와의 광고 제공과 관련하여 다음과 같은 정책이 적용됩니다:
+          </p>
+          <ul className="list-disc pl-6 space-y-2 text-white/90">
+            <li>
+              <strong>쿠키(Cookie)의 사용:</strong> 구글은 제3자 공급업체로서 쿠키를 사용하여 이용자가 본 사이트 및 인터넷상의 다른 웹사이트를 방문한 기록을 바탕으로 광고를 게재합니다.
+            </li>
+            <li>
+              <strong>광고 쿠키의 활용:</strong> 구글의 광고 쿠키 사용으로 구글 및 그 파트너는 인터넷 방문 기록을 바탕으로 사용자에게 최적화된 맞춤형 광고를 제공할 수 있습니다.
+            </li>
+            <li>
+              <strong>맞춤형 광고 게재 비활성화:</strong> 이용자는 <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-neon)] underline font-semibold inline-flex items-center gap-1">구글 광고 설정 (Google Ads Settings) <ExternalLink className="w-3.5 h-3.5" /></a>을 방문하여 맞춤형 광고를 비활성화하거나 관심기반 광고 수신을 거부할 수 있습니다.
+            </li>
+            <li>
+              또한 제3자 공급업체의 맞춤형 광고용 쿠키 사용을 원하지 않는 경우 <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-neon)] underline font-semibold inline-flex items-center gap-1">www.aboutads.info <ExternalLink className="w-3.5 h-3.5" /></a> 웹사이트를 통해 비활성화할 수 있습니다.
+            </li>
           </ul>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">2. 수집하는 개인정보 항목</h3>
-          <p>회사는 서비스 제공을 위해 아래와 같은 최소한의 개인정보 및 비식별 데이터를 수집하고 있습니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>필수 항목: 접속 IP 정보, 쿠키, 서비스 이용 기록(게임 플레이 로그 등)</li>
-            <li>선택 항목: 없음</li>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">03.</span> 수집하는 정보 및 수집 방법
+          </h3>
+          <p className="mb-2">회사는 서비스 제공, 게임 시뮬레이션 환경 최적화, 웹 오류 디버깅을 위해 아래의 비식별 기술 데이터를 자동으로 수집할 수 있습니다:</p>
+          <ul className="list-disc pl-6 space-y-1.5">
+            <li>자동 수집 항목: 브라우저 종류, 운영체제(OS), 화면 해상도, 접속 일시, 참조 URL, 서비스 내 게임 진행 로그</li>
+            <li>문의하기 이용 시 수집 항목: 문의 접수를 위해 작성자가 입력한 성명 및 이메일 주소, 문의 내용 (답변 완료 후 관련 법령에 따라 파기)</li>
           </ul>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">3. 개인정보의 처리 및 보유 기간</h3>
-          <p>① 회사는 법령에 따른 개인정보 보유·이용기간 또는 정보주체로부터 개인정보 수집 시에 동의받은 개인정보 보유·이용기간 내에서 개인정보를 처리·보유합니다.</p>
-          <p>② 각각의 개인정보 처리 및 보유 기간은 다음과 같습니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>웹사이트 방문 기록: 3개월 (통신비밀보호법)</li>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">04.</span> 개인정보의 보유 및 파기 절차
+          </h3>
+          <p>
+            운영자는 원칙적으로 개인정보 수집 및 이용 목적이 달성된 후에는 해당 정보를 지체 없이 파기합니다. 통신비밀보호법에 따른 웹사이트 로그 기록은 법정 보존 기간(3개월) 동안 안전하게 보관 후 전자적 복구가 불가능한 방법으로 영구 삭제됩니다.
+          </p>
+        </section>
+
+        <section>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">05.</span> 이용자의 권리와 브라우저 쿠키 제어
+          </h3>
+          <p className="mb-2">이용자는 사용하는 웹 브라우저의 옵션을 조정하여 모든 쿠키를 허용하거나, 쿠키가 저장될 때마다 확인을 거치거나, 모든 쿠키의 저장을 거부할 수 있습니다:</p>
+          <ul className="list-disc pl-6 space-y-1 text-sm">
+            <li>Chrome: [설정] &gt; [개인정보 및 보안] &gt; [서드 파티 쿠키] 설정</li>
+            <li>Safari: [환경설정] &gt; [크로스 사이트 추적 방지] 및 [모든 쿠키 차단] 설정</li>
+            <li>Edge: [설정] &gt; [쿠키 및 사이트 권한] 설정</li>
           </ul>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">4. 정보주체의 권리, 의무 및 그 행사방법</h3>
-          <p>이용자는 개인정보주체로서 다음과 같은 권리를 행사할 수 있습니다.</p>
-          <ol className="list-decimal pl-6 mt-2">
-            <li>개인정보 열람요구</li>
-            <li>오류 등이 있을 경우 정정 요구</li>
-            <li>삭제요구</li>
-            <li>처리정지 요구</li>
-          </ol>
-        </section>
-
-        <section>
-          <h3 className="text-xl font-bold text-white mb-2">5. 개인정보의 파기</h3>
-          <p>회사는 원칙적으로 개인정보 처리목적이 달성된 경우에는 지체없이 해당 개인정보 파기합니다. 파기의 절차, 기한 및 방법은 다음과 같습니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>파기절차: 이용자가 입력한 정보는 목적 달성 후 즉시 파기됩니다.</li>
-            <li>파기방법: 전자적 파일 형태의 정보는 기록을 재생할 수 없는 기술적 방법을 사용합니다.</li>
-          </ul>
-        </section>
-
-        <section>
-          <h3 className="text-xl font-bold text-white mb-2">6. 구글 애드센스 및 광고 네트워크</h3>
-          <p>본 웹사이트는 구글 애드센스(Google AdSense)를 포함한 제3자 광고를 게재할 수 있습니다. 광고 제공업체는 사용자에게 맞춤형 광고를 제공하기 위해 쿠키(Cookie) 파일과 같은 추적 기술을 사용할 수 있습니다. 사용자는 언제든지 브라우저 설정을 통해 쿠키를 거부하거나 삭제할 수 있습니다.</p>
-        </section>
-
-        <section className="text-sm mt-12 border-t border-white/20 pt-6">
-          <p>공고일자: 2026년 5월 16일</p>
-          <p>시행일자: 2026년 5월 16일</p>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <span className="text-[var(--accent-neon)]">06.</span> 개인정보 보호 책임자 및 문의
+          </h3>
+          <p>
+            개인정보 보호 관련 문의 및 불만 처리, 열람 청구는 아래의 담당 부서로 연락해 주시면 신속하고 성실하게 답변드리겠습니다.
+          </p>
+          <div className="mt-3 bg-black/40 p-4 rounded-lg border border-white/5 text-sm space-y-1">
+            <p><strong>서비스명:</strong> CueMaster (https://billiards-efv.pages.dev/)</p>
+            <p><strong>책임자 및 이메일:</strong> isendonet@gmail.com</p>
+            <p><strong>공고일자:</strong> 2026년 5월 16일 (최종 개정일: 2026년 10월 5일)</p>
+          </div>
         </section>
       </div>
     </div>
@@ -68,50 +97,55 @@ export const PrivacyPolicy: React.FC = () => {
 
 export const TermsOfService: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-black/40 rounded-xl border border-white/10 text-[var(--text-secondary)] leading-relaxed">
-      <h2 className="text-3xl font-bold text-white mb-8 border-b border-white/20 pb-4">서비스 이용약관</h2>
-      <div className="space-y-6">
+    <div className="max-w-4xl mx-auto p-6 md:p-10 bg-[#161a1f] rounded-2xl border border-white/10 text-[var(--text-secondary)] leading-relaxed shadow-2xl">
+      <div className="flex items-center gap-3 mb-6 border-b border-white/15 pb-4">
+        <FileText className="w-8 h-8 text-[var(--accent-neon)]" />
+        <div>
+          <h2 className="text-2xl md:text-3xl font-black text-white">서비스 이용약관 (Terms of Service)</h2>
+          <p className="text-xs text-[var(--text-secondary)]">CueMaster 당구 교육 및 시뮬레이터 이용에 관한 기본 규정</p>
+        </div>
+      </div>
+
+      <div className="space-y-6 text-sm md:text-base">
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 1 조 (목적)</h3>
-          <p>본 약관은 CueMaster AI(이하 "회사"라 합니다)가 제공하는 당구 시뮬레이션 웹서비스(이하 "서비스"라 합니다)의 이용과 관련하여 회사와 회원 간의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.</p>
+          <h3 className="text-lg font-bold text-white mb-2">제 1 조 (목적)</h3>
+          <p>
+            본 약관은 CueMaster(이하 "서비스")가 제공하는 물리 엔진 기반 당구 시뮬레이션 게임, 당구 이론 및 시스템 정보 제공 서비스의 이용 조건 및 절차, 권리와 의무 사항을 규정함을 목적으로 합니다.
+          </p>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 2 조 (용어의 정의)</h3>
-          <p>이 약관에서 사용하는 용어의 정의는 다음과 같습니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>"서비스"라 함은 접속 가능한 유무선 단말기의 종류와 상관없이 회원이 이용할 수 있는 CueMaster AI 제반 서비스를 의미합니다.</li>
-            <li>"이용자"라 함은 회사의 웹사이트에 접속하여 본 약관에 따라 회사가 제공하는 서비스를 받는 회원 및 비회원을 말합니다.</li>
+          <h3 className="text-lg font-bold text-white mb-2">제 2 조 (용어의 정의)</h3>
+          <ul className="list-disc pl-6 space-y-1">
+            <li>"이용자"란 본 웹사이트에 접속하여 본 약관에 따라 서비스를 이용하는 모든 방문객을 말합니다.</li>
+            <li>"콘텐츠"란 서비스 내에서 제공되는 당구 2D 시뮬레이터, AI 대전, 쓰리쿠션 시스템 계산 공식, 가이드 문서, 이미지 및 음향 데이터를 의미합니다.</li>
           </ul>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 3 조 (약관의 게시와 개정)</h3>
-          <p>① 회사는 이 약관의 내용을 회원이 쉽게 알 수 있도록 서비스 초기 화면에 게시합니다.</p>
-          <p>② 회사는 "약관의 규제에 관한 법률", "정보통신망 이용촉진 및 정보보호 등에 관한 법률(이하 "정보통신망법")" 등 관련법을 위배하지 않는 범위에서 이 약관을 개정할 수 있습니다.</p>
+          <h3 className="text-lg font-bold text-white mb-2">제 3 조 (서비스의 제공 및 변경)</h3>
+          <p>
+            1. 본 서비스는 모든 사용자에게 무료로 제공되는 비상업적/교육적 목적의 당구 시뮬레이션 및 이론 강좌 웹 애플리케이션입니다.<br />
+            2. 운영자는 기술적 개선이나 콘텐츠 보강을 위해 서비스 내용을 사전 공지 후 변경할 수 있습니다.
+          </p>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 4 조 (서비스의 제공 등)</h3>
-          <p>회사는 다음과 같은 서비스를 제공합니다.</p>
-          <ul className="list-disc pl-6 mt-2">
-            <li>물리 엔진 기반 3구, 4구, 포켓볼 시뮬레이션 게임</li>
-            <li>AI 기반 당구 훈련 시스템</li>
-            <li>당구 이론 및 시스템 정보 제공</li>
-            <li>기타 회사가 추가 개발하거나 다른 회사와의 제휴계약 등을 통해 제공하는 서비스</li>
+          <h3 className="text-lg font-bold text-white mb-2">제 4 조 (이용자의 의무 및 금지행위)</h3>
+          <p>이용자는 다음 각 호의 행위를 하여서는 안 됩니다:</p>
+          <ul className="list-disc pl-6 space-y-1 mt-2">
+            <li>서비스 서버 및 네트워크에 비정상적인 트래픽을 유발하는 자동화 스크립트 실행</li>
+            <li>서비스의 소스 코드나 지적재산권을 무단으로 복제, 리버스 엔지니어링하여 불법 유포하는 행위</li>
+            <li>타인의 명의를 도용하여 문의하거나 허위 사실을 유포하는 행위</li>
           </ul>
         </section>
 
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 5 조 (서비스의 변경)</h3>
-          <p>회사는 상당한 이유가 있는 경우에 운영상, 기술상의 필요에 따라 제공하고 있는 전부 또는 일부 서비스를 변경할 수 있습니다. 변경될 서비스의 내용 및 제공일자 등에 대해서는 사전에 공지합니다.</p>
-        </section>
-
-        <section>
-          <h3 className="text-xl font-bold text-white mb-2">제 6 조 (면책조항)</h3>
-          <p>① 회사는 천재지변 또는 이에 준하는 불가항력으로 인하여 서비스를 제공할 수 없는 경우에는 서비스 제공에 관한 책임이 면제됩니다.</p>
-          <p>② 회사는 이용자의 귀책사유로 인한 서비스 이용의 장애에 대하여 책임을 지지 않습니다.</p>
-          <p>③ 회사는 웹사이트를 통해 제공되는 당구 이론이나 규칙에 대해 일체의 신뢰성이나 정확성을 보증하지 않으며, 이를 활용하여 발생하는 결과 및 손해에 대해 책임지지 않습니다.</p>
+          <h3 className="text-lg font-bold text-white mb-2">제 5 조 (면책조항)</h3>
+          <p>
+            1. 본 서비스에서 제공하는 쓰리쿠션 시스템(파이브 앤 하프, 플러스 투 등) 수치와 물리 시뮬레이션은 수학적 근사 모델에 기반하며, 실제 현장 당구대(천의 상태, 습도, 초크 등)의 환경에 따라 결과가 다를 수 있습니다.<br />
+            2. 운영자는 천재지변, 서비스 점검 등으로 인한 일시적 서비스 중단에 대해 책임을 지지 않습니다.
+          </p>
         </section>
       </div>
     </div>
@@ -120,26 +154,62 @@ export const TermsOfService: React.FC = () => {
 
 export const AboutUs: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-black/40 rounded-xl border border-white/10 text-[var(--text-secondary)] leading-relaxed">
-      <h2 className="text-3xl font-bold text-white mb-8 border-b border-white/20 pb-4">CueMaster AI 소개</h2>
-      <div className="space-y-6">
+    <div className="max-w-4xl mx-auto p-6 md:p-10 bg-[#161a1f] rounded-2xl border border-white/10 text-[var(--text-secondary)] leading-relaxed shadow-2xl">
+      <div className="flex items-center gap-3 mb-6 border-b border-white/15 pb-4">
+        <Info className="w-8 h-8 text-[var(--accent-neon)]" />
+        <div>
+          <h2 className="text-2xl md:text-3xl font-black text-white">CueMaster 서비스 소개 (About Us)</h2>
+          <p className="text-xs text-[var(--text-secondary)]">스마트 물리 엔진 기반 당구 연습 & 정통 시스템 이론 교육 플랫폼</p>
+        </div>
+      </div>
+
+      <div className="space-y-6 text-sm md:text-base">
         <section>
-          <h3 className="text-xl font-bold text-[var(--accent-neon)] mb-2">Billiards Learning & Simulation</h3>
-          <p>CueMaster AI는 실제 물리 엔진과 수학적 알고리즘을 바탕으로 제작된 고품질 웹 당구 시뮬레이션입니다. 남녀노소 누구나 온라인에서 쉽게 당구 (3구, 4구, 포켓볼)를 즐기고 배울 수 있도록 설계되었습니다.</p>
-          <br/>
-          <p>단순한 게임을 넘어 '파이브 앤 하프 시스템(Five and half system)', '플러스 투 시스템(Plus Two system)' 등 실전 당구 이론을 화면상에 구현하여, 실제 당구장에서 게임을 하는 것과 같이 연습하고 응용해볼 수 있는 훌륭한 교육 도구입니다.</p>
+          <h3 className="text-lg md:text-xl font-bold text-[var(--accent-neon)] mb-2">
+            개발 목적 및 교육 철학
+          </h3>
+          <p>
+            당구는 고도의 기하학, 물리학, 그리고 멘탈 관리가 융합된 과학적 스포츠입니다. 하지만 많은 초보자와 아마추어 동호인들은 
+            복잡한 다이아몬드 시스템 공식(파이브 앤 하프, 플러스 시스템 등)이나 공의 회전(당점)에 따른 분리각 변화를 머릿속으로 시각화하는 데 큰 어려움을 겪습니다.
+          </p>
+          <p className="mt-2">
+            <strong>CueMaster</strong>는 누구나 웹 브라우저에서 별도의 프로그램 설치 없이 3구(쓰리쿠션), 4구(캐롬), 포켓볼(에이트볼)을 
+            직접 조작하며 물리적 충돌 메커니즘을 체험하고, 이론 강좌와 결합하여 실력을 비약적으로 향상시킬 수 있도록 기획·개발되었습니다.
+          </p>
         </section>
-        <section>
-          <h3 className="text-xl font-bold text-white mb-2">Our Mission</h3>
-          <ul className="list-disc pl-6 space-y-2">
-            <li><strong>누구나 즐기는 당구:</strong> 복잡한 설치 없이 브라우저 환경에서 최적화된 시뮬레이션을 제공합니다.</li>
-            <li><strong>데이터 기반 피드백:</strong> 내가 친 각도와 당점, 세기를 실시간 데이터로 보여주어 직관적인 학습을 돕습니다.</li>
-            <li><strong>오락과 교육의 융합:</strong> 게임의 재미적 요소와 당구의 과학적 원리를 결합하여 최상의 시너지를 만듭니다.</li>
-          </ul>
+
+        <section className="grid md:grid-cols-3 gap-4 pt-2">
+          <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+            <h4 className="text-white font-bold mb-1 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent-neon)]" /> 정밀 2D 물리 엔진
+            </h4>
+            <p className="text-xs text-[var(--text-secondary)]">
+              탄성 충돌 보존 법칙, 구름 마찰 계수, 쿠션의 반발력 및 회전 스핀(English) 반사각 변화를 실시간으로 연산합니다.
+            </p>
+          </div>
+          <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+            <h4 className="text-white font-bold mb-1 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent-neon)]" /> AI 알고리즘 매치
+            </h4>
+            <p className="text-xs text-[var(--text-secondary)]">
+              초급부터 고급까지 다양한 난이도의 가상 AI와 맞대결을 펼치며 자신의 실력을 객관적으로 점검할 수 있습니다.
+            </p>
+          </div>
+          <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+            <h4 className="text-white font-bold mb-1 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent-neon)]" /> 정통 당구 시스템 교재
+            </h4>
+            <p className="text-xs text-[var(--text-secondary)]">
+              한국 및 국제 표준 당구 규칙, 당구 용어 순화 사전, 쓰리쿠션 계산 공식 매뉴얼을 체계적으로 수록했습니다.
+            </p>
+          </div>
         </section>
+
         <section>
-          <h3 className="text-xl font-bold text-white mb-2">Technology</h3>
-          <p>본 웹 애플리케이션은 최신 웹 기술인 React 18, TypeScript, Tailwind CSS, 그리고 강력한 2D 물리 엔진을 사용하여 구축되었습니다. 모든 충돌 로직과 마찰력, 당점(Spin)의 시뮬레이션을 60FPS 이상의 부드러운 환경에서 구현합니다.</p>
+          <h3 className="text-lg md:text-xl font-bold text-white mb-2">콘텐츠 품질 관리 및 피드백</h3>
+          <p>
+            CueMaster는 이용자 여러분의 피드백을 바탕으로 시스템 공식의 정확도와 물리 엔진 시뮬레이션의 감도를 지속적으로 업데이트하고 있습니다. 당구 동호인 및 입문자 모두에게 신뢰받는 최고의 무료 당구 학습 플랫폼이 되도록 최선을 다하겠습니다.
+          </p>
         </section>
       </div>
     </div>
@@ -148,23 +218,66 @@ export const AboutUs: React.FC = () => {
 
 export const ContactUs: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto p-8 bg-black/40 rounded-xl border border-white/10 text-[var(--text-secondary)] leading-relaxed">
-      <h2 className="text-3xl font-bold text-white mb-8 border-b border-white/20 pb-4">문의하기</h2>
-      <form action="https://formspree.io/f/mkopwvag" method="POST" className="space-y-6">
+    <div className="max-w-4xl mx-auto p-6 md:p-10 bg-[#161a1f] rounded-2xl border border-white/10 text-[var(--text-secondary)] leading-relaxed shadow-2xl">
+      <div className="flex items-center gap-3 mb-6 border-b border-white/15 pb-4">
+        <Mail className="w-8 h-8 text-[var(--accent-neon)]" />
         <div>
-          <label className="block text-sm font-medium text-white mb-2">이름</label>
-          <input type="text" name="name" required className="w-full bg-[#111] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] focus:ring-1 focus:ring-[var(--accent-neon)] transition-colors" />
+          <h2 className="text-2xl md:text-3xl font-black text-white">문의하기 및 고객 지원 (Contact Us)</h2>
+          <p className="text-xs text-[var(--text-secondary)]">의견, 시스템 오차 제보, 제휴 및 건의사항 접수</p>
+        </div>
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-black/40 p-4 rounded-xl border border-white/5">
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">공식 이메일</p>
+          <p className="text-white font-bold mt-1 text-sm">isendonet@gmail.com</p>
+        </div>
+        <div className="bg-black/40 p-4 rounded-xl border border-white/5">
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">답변 소요 시간</p>
+          <p className="text-white font-bold mt-1 text-sm">영업일 기준 24~48시간 이내</p>
+        </div>
+        <div className="bg-black/40 p-4 rounded-xl border border-white/5">
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">서비스 상태</p>
+          <p className="text-[var(--accent-neon)] font-bold mt-1 text-sm">정상 운영 중 (Active)</p>
+        </div>
+      </div>
+
+      <form action="https://formspree.io/f/mkopwvag" method="POST" className="space-y-5">
+        <div>
+          <label className="block text-sm font-semibold text-white mb-2">보내시는 분 성함 또는 닉네임</label>
+          <input
+            type="text"
+            name="name"
+            placeholder="홍길동"
+            required
+            className="w-full bg-[#0e1217] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] transition-colors"
+          />
         </div>
         <div>
-          <label className="block text-sm font-medium text-white mb-2">이메일</label>
-          <input type="email" name="email" required className="w-full bg-[#111] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] focus:ring-1 focus:ring-[var(--accent-neon)] transition-colors" />
+          <label className="block text-sm font-semibold text-white mb-2">답변 받으실 이메일 주소</label>
+          <input
+            type="email"
+            name="email"
+            placeholder="your-email@example.com"
+            required
+            className="w-full bg-[#0e1217] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] transition-colors"
+          />
         </div>
         <div>
-          <label className="block text-sm font-medium text-white mb-2">문의 내용</label>
-          <textarea name="message" required rows={7} className="w-full bg-[#111] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] focus:ring-1 focus:ring-[var(--accent-neon)] transition-colors resize-y"></textarea>
+          <label className="block text-sm font-semibold text-white mb-2">문의 내용</label>
+          <textarea
+            name="message"
+            placeholder="당구 시스템 이론에 대한 질문, 물리 엔진 피드백, 개선 아이디어 등을 자유롭게 작성해주세요."
+            required
+            rows={6}
+            className="w-full bg-[#0e1217] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] transition-colors resize-y"
+          ></textarea>
         </div>
-        <button type="submit" className="w-full bg-[var(--accent-neon)] text-black font-bold py-3 rounded-lg hover:bg-emerald-400 transition-colors">
-          전송하기
+        <button
+          type="submit"
+          className="w-full py-3.5 bg-[var(--accent-neon)] text-black font-extrabold rounded-lg hover:bg-emerald-400 transition-all shadow-lg hover:shadow-[0_0_20px_rgba(74,222,128,0.4)]"
+        >
+          문의 메시지 전송하기
         </button>
       </form>
     </div>

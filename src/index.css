@@ -23,10 +23,7 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;          /* Block iOS Safari Pull-to-refresh & Swipe gestures entirely */
-  overscroll-behavior: none;   
+  overscroll-behavior-y: auto;
 }
 
 .no-scrollbar {
