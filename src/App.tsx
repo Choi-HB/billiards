@@ -297,7 +297,7 @@ export default function App() {
     <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full max-w-full overflow-x-clip">
       {/* Header */}
       {!isExpanded && (
-        <header className="h-[60px] px-3 md:px-10 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 w-full max-w-full shrink-0">
+        <header className="h-[52px] md:h-[60px] px-3 md:px-10 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 w-full max-w-full shrink-0">
           <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
             CUEMASTER
           </h1>
@@ -511,11 +511,11 @@ export default function App() {
           ) : (
             <>
               {/* Game Table Arena */}
-              <div className={`w-full max-w-full px-2.5 py-3 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]'} gap-4 lg:gap-6 relative select-none transition-all duration-500`}>
+              <div className={`w-full max-w-full px-2.5 pt-1.5 pb-3 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]'} gap-2 lg:gap-6 relative select-none transition-all duration-500`}>
                 
                 {/* Top Game Navigation Bar (Mobile) - Order 0 */}
                 {!isExpanded && (
-            <div className="col-span-1 lg:col-span-3 order-0 w-full min-w-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="col-span-1 lg:col-span-3 order-0 w-full min-w-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-1.5 lg:p-2 flex flex-wrap lg:flex-nowrap items-center gap-1.5 lg:gap-2 overflow-x-auto no-scrollbar">
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton label="3구" active={gameType === '3ball'} onClick={() => setGameType('3ball')} />
                 <GameTypeButton label="4구" active={gameType === '4ball'} onClick={() => setGameType('4ball')} />
@@ -554,7 +554,7 @@ export default function App() {
 
           {/* AI Match Info / Practice Scores & Instructions - Order 2 on Mobile */}
           {mode !== 'theory' && (
-            <aside className={`panel p-4 lg:p-5 flex flex-col gap-4 order-2 w-full min-w-0 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
+            <aside className={`panel p-2.5 lg:p-5 flex flex-col gap-3 lg:gap-4 order-2 w-full min-w-0 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
               {mode === 'aimatch' ? (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-2 divide-x divide-white/10 bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
@@ -628,8 +628,8 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-5">
-                  <div className="grid grid-cols-2 divide-x divide-white/10 w-full bg-[var(--bg-color)] p-4 rounded-xl border border-white/10">
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 divide-x divide-white/10 w-full bg-[var(--bg-color)] py-2 px-3 lg:p-4 rounded-xl border border-white/10">
                     <StatGroup label="연속 득점" value={consecutiveScore.toString()} accent />
                     <StatGroup label="점수" value={score.toString()} />
                   </div>
@@ -968,7 +968,7 @@ const FAMILY_SITES = [
 
 function GameTypeButton({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`px-4 py-2 text-xs font-black uppercase tracking-widest transition-all rounded-md shrink-0 ${active ? 'bg-[var(--accent-neon)] text-black' : 'bg-white/5 text-[var(--text-secondary)]'}`}>
+    <button onClick={onClick} className={`px-3.5 py-1.5 lg:px-4 lg:py-2 text-xs font-black uppercase tracking-widest transition-all rounded-md shrink-0 ${active ? 'bg-[var(--accent-neon)] text-black' : 'bg-white/5 text-[var(--text-secondary)]'}`}>
       {label}
     </button>
   )

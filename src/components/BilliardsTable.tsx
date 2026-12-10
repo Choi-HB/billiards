@@ -789,11 +789,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       const containerWidth =
         containerRef.current?.parentElement?.offsetWidth || window.innerWidth;
 
-      const paddingBottom = mobileStatus ? 210 : 130;
+      const paddingBottom = mobileStatus ? 185 : 130;
       const availableHeight = Math.max(
         300,
-        window.innerHeight - paddingBottom - 60,
-      ); // 60 for top header
+        window.innerHeight - paddingBottom - 52,
+      ); // 52 for top header
       // Fit snugly across container width on mobile
       const scaleX = (containerWidth - (mobileStatus ? 8 : 40)) / fullTableWidth;
       const scaleY = availableHeight / fullTableHeight;
@@ -2663,16 +2663,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses}
       ref={containerRef}
       style={
-        !isExpanded ? { minHeight: displayHeight + (isMobile ? 205 : 125) } : {}
+        !isExpanded ? { minHeight: displayHeight + (isMobile ? 162 : 115) } : {}
       }
     >
-      {!isExpanded &&
-        gameState === "idle" &&
-        (currentTurn === "player" || mode !== "aimatch") && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[300] pointer-events-auto hidden md:block">
-            {/* Removed from top for PC to move it to the bottom as requested */}
-          </div>
-        )}
+
       <div
         className="relative flex items-center justify-center overflow-visible shrink-0"
         style={
@@ -3134,24 +3128,32 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           {/* Aim UI Overlay - closes 1513 */}
         </div>
 
-        {/* Screen Toggle Button - Bottom Right of Billiards Table (Icon only, Unscaled & Upright) */}
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onToggleExpand?.(!isExpanded);
-          }}
-          className="absolute bottom-1.5 right-1.5 z-[250] flex items-center justify-center w-9 h-9 bg-black/85 hover:bg-black text-white hover:text-[var(--accent-neon)] transition-all rounded-lg outline-none cursor-pointer border border-white/30 hover:border-[var(--accent-neon)] shadow-[0_4px_16px_rgba(0,0,0,0.75)] backdrop-blur-md pointer-events-auto"
-          title={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
-          aria-label={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
-        >
-          {isExpanded ? (
-            <Minimize className="w-4 h-4 shrink-0 stroke-[2.5]" />
-          ) : (
-            <Maximize className="w-4 h-4 shrink-0 stroke-[2.5]" />
-          )}
-        </button>
+        {/* Screen Toggle Button - Strictly on bottom-right wooden rail, never entering felt */}
+        {(() => {
+          const railPx = Math.round(42 * scale);
+          const btnSize = Math.max(14, Math.min(32, railPx - 2));
+          const iconSize = Math.max(10, Math.round(btnSize * 0.68));
+          return (
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleExpand?.(!isExpanded);
+              }}
+              style={{ width: btnSize, height: btnSize }}
+              className="absolute bottom-[1px] right-[1px] z-[250] flex items-center justify-center bg-black/85 hover:bg-black text-white hover:text-[var(--accent-neon)] transition-all rounded-[4px] md:rounded-md outline-none cursor-pointer border border-white/50 hover:border-[var(--accent-neon)] shadow-md pointer-events-auto before:content-[''] before:absolute before:-bottom-3 before:-right-3 before:top-0 before:left-0"
+              title={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
+              aria-label={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
+            >
+              {isExpanded ? (
+                <Minimize style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.75]" />
+              ) : (
+                <Maximize style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.75]" />
+              )}
+            </button>
+          );
+        })()}
       </div>
 
       {/* Detailed Interaction Controls (Top Center) - Only for Expanded View on PC or Mobile Zoomed */}
@@ -3490,11 +3492,11 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       )}
 
       {!isExpanded && (
-        <div className="mt-2 flex flex-col items-center w-full max-w-2xl px-2 z-[100] relative gap-2">
-          <div className="w-full flex flex-col md:flex-row gap-2.5 pointer-events-auto items-stretch">
-            {/* 1. Manual Power Control & Shoot Row (Reduced Height for more space) */}
-            <div className="flex flex-row flex-1 gap-2.5 items-stretch h-[60px]">
-              <div className="panel px-4 py-2 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
+        <div className="mt-1.5 lg:mt-2 flex flex-col items-center w-full max-w-2xl px-1 lg:px-2 z-[100] relative gap-1.5 lg:gap-2">
+          <div className="w-full flex flex-col md:flex-row gap-1.5 lg:gap-2.5 pointer-events-auto items-stretch">
+            {/* 1. Manual Power Control & Shoot Row (Compact on mobile so score fits above fold) */}
+            <div className="flex flex-row flex-1 gap-2 items-stretch h-[46px] lg:h-[60px]">
+              <div className="panel px-3 lg:px-4 py-1.5 lg:py-2 flex-1 bg-black/40 backdrop-blur-md border-white/10 flex flex-col justify-center">
                 <div className="flex justify-between items-center mb-1">
                   <div className="flex items-center gap-2">
                     <p className="text-[9px] uppercase tracking-wider text-[var(--text-secondary)] font-bold">
@@ -3564,10 +3566,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
             {/* 2. Side Spin Control (Mobile/Rotated) */}
             {(isRotated || isMobile) && (
-              <div className="flex flex-row gap-2 w-full pointer-events-auto items-stretch h-[120px]">
-                <div className="panel py-2 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 rounded-xl shadow-lg overflow-hidden relative">
+              <div className="flex flex-row gap-1.5 lg:gap-2 w-full pointer-events-auto items-stretch h-[102px] lg:h-[120px]">
+                <div className="panel py-1 lg:py-2 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 flex-1 rounded-xl shadow-lg overflow-hidden relative">
                   {onUserSpinChange && (
-                    <div className="scale-[0.65] origin-center shrink-0">
+                    <div className="scale-[0.58] lg:scale-[0.65] origin-center shrink-0">
                       <SpinController
                         value={userSpin}
                         onChange={(val) => {
@@ -3578,8 +3580,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2 flex-1">
-                  <div className="panel px-2 flex flex-col gap-0 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[50px] rounded-xl shadow-lg shrink-0">
+                <div className="flex flex-col gap-1.5 lg:gap-2 flex-1">
+                  <div className="panel px-2 flex flex-col gap-0 items-center justify-center bg-black/80 backdrop-blur-md border border-white/20 h-[44px] lg:h-[50px] rounded-xl shadow-lg shrink-0">
                     <p className="text-[9px] uppercase tracking-wider text-sky-400 font-bold">
                       미세조정
                     </p>
@@ -3593,7 +3595,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                         onPointerUp={stopAdjustAim}
                         onPointerLeave={stopAdjustAim}
                         onPointerCancel={stopAdjustAim}
-                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-6 h-6 lg:w-7 lg:h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Left"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -3607,7 +3609,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                         onPointerUp={stopAdjustAim}
                         onPointerLeave={stopAdjustAim}
                         onPointerCancel={stopAdjustAim}
-                        className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
+                        className="w-6 h-6 lg:w-7 lg:h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 border border-white/10 rounded-full active:scale-90 text-white transition-all"
                         title="Aim Right"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -3624,13 +3626,13 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
                       window.dispatchEvent(event);
                     }}
                     disabled={gameState !== "idle" || currentTurn === "ai"}
-                    className={`h-[62px] shrink-0 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-lg pointer-events-auto ${
+                    className={`h-[52px] lg:h-[62px] shrink-0 rounded-xl font-black transition-all flex items-center justify-center gap-2 shadow-lg pointer-events-auto ${
                       gameState === "idle" && currentTurn === "player"
                         ? "bg-gradient-to-r from-[#10b981] to-[#34d399] text-black hover:scale-[1.01] active:scale-95 shadow-[#10b981]/30"
                         : "bg-white/5 text-white/20 cursor-not-allowed border-white/5"
                     }`}
                   >
-                    <Target className="w-6 h-6" />
+                    <Target className="w-5 h-5 lg:w-6 lg:h-6" />
                     <span className="text-[13px] font-black tracking-widest uppercase">
                       SHOOT
                     </span>
