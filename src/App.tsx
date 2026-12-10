@@ -557,9 +557,9 @@ export default function App() {
             <aside className={`panel p-2.5 lg:p-5 flex flex-col gap-3 lg:gap-4 order-2 w-full min-w-0 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
               {mode === 'aimatch' ? (
                 <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 divide-x divide-white/10 bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
-                    <StatGroup label="목표 (TARGET)" value={gameType === '8ball' ? '8번 볼(8)' : '10 Pts'} />
-                    <StatGroup label="현재 턴 (TURN)" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} />
+                  <div className="grid grid-cols-2 divide-x divide-white/10 bg-[var(--bg-color)] py-2.5 px-3 rounded-xl border border-white/10">
+                    <StatGroup label="목표 (TARGET)" value={gameType === '8ball' ? '8번 볼(8)' : '10 Pts'} size="sm" />
+                    <StatGroup label="현재 턴 (TURN)" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} size="sm" />
                   </div>
                   <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center text-center">
                     <div className={`p-3 rounded-xl flex flex-col items-center border ${currentTurn === 'player' ? 'bg-[var(--accent-neon)]/15 border-[var(--accent-neon)]' : 'bg-black/30 border-white/10'}`}>
@@ -770,12 +770,12 @@ export default function App() {
               </div>
               <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
-              <div className="bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
-                <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-3">
+              <div className="bg-[var(--bg-color)] py-2.5 px-3 rounded-xl border border-white/10">
+                <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} size="sm" />
               </div>
-              <div className="bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
-                <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} accent />
+              <div className="bg-[var(--bg-color)] py-2.5 px-3 rounded-xl border border-white/10">
+                <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} accent size="sm" />
               </div>
             </div>
             {/* Shoot button moved to BilliardsTable component */}
@@ -925,13 +925,13 @@ function MobileBottomNavItem({ icon, label, active, onClick }: { icon: React.Rea
   );
 }
 
-function StatGroup({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
+function StatGroup({ label, value, accent = false, size = 'md' }: { label: string; value: string; accent?: boolean; size?: 'sm' | 'md' }) {
   return (
     <div className="flex flex-col gap-1 min-w-0 items-center text-center">
       <div className="text-[11px] text-slate-300 uppercase font-bold tracking-wide">
         {label}
       </div>
-      <div className={`text-xl font-black font-mono ${accent ? 'text-[var(--accent-neon)]' : 'text-white'}`}>
+      <div className={`${size === 'sm' ? 'text-sm font-bold' : 'text-lg lg:text-xl font-black'} font-mono ${accent ? 'text-[var(--accent-neon)]' : 'text-white'}`}>
         {value}
       </div>
     </div>
