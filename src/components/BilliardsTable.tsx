@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Matter from "matter-js";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Maximize,
-  Minimize,
+  Maximize2,
+  Minimize2,
   Target,
   Mouse,
   ArrowUp,
@@ -3131,8 +3131,8 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
         {/* Screen Toggle Button - Strictly on bottom-right wooden rail, never entering felt */}
         {(() => {
           const railPx = Math.round(42 * scale);
-          const btnSize = Math.max(14, Math.min(32, railPx - 2));
-          const iconSize = Math.max(10, Math.round(btnSize * 0.68));
+          const btnSize = Math.max(15, Math.min(32, railPx - 1));
+          const iconSize = Math.max(11, Math.round(btnSize * 0.72));
           return (
             <button
               onPointerDown={(e) => e.stopPropagation()}
@@ -3147,9 +3147,9 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
               aria-label={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
             >
               {isExpanded ? (
-                <Minimize style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.75]" />
+                <Minimize2 style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.5]" />
               ) : (
-                <Maximize style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.75]" />
+                <Maximize2 style={{ width: iconSize, height: iconSize }} className="shrink-0 stroke-[2.5]" />
               )}
             </button>
           );
