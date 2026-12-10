@@ -18,12 +18,18 @@
   --border-color: #2d333b;
 }
 
+html,
 body {
   background-color: var(--bg-color);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   overscroll-behavior-y: auto;
+  touch-action: pan-y;
 }
 
 .no-scrollbar {

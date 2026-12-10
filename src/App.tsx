@@ -20,11 +20,18 @@ import {
   VolumeX,
   Play,
   Maximize,
-  Minimize
+  Minimize,
+  Camera,
+  Sparkles,
+  MapPin,
+  Palette,
+  ExternalLink,
+  Globe
 } from 'lucide-react';
 import BilliardsTable from './components/BilliardsTable';
 import TheorySection from './components/TheorySection';
 import { GameGuideSection } from './components/GameGuideSection';
+import { AdSenseResponsive } from './components/AdSenseBanner';
 import { PrivacyPolicy, TermsOfService, AboutUs, ContactUs } from './components/LegalPages';
 import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
@@ -49,6 +56,15 @@ export default function App() {
         window.history.pushState(null, '', hash || window.location.pathname);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Signal Google AdSense of SPA view update for Auto Ads
+      try {
+        if (window.adsbygoogle) {
+          window.adsbygoogle.push({});
+        }
+      } catch (e) {
+        // Ignore in environments without AdSense active
+      }
     }
   }, []);
 
@@ -67,6 +83,18 @@ export default function App() {
       window.removeEventListener('hashchange', handleHash);
       window.removeEventListener('popstate', handleHash);
     };
+  }, []);
+
+  // Trigger AdSense Auto Ads detection on initial load
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adsbygoogle.push({});
+      }
+    } catch (e) {
+      // Safe fallback
+    }
   }, []);
 
   const [gameType, setGameType] = useState<GameType>('3ball');
@@ -266,15 +294,15 @@ export default function App() {
   }, [gameType, mode, aiDifficulty, handleReset]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full overflow-x-hidden overflow-y-auto">
+    <div className="min-h-screen bg-[var(--bg-color)] text-[var(--text-primary)] selection:bg-[var(--accent-neon)]/30 flex flex-col w-full max-w-full overflow-x-clip">
       {/* Header */}
       {!isExpanded && (
-        <header className="h-[60px] pl-4 md:px-10 pr-2 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 max-w-full shrink-0">
+        <header className="h-[60px] px-3 md:px-10 flex items-center justify-between bg-[#1a1e23] border-b border-[var(--border-color)] z-50 w-full max-w-full shrink-0">
           <h1 className="text-lg md:text-xl font-extrabold tracking-[2px] text-[var(--accent-neon)] shrink-0 mr-4 md:mr-8">
             CUEMASTER
           </h1>
           
-          <div className="flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
+          <div className="hidden md:flex gap-1 md:gap-4 items-center mr-auto overflow-x-auto no-scrollbar scroll-smooth py-1 px-1">
             <NavItem 
               icon={<LayoutDashboard className="w-4 h-4" />}
               label="홈 (대시보드)" 
@@ -305,6 +333,17 @@ export default function App() {
               active={mode === 'about'} 
               onClick={() => setMode('about')} 
             />
+          </div>
+
+          <div className="flex md:hidden items-center gap-2 ml-auto">
+            <button 
+              onClick={handleMuteToggle} 
+              className="p-2 rounded-full bg-[#2a2e33] border border-white/10 text-[var(--text-secondary)] hover:text-white transition-colors outline-none"
+              title={isMuted ? "소리 켜기" : "소리 끄기"}
+              aria-label={isMuted ? "소리 켜기" : "소리 끄기"}
+            >
+              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
           </div>
 
           <div className="hidden md:flex shrink-0 items-center gap-4 ml-4">
@@ -346,7 +385,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex-1 overflow-y-auto w-full relative"
+            className="flex-1 w-full max-w-full overflow-x-clip relative"
           >
             <div className="w-full min-h-[calc(100vh-60px)] flex flex-col items-center justify-center p-4 lg:p-8 relative">
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden opacity-20">
@@ -358,14 +397,14 @@ export default function App() {
               </div>
 
               <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center z-10 my-auto">
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-6 min-w-0">
                   <motion.div
                     initial={{ opacity: 0, x: -50 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.8 }}
                   >
                     <span className="text-sm font-mono tracking-[0.4em] text-[var(--accent-neon)] uppercase mb-2 block">Premium Billiards Engine</span>
-                    <h1 className="text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
+                    <h1 className="text-5xl sm:text-6xl md:text-8xl font-black italic tracking-tight leading-[0.85] mb-6">
                       PLAY &<br/>
                       <span className="text-[var(--accent-neon)]">IMPROVE.</span>
                     </h1>
@@ -450,7 +489,7 @@ export default function App() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
-          className="flex-1 p-4 lg:p-8 overflow-y-auto w-full"
+          className="flex-1 p-4 lg:p-8 w-full max-w-full overflow-x-clip"
         >
           {mode === 'policy' && <PrivacyPolicy />}
           {mode === 'terms' && <TermsOfService />}
@@ -463,7 +502,7 @@ export default function App() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="flex-1 w-full flex flex-col overflow-x-hidden overflow-y-auto"
+          className="flex-1 w-full max-w-full flex flex-col overflow-x-clip"
         >
           {mode === 'theory' ? (
             <div className="w-full p-4 lg:p-8 flex items-center justify-center">
@@ -472,11 +511,11 @@ export default function App() {
           ) : (
             <>
               {/* Game Table Arena */}
-              <div className={`w-full p-4 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]'} gap-6 relative select-none transition-all duration-500`}>
+              <div className={`w-full max-w-full px-2.5 py-3 lg:pt-4 lg:pb-8 lg:px-8 flex flex-col ${isExpanded ? 'lg:grid lg:grid-cols-[1fr_350px] lg:grid-rows-[auto_1fr_auto]' : 'lg:grid lg:grid-cols-[260px_1fr_300px]'} gap-4 lg:gap-6 relative select-none transition-all duration-500`}>
                 
                 {/* Top Game Navigation Bar (Mobile) - Order 0 */}
                 {!isExpanded && (
-            <div className="col-span-1 lg:col-span-3 order-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="col-span-1 lg:col-span-3 order-0 w-full min-w-0 bg-white/5 backdrop-blur-md rounded-xl border border-white/10 p-2 flex flex-wrap lg:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
               <div className="flex bg-black/20 rounded-lg p-1 mr-2 shrink-0">
                 <GameTypeButton label="3구" active={gameType === '3ball'} onClick={() => setGameType('3ball')} />
                 <GameTypeButton label="4구" active={gameType === '4ball'} onClick={() => setGameType('4ball')} />
@@ -515,45 +554,45 @@ export default function App() {
 
           {/* AI Match Info / Practice Scores & Instructions - Order 2 on Mobile */}
           {mode !== 'theory' && (
-            <aside className={`panel p-5 flex flex-col gap-4 order-2 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
+            <aside className={`panel p-4 lg:p-5 flex flex-col gap-4 order-2 w-full min-w-0 ${isExpanded ? 'lg:order-2 lg:col-start-2' : 'lg:order-3'} shrink-0`}>
               {mode === 'aimatch' ? (
                 <div className="flex flex-col gap-4">
-                  <div className="flex justify-between bg-[var(--bg-color)] p-3 rounded border border-white/10">
-                    <StatGroup label="Target" value={gameType === '8ball' ? '8번 볼(8)' : '10 Pts'} />
-                    <StatGroup label="Turn" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} />
+                  <div className="grid grid-cols-2 divide-x divide-white/10 bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
+                    <StatGroup label="목표 (TARGET)" value={gameType === '8ball' ? '8번 볼(8)' : '10 Pts'} />
+                    <StatGroup label="현재 턴 (TURN)" value={currentTurn === 'player' ? 'PLAYER' : 'AI'} />
                   </div>
-                  <div className="flex justify-between items-center text-center">
-                    <div className={`p-2 rounded flex flex-col ${currentTurn === 'player' ? 'bg-[var(--accent-neon)]/20 border border-[var(--accent-neon)]' : ''}`}>
-                      <span className="text-[10px] text-[var(--text-secondary)]">PLAYER</span>
-                      <span className="text-xl font-bold font-mono text-[var(--accent-neon)]">{playerGameScore}</span>
+                  <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center text-center">
+                    <div className={`p-3 rounded-xl flex flex-col items-center border ${currentTurn === 'player' ? 'bg-[var(--accent-neon)]/15 border-[var(--accent-neon)]' : 'bg-black/30 border-white/10'}`}>
+                      <span className="text-xs font-bold text-slate-300">PLAYER</span>
+                      <span className="text-2xl font-black font-mono text-[var(--accent-neon)]">{playerGameScore}</span>
                     </div>
-                    <span className="text-2xl font-black text-gray-500">VS</span>
-                    <div className={`p-2 rounded flex flex-col ${currentTurn === 'ai' ? 'bg-red-500/20 border border-red-500' : ''}`}>
-                      <span className="text-[10px] text-[var(--text-secondary)]">AI</span>
-                      <span className="text-xl font-bold font-mono text-red-500">{aiGameScore}</span>
+                    <span className="text-lg font-black text-white/40 px-1">VS</span>
+                    <div className={`p-3 rounded-xl flex flex-col items-center border ${currentTurn === 'ai' ? 'bg-red-500/15 border-red-500' : 'bg-black/30 border-white/10'}`}>
+                      <span className="text-xs font-bold text-slate-300">AI</span>
+                      <span className="text-2xl font-black font-mono text-red-400">{aiGameScore}</span>
                     </div>
                   </div>
 
                   {/* 게임 규칙 안내 */}
-                  <div className="bg-white/5 p-4 rounded-lg mt-2 border border-white/10">
-                    <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
-                      <ScrollText className="w-4 h-4 text-emerald-400" />
+                  <div className="bg-white/[0.04] p-4 rounded-xl border border-white/15">
+                    <h4 className="font-bold mb-2.5 flex items-center gap-2 text-sm text-white">
+                      <ScrollText className="w-4 h-4 text-emerald-400 shrink-0" />
                       게임 규칙 안내
                     </h4>
-                    <div className="text-[10px] md:text-[11px] text-[var(--text-secondary)] leading-relaxed space-y-3">
+                    <div className="text-[13px] lg:text-xs text-slate-200 leading-relaxed space-y-2 break-keep">
                       {gameType === '8ball' && (
                         <div className="animate-in fade-in duration-300">
-                          <p className="font-bold text-[var(--accent-neon)] mb-1">포켓볼 규칙:</p>
-                          <ul className="list-disc pl-3 space-y-1">
+                          <p className="font-bold text-[var(--accent-neon)] mb-1.5">포켓볼 규칙</p>
+                          <ul className="list-disc pl-4 space-y-1.5">
                             <li>목적구들을 포켓에 넣으세요. 모든 공은 1점입니다.</li>
-                            <li>7점을 모은 후 8번 공을 넣으면 승리합니다!</li>
+                            <li>7점을 모은 후 <strong className="text-white">8번 공</strong>을 넣으면 승리합니다!</li>
                           </ul>
                         </div>
                       )}
                       {(gameType === '3ball' || gameType === '4ball') && (
                         <div className="animate-in fade-in duration-300">
-                          <p className="font-bold text-[var(--accent-neon)] mb-1">{gameType === '3ball' ? '3구' : '4구'} 규칙:</p>
-                          <ul className="list-disc pl-3 space-y-1">
+                          <p className="font-bold text-[var(--accent-neon)] mb-1.5">{gameType === '3ball' ? '3구' : '4구'} 규칙</p>
+                          <ul className="list-disc pl-4 space-y-1.5">
                             <li>{gameType === '3ball' ? '두 개의 목적구를 모두 맞춰야 합니다. (쓰리쿠션 필요)' : '목적구 2개를 연달아 맞추면 1점입니다.'}</li>
                             <li>먼저 <strong className="text-white">10점</strong>을 달성하면 승리합니다!</li>
                           </ul>
@@ -563,31 +602,35 @@ export default function App() {
                   </div>
 
                   {/* 조작 방법 */}
-                  <div className="bg-white/5 p-4 rounded-lg mt-4 border border-white/10">
-                    <h4 className="font-bold mb-3 flex items-center gap-2 text-xs">
-                      <Info className="w-4 h-4 text-[var(--accent-neon)]" />
+                  <div className="bg-white/[0.04] p-4 rounded-xl border border-white/15">
+                    <h4 className="font-bold mb-3 flex items-center gap-2 text-sm text-white">
+                      <Info className="w-4 h-4 text-[var(--accent-neon)] shrink-0" />
                       조작 방법
                     </h4>
-                    <ul className="text-[10px] md:text-[11px] text-[var(--text-secondary)] space-y-2">
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-[9px]">화살표</kbd>로 미세조정)
+                    <ul className="text-[13px] lg:text-xs text-slate-200 space-y-2.5 break-keep">
+                      <li className="flex items-start gap-2.5">
+                        <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                        <span className="leading-snug">화면을 드래그하여 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/15 px-1.5 py-0.5 rounded text-[11px] text-white">화살표</kbd> 미세조정)</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> <strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 회전을 지정하세요.
+                      <li className="flex items-start gap-2.5">
+                        <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                        <span className="leading-snug"><strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>를 조절하여 공의 회전을 지정하세요.</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 하단의 <strong className="text-white">Power Bar</strong>를 이용해 정밀한 파워 조절이 가능합니다.
+                      <li className="flex items-start gap-2.5">
+                        <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                        <span className="leading-snug">상단의 <strong className="text-white">Power Bar</strong>로 세기를 정밀하게 조절하세요.</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <ChevronRight className="w-3 h-3 min-w-[12px]" /> 파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.
+                      <li className="flex items-start gap-2.5">
+                        <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">4</span>
+                        <span className="leading-snug">조준과 파워 설정 후 <strong className="text-white">SHOOT</strong> 버튼으로 발사하세요.</span>
                       </li>
                     </ul>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-6">
-                  <div className="flex flex-row gap-8 justify-between w-full bg-[var(--bg-color)] p-4 rounded-xl border border-white/5">
-                    <StatGroup label="연속 득점" value={consecutiveScore.toString()} />
+                <div className="flex flex-col gap-5">
+                  <div className="grid grid-cols-2 divide-x divide-white/10 w-full bg-[var(--bg-color)] p-4 rounded-xl border border-white/10">
+                    <StatGroup label="연속 득점" value={consecutiveScore.toString()} accent />
                     <StatGroup label="점수" value={score.toString()} />
                   </div>
 
@@ -631,7 +674,7 @@ export default function App() {
           )}
 
           {/* Center: Table - Order 1 on Mobile */}
-          <div className={`flex flex-col items-center justify-start pt-0 lg:pt-0 order-1 ${mode === 'theory' ? 'lg:col-span-3 w-full' : (isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2')} relative`}>
+          <div className={`flex flex-col items-center justify-start pt-0 lg:pt-0 order-1 w-full min-w-0 max-w-full ${mode === 'theory' ? 'lg:col-span-3 w-full' : (isExpanded ? 'lg:order-1 lg:col-start-1 lg:row-span-3' : 'lg:order-2')} relative`}>
             <AnimatePresence mode="wait">
               {mode === 'theory' ? (
                 <motion.div key="theory" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="w-full">
@@ -676,47 +719,41 @@ export default function App() {
 
           {/* Instructions & Goals - Mobile specific Grid - Order 4 */}
           {mode === 'practice' && (
-            <div className="grid lg:hidden col-span-1 w-full order-4 gap-4 grid-cols-1 pb-20">
-              <div className="panel p-5">
-                <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
-                  <Info className="w-4 h-4 text-[var(--accent-neon)]" />
+            <div className="grid lg:hidden col-span-1 w-full min-w-0 order-4 gap-3 grid-cols-1 pb-2">
+              <div className="panel p-4 border-white/15">
+                <h4 className="font-bold mb-3 flex items-center gap-2 text-sm text-white">
+                  <Info className="w-4 h-4 text-[var(--accent-neon)] shrink-0" />
                   조작 방법
                 </h4>
-                <ul className="text-sm text-[var(--text-secondary)] space-y-3 break-keep">
-                  <li className="flex items-start gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">끄는 드래그로 <strong className="text-white text-[13px]">방향</strong>을 조절하세요. (<kbd className="bg-white/10 px-1 rounded text-xs">화살표</kbd>로 미세조정)</span>
+                <ul className="text-[13px] text-slate-200 space-y-2.5 break-keep">
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span className="leading-snug">테이블을 드래그해 <strong className="text-white">조준 방향</strong>을 조절하세요. (<kbd className="bg-white/15 px-1.5 py-0.5 rounded text-[11px] text-white">화살표</kbd> 미세조정)</span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug"><strong className="text-[var(--accent-neon)] text-[13px]">SIDE(당점)</strong>로 공의 궤적을 제어하세요.</span>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span className="leading-snug"><strong className="text-[var(--accent-neon)]">SIDE(당점)</strong>의 빨간 점을 움직여 회전 궤적을 제어하세요.</span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">하단의 <strong className="text-white text-[13px]">Power Bar</strong>로 정밀한 세기를 조절하세요.</span>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span className="leading-snug">위쪽 <strong className="text-white">Power Bar</strong>로 타격 세기를 정밀하게 맞추세요.</span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <ChevronRight className="w-3 h-3 min-w-[12px] mt-1" /> <span className="leading-snug">파워 조절 후 <strong className="text-white text-[13px]">SHOOT</strong>버튼으로 발사하세요.</span>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-[var(--accent-neon)]/15 text-[var(--accent-neon)] text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">4</span>
+                    <span className="leading-snug">파워 조절 후 <strong className="text-white">SHOOT</strong> 버튼을 눌러 발사하세요.</span>
                   </li>
                 </ul>
               </div>
 
-              <div className="panel p-5">
-                <h4 className="font-bold mb-2 flex items-center gap-2 text-sm">
-                  <Target className="w-4 h-4 text-yellow-400" />
-                  {mode === 'practice' ? '오늘의 목표' : '게임 승리 조건'}
+              <div className="panel p-4 border-white/15">
+                <h4 className="font-bold mb-2.5 flex items-center gap-2 text-sm text-white">
+                  <Target className="w-4 h-4 text-yellow-400 shrink-0" />
+                  오늘의 목표
                 </h4>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed break-keep">
-                  {mode === 'practice' ? (
-                    <>
-                      {gameType === '8ball' && "포켓볼: 목적구를 넣으면 1점씩 올라갑니다. 점수를 7점 모은 뒤 검은색 8번 공을 넣으면 승리하며, 그 전에 8번 공을 넣으면 패배(파울)로 처리됩니다."}
-                      {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
-                      {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
-                    </>
-                  ) : (
-                    <>
-                      {gameType === '8ball' && "포켓볼: 7점을 먼저 모으고 8번 공을 넣는 플레이어가 승리합니다."}
-                      {gameType === '3ball' && "3구: 먼저 10점을 달성하면 AI를 상대로 승리합니다. (쓰리쿠션 성공 시 1점)"}
-                      {gameType === '4ball' && "4구: 먼저 10점을 달성하면 AI를 상대로 승리합니다."}
-                    </>
-                  )}
+                <p className="text-[13px] text-slate-200 leading-relaxed break-keep">
+                  {gameType === '8ball' && "포켓볼: 목적구를 넣으면 1점씩 올라갑니다. 점수를 7점 모은 뒤 검은색 8번 공을 넣으면 승리하며, 그 전에 8번 공을 넣으면 패배(파울)로 처리됩니다."}
+                  {gameType === '3ball' && "3구: 연속 득점을 위해 공을 모으는 '모아치기'와 정밀한 쿠션 제어로 쓰리쿠션을 완성하세요."}
+                  {gameType === '4ball' && "4구: 적구들을 한데 모으는 포지션 플레이로 고득점 연속 득점에 도전하세요."}
                 </p>
               </div>
             </div>
@@ -724,8 +761,8 @@ export default function App() {
 
           {/* Game Control Panel - Sidebar 2 - Order 3 on Mobile */}
           {mode !== 'theory' && (
-            <aside className={`panel p-5 flex flex-col gap-5 order-3 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
-            <div className="text-sm uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">물리 제어 파라미터</div>
+            <aside className={`panel p-4 lg:p-5 flex flex-col gap-4 order-3 w-full min-w-0 ${isExpanded ? 'lg:order-3 lg:col-start-2' : 'lg:order-1'} shrink-0`}>
+            <div className="text-xs lg:text-sm uppercase font-bold text-[var(--accent-neon)] tracking-wider border-b border-[var(--accent-neon)]/20 pb-2">물리 제어 파라미터</div>
             <div className="hidden lg:block py-4">
               <div className="text-xs text-[var(--text-secondary)] uppercase font-bold mb-4 flex items-center gap-2">
                 <Target className="w-4 h-4 text-[var(--accent-neon)]" />
@@ -733,9 +770,13 @@ export default function App() {
               </div>
               <SpinController value={userSpin} onChange={setUserSpin} />
             </div>
-            <div className="space-y-4">
-              <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} />
-              <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
+              <div className="bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
+                <StatGroup label="현재 입사각" value={`${aimData.angle.toFixed(2)}°`} />
+              </div>
+              <div className="bg-[var(--bg-color)] p-3 rounded-xl border border-white/10">
+                <StatGroup label="타격 강도" value={`${aimData.power.toFixed(1)}%`} accent />
+              </div>
             </div>
             {/* Shoot button moved to BilliardsTable component */}
             </aside>
@@ -743,7 +784,8 @@ export default function App() {
         </div>
 
               {/* Comprehensive Educational Publisher Content - Placed strictly at the bottom of the page */}
-              <div className="w-full px-4 md:px-8 pb-20 max-w-6xl mx-auto">
+              <div className="w-full max-w-6xl mx-auto px-3 md:px-8 pb-10">
+                <AdSenseResponsive className="my-6" />
                 <GameGuideSection 
                   gameType={gameType} 
                   onOpenTheory={() => setMode('theory')} 
@@ -755,8 +797,46 @@ export default function App() {
       )}
       </AnimatePresence>
 
-      <footer className="h-auto py-5 bg-[#0a0c0f] flex flex-col md:flex-row items-center justify-between px-6 md:px-10 text-[11px] text-[#888] border-t border-white/5 gap-4 shrink-0 select-text">
-        <div className="flex flex-wrap gap-4 items-center font-bold">
+      {/* Recommended Family Sites Section */}
+      {!isExpanded && (
+        <section
+          aria-label="추천 패밀리 사이트"
+          className="w-full bg-[#0e1319] border-t border-white/10 py-6 px-4 md:px-10 shrink-0"
+        >
+          <div className="max-w-6xl mx-auto">
+            <div className="flex items-center gap-2 mb-4">
+              <Globe className="w-4 h-4 text-[var(--accent-neon)] shrink-0" />
+              <h2 className="text-sm font-extrabold tracking-wide text-white">
+                추천 패밀리 사이트
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {FAMILY_SITES.map((site) => (
+                <a
+                  key={site.url}
+                  href={site.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[var(--accent-neon)]/50 transition-all"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--accent-neon)]/10 text-[var(--accent-neon)] flex items-center justify-center shrink-0">
+                      {site.icon}
+                    </span>
+                    <span className="text-[13px] font-bold text-slate-100 group-hover:text-[var(--accent-neon)] transition-colors truncate">
+                      {site.name}
+                    </span>
+                  </div>
+                  <ExternalLink className="w-3.5 h-3.5 text-white/40 group-hover:text-[var(--accent-neon)] shrink-0 transition-colors" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <footer className={`h-auto py-5 ${!isExpanded ? 'pb-24 md:pb-5' : ''} bg-[#0a0c0f] flex flex-col md:flex-row items-center justify-between px-4 md:px-10 text-[11px] text-[#888] border-t border-white/5 gap-4 shrink-0 select-text`}>
+        <div className="flex flex-wrap justify-center md:justify-start gap-x-4 gap-y-2 items-center font-bold">
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('dashboard')}>홈</button>
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('practice')}>실전 당구</button>
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('aimatch')}>AI 대결</button>
@@ -770,6 +850,47 @@ export default function App() {
           © 2026 CUEMASTER • AI & PHYSICS BILLIARDS EDUCATION PLATFORM • ALL RIGHTS RESERVED
         </div>
       </footer>
+
+      {/* Mobile Bottom Navigation Bar - Hidden when playing in Expanded (Large Screen) mode */}
+      {!isExpanded && (
+        <nav
+          aria-label="모바일 하단 메뉴"
+          className="fixed bottom-0 inset-x-0 z-[110] md:hidden bg-[#13171c]/95 backdrop-blur-lg border-t border-white/15 shadow-[0_-8px_30px_rgba(0,0,0,0.65)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-[62px] items-center px-1">
+            <MobileBottomNavItem
+              icon={<LayoutDashboard className="w-5 h-5" />}
+              label="홈"
+              active={mode === 'dashboard'}
+              onClick={() => setMode('dashboard')}
+            />
+            <MobileBottomNavItem
+              icon={<Target className="w-5 h-5" />}
+              label="실전 연습"
+              active={mode === 'practice'}
+              onClick={() => setMode('practice')}
+            />
+            <MobileBottomNavItem
+              icon={<Trophy className="w-5 h-5" />}
+              label="AI 매치"
+              active={mode === 'aimatch'}
+              onClick={() => setMode('aimatch')}
+            />
+            <MobileBottomNavItem
+              icon={<BookOpen className="w-5 h-5" />}
+              label="이론 학습"
+              active={mode === 'theory'}
+              onClick={() => setMode('theory')}
+            />
+            <MobileBottomNavItem
+              icon={<Info className="w-5 h-5" />}
+              label="소개"
+              active={mode === 'about'}
+              onClick={() => setMode('about')}
+            />
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
@@ -783,16 +904,67 @@ function NavItem({ icon, label, active, onClick }: { icon?: React.ReactNode, lab
   )
 }
 
-function StatGroup({ label, value }: { label: string; value: string }) {
+function MobileBottomNavItem({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active: boolean; onClick: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5 min-w-fit items-center">
-      <div className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold text-center">
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-center justify-center gap-1 h-full py-1.5 px-1 rounded-xl transition-all cursor-pointer select-none ${
+        active
+          ? 'text-[var(--accent-neon)] bg-[var(--accent-neon)]/10'
+          : 'text-[var(--text-secondary)] hover:text-white active:bg-white/5'
+      }`}
+    >
+      <span className={`transition-transform duration-150 ${active ? 'scale-110' : ''}`}>
+        {icon}
+      </span>
+      <span className="text-[11px] font-bold leading-none whitespace-nowrap">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+function StatGroup({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1 min-w-0 items-center text-center">
+      <div className="text-[11px] text-slate-300 uppercase font-bold tracking-wide">
         {label}
       </div>
-      <div className="text-xl font-bold font-mono text-center">{value}</div>
+      <div className={`text-xl font-black font-mono ${accent ? 'text-[var(--accent-neon)]' : 'text-white'}`}>
+        {value}
+      </div>
     </div>
   );
 }
+
+const FAMILY_SITES = [
+  {
+    name: '해외배경 사진찍기',
+    url: 'https://product-bakone.pages.dev/',
+    icon: <Camera className="w-4 h-4" />,
+  },
+  {
+    name: '고양이 소리번역실',
+    url: 'https://yaongtrans.pages.dev/',
+    icon: <Volume2 className="w-4 h-4" />,
+  },
+  {
+    name: '무료 로또 자동 생성기',
+    url: 'https://lottograe.pages.dev/',
+    icon: <Sparkles className="w-4 h-4" />,
+  },
+  {
+    name: '서울전통시장 구경하기',
+    url: 'https://seoulmarket-es1.pages.dev/',
+    icon: <MapPin className="w-4 h-4" />,
+  },
+  {
+    name: 'AI진단 퍼스널컬러',
+    url: 'https://personalcolor-ao0.pages.dev/',
+    icon: <Palette className="w-4 h-4" />,
+  },
+];
 
 function GameTypeButton({ label, active, onClick }: { label: string, active: boolean, onClick: () => void }) {
   return (

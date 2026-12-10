@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Sparkles
 } from 'lucide-react';
+import { AdSenseResponsive } from './AdSenseBanner';
 
 export default function TheorySection() {
   const [activeTab, setActiveTab] = useState<'systems' | 'rules' | 'physics' | 'terms' | 'faq'>('systems');
@@ -66,6 +67,9 @@ export default function TheorySection() {
           />
         </nav>
       </header>
+
+      {/* AdSense In-Article Responsive Banner */}
+      <AdSenseResponsive className="my-2" />
 
       {/* TAB 1: Systems */}
       {activeTab === 'systems' && (

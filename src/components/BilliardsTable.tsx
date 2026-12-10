@@ -788,21 +788,17 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       setIsRotated(false);
       const containerWidth =
         containerRef.current?.parentElement?.offsetWidth || window.innerWidth;
-      
-      const paddingBottom = mobileStatus ? 210 : 130; 
-      const availableHeight = Math.max(300, window.innerHeight - paddingBottom - 60); // 60 for top header
-      // Normal scaling for non-expanded
-      const multiplier = mobileStatus ? 0.95 : 1;
-      
-      const scaleX = (containerWidth - 40) / fullTableWidth;
+
+      const paddingBottom = mobileStatus ? 210 : 130;
+      const availableHeight = Math.max(
+        300,
+        window.innerHeight - paddingBottom - 60,
+      ); // 60 for top header
+      // Fit snugly across container width on mobile
+      const scaleX = (containerWidth - (mobileStatus ? 8 : 40)) / fullTableWidth;
       const scaleY = availableHeight / fullTableHeight;
 
-      setScale(
-        Math.max(
-          0.1,
-          Math.min(scaleX, scaleY, 1) * multiplier,
-        ),
-      );
+      setScale(Math.max(0.1, Math.min(scaleX, scaleY, 1)));
     }
   };
 
@@ -2649,7 +2645,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
 
   const wrapperClasses = isExpanded
     ? `fixed inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center pt-0 p-2 md:p-4 touch-none overscroll-none select-none`
-    : `relative flex flex-col items-center w-full max-w-full z-10 touch-none select-none overflow-hidden`;
+    : `relative flex flex-col items-center w-full max-w-full z-10 touch-pan-y select-none overflow-hidden`;
 
   const fullTableWidth = TABLE_WIDTH + RAIL_WIDTH_VAL * 2;
   const fullTableHeight = TABLE_HEIGHT + RAIL_WIDTH_VAL * 2;
@@ -2667,7 +2663,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
       className={wrapperClasses}
       ref={containerRef}
       style={
-        !isExpanded ? { minHeight: displayHeight + (isMobile ? 200 : 120), height: displayHeight + (isMobile ? 200 : 120) } : {}
+        !isExpanded ? { minHeight: displayHeight + (isMobile ? 205 : 125) } : {}
       }
     >
       {!isExpanded &&
@@ -2678,7 +2674,7 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           </div>
         )}
       <div
-        className="flex items-center justify-center overflow-visible shrink-0"
+        className="relative flex items-center justify-center overflow-visible shrink-0"
         style={
           !isExpanded
             ? { height: displayHeight, width: displayWidth }
@@ -2699,26 +2695,6 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
             position: "absolute",
           }}
         >
-          {/* Screen Toggle Button (YouTube Style Corners) */}
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleExpand?.(!isExpanded);
-            }}
-            className="absolute z-[100] w-[44px] h-[44px] flex items-center justify-center text-white/80 hover:text-white transition-all bg-black/60 hover:bg-black/80 rounded-lg outline-none cursor-pointer border-2 border-white/20 hover:border-white/40 shadow-lg"
-            style={{
-              ...(isRotated ? { top: -2, left: -2 } : { top: -2, right: -2 }),
-              transform: isRotated ? "rotate(-90deg)" : "none",
-            }}
-            title={isExpanded ? "축소" : "전체화면"}
-          >
-            {isExpanded ? (
-              <Minimize className="w-7 h-7 shrink-0 stroke-[2.5]" />
-            ) : (
-              <Maximize className="w-7 h-7 shrink-0 stroke-[2.5]" />
-            )}
-          </button>
           {/* Score Popup Overlay */}
           <AnimatePresence>
             {scorePopup.show && (
@@ -3157,6 +3133,25 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           </div>{" "}
           {/* Aim UI Overlay - closes 1513 */}
         </div>
+
+        {/* Screen Toggle Button - Bottom Right of Billiards Table (Icon only, Unscaled & Upright) */}
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onToggleExpand?.(!isExpanded);
+          }}
+          className="absolute bottom-1.5 right-1.5 z-[250] flex items-center justify-center w-9 h-9 bg-black/85 hover:bg-black text-white hover:text-[var(--accent-neon)] transition-all rounded-lg outline-none cursor-pointer border border-white/30 hover:border-[var(--accent-neon)] shadow-[0_4px_16px_rgba(0,0,0,0.75)] backdrop-blur-md pointer-events-auto"
+          title={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
+          aria-label={isExpanded ? "작은화면으로 축소" : "큰화면(전체화면)으로 확대"}
+        >
+          {isExpanded ? (
+            <Minimize className="w-4 h-4 shrink-0 stroke-[2.5]" />
+          ) : (
+            <Maximize className="w-4 h-4 shrink-0 stroke-[2.5]" />
+          )}
+        </button>
       </div>
 
       {/* Detailed Interaction Controls (Top Center) - Only for Expanded View on PC or Mobile Zoomed */}
@@ -3426,10 +3421,10 @@ const BilliardsTable: React.FC<BilliardsTableProps> = ({
           {(isRotated || isMobile) && (
             <div className="absolute inset-x-0 bottom-6 px-4 flex flex-row items-center justify-between scale-[0.9] md:scale-95 origin-bottom pointer-events-none">
               {/* Grouped Angle and Power */}
-              <div className="pointer-events-auto shrink-0 pl-2">
+              <div className="pointer-events-auto flex-1 min-w-0 max-w-[300px] pr-2">
                 <div
                   onPointerDown={(e) => e.stopPropagation()}
-                  className={`panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center h-[54px] rounded-full px-3 ${!isRotated ? "w-[300px]" : "w-[260px]"}`}
+                  className="panel bg-black/80 backdrop-blur-xl border border-white/10 flex touch-pan-none shadow-2xl flex-row items-center h-[54px] rounded-full px-3 w-full"
                 >
                   <div className="flex flex-col items-center justify-center border-r border-white/10 pr-4 mr-3 w-16 shrink-0 h-full">
                     <span className="text-[16px] font-black text-white leading-none">
