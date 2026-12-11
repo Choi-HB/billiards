@@ -23,8 +23,7 @@ export const AdSenseResponsive: React.FC<AdSenseResponsiveProps> = ({
   const isLoadedRef = useRef(false);
 
   useEffect(() => {
-    // Only attempt push once per mount and if element is present
-    if (isLoadedRef.current) return;
+    if (!adSlot || isLoadedRef.current) return;
 
     try {
       if (typeof window !== 'undefined') {
@@ -33,22 +32,22 @@ export const AdSenseResponsive: React.FC<AdSenseResponsiveProps> = ({
         isLoadedRef.current = true;
       }
     } catch (e) {
-      // AdSense push might throw in local development or if already filled
-      // Keep it silent in production to prevent UI break
+      // Safe fallback
     }
-  }, []);
+  }, [adSlot]);
+
+  if (!adSlot) {
+    return null;
+  }
 
   return (
-    <div className={`w-full overflow-hidden flex flex-col items-center justify-center my-6 text-center ${className}`}>
-      <div className="text-[10px] text-white/30 uppercase tracking-widest mb-1.5 font-mono select-none">
-        Advertisement
-      </div>
+    <div className={`w-full overflow-hidden flex flex-col items-center justify-center text-center ${className}`}>
       <ins
         ref={adRef}
         className="adsbygoogle"
-        style={{ display: 'block', minHeight: '90px', width: '100%' }}
+        style={{ display: 'block', width: '100%' }}
         data-ad-client="ca-pub-8987431890843095"
-        {...(adSlot ? { 'data-ad-slot': adSlot } : {})}
+        data-ad-slot={adSlot}
         data-ad-format="auto"
         data-full-width-responsive="true"
       />

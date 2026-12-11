@@ -31,7 +31,6 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import TheorySection from './components/TheorySection';
 import { GameGuideSection } from './components/GameGuideSection';
-import { AdSenseResponsive } from './components/AdSenseBanner';
 import { PrivacyPolicy, TermsOfService, AboutUs, ContactUs } from './components/LegalPages';
 import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
@@ -56,15 +55,6 @@ export default function App() {
         window.history.pushState(null, '', hash || window.location.pathname);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
-
-      // Signal Google AdSense of SPA view update for Auto Ads
-      try {
-        if (window.adsbygoogle) {
-          window.adsbygoogle.push({});
-        }
-      } catch (e) {
-        // Ignore in environments without AdSense active
-      }
     }
   }, []);
 
@@ -83,18 +73,6 @@ export default function App() {
       window.removeEventListener('hashchange', handleHash);
       window.removeEventListener('popstate', handleHash);
     };
-  }, []);
-
-  // Trigger AdSense Auto Ads detection on initial load
-  useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        window.adsbygoogle = window.adsbygoogle || [];
-        window.adsbygoogle.push({});
-      }
-    } catch (e) {
-      // Safe fallback
-    }
   }, []);
 
   const [gameType, setGameType] = useState<GameType>('3ball');
@@ -784,8 +762,7 @@ export default function App() {
         </div>
 
               {/* Comprehensive Educational Publisher Content - Placed strictly at the bottom of the page */}
-              <div className="w-full max-w-6xl mx-auto px-3 md:px-8 pb-10">
-                <AdSenseResponsive className="my-6" />
+              <div className="w-full max-w-6xl mx-auto px-3 md:px-8 pt-2 pb-10">
                 <GameGuideSection 
                   gameType={gameType} 
                   onOpenTheory={() => setMode('theory')} 
