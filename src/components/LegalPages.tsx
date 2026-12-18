@@ -8,7 +8,7 @@ export const PrivacyPolicy: React.FC = () => {
         <Shield className="w-8 h-8 text-[var(--accent-neon)]" />
         <div>
           <h2 className="text-2xl md:text-3xl font-black text-white">개인정보처리방침 (Privacy Policy)</h2>
-          <p className="text-xs text-[var(--text-secondary)]">CueMaster AI 서비스의 이용자 정보 보호 및 구글 애드센스 정책 준수</p>
+          <p className="text-xs text-[var(--text-secondary)]">CueMaster 서비스의 이용자 정보 보호 및 구글 애드센스 정책 안내</p>
         </div>
       </div>
 
@@ -49,10 +49,11 @@ export const PrivacyPolicy: React.FC = () => {
           <h3 className="text-lg md:text-xl font-bold text-white mb-3 flex items-center gap-2">
             <span className="text-[var(--accent-neon)]">03.</span> 수집하는 정보 및 수집 방법
           </h3>
-          <p className="mb-2">회사는 서비스 제공, 게임 시뮬레이션 환경 최적화, 웹 오류 디버깅을 위해 아래의 비식별 기술 데이터를 자동으로 수집할 수 있습니다:</p>
+          <p className="mb-2">운영자는 서비스 제공, 게임 시뮬레이션 환경 최적화, 웹 오류 디버깅을 위해 아래의 비식별 기술 데이터를 자동으로 수집할 수 있습니다:</p>
           <ul className="list-disc pl-6 space-y-1.5">
             <li>자동 수집 항목: 브라우저 종류, 운영체제(OS), 화면 해상도, 접속 일시, 참조 URL, 서비스 내 게임 진행 로그</li>
             <li>문의하기 이용 시 수집 항목: 문의 접수를 위해 작성자가 입력한 성명 및 이메일 주소, 문의 내용 (답변 완료 후 관련 법령에 따라 파기)</li>
+            <li>문의 폼 전송 시: 입력한 성명·이메일·문의 내용은 문의 접수 및 답변을 위해 외부 폼 전송 서비스인 Formspree(https://formspree.io)를 통해 운영자에게 전달됩니다.</li>
           </ul>
         </section>
 
@@ -87,7 +88,7 @@ export const PrivacyPolicy: React.FC = () => {
           <div className="mt-3 bg-black/40 p-4 rounded-lg border border-white/5 text-sm space-y-1">
             <p><strong>서비스명:</strong> CueMaster (https://billiards-efv.pages.dev/)</p>
             <p><strong>책임자 및 이메일:</strong> isendonet@gmail.com</p>
-            <p><strong>공고일자:</strong> 2026년 5월 16일 (최종 개정일: 2026년 10월 5일)</p>
+            <p><strong>공고일자:</strong> 2026년 5월 16일 (최종 개정일: 2026년 12월 19일)</p>
           </div>
         </section>
       </div>
@@ -125,7 +126,7 @@ export const TermsOfService: React.FC = () => {
         <section>
           <h3 className="text-lg font-bold text-white mb-2">제 3 조 (서비스의 제공 및 변경)</h3>
           <p>
-            1. 본 서비스는 모든 사용자에게 무료로 제공되는 비상업적/교육적 목적의 당구 시뮬레이션 및 이론 강좌 웹 애플리케이션입니다.<br />
+            1. 본 서비스는 모든 사용자에게 무료로 제공되는 교육 목적의 당구 시뮬레이션 및 이론 강좌 웹 애플리케이션입니다. 운영 비용 충당을 위해 Google AdSense 광고가 게재될 수 있습니다.<br />
             2. 운영자는 기술적 개선이나 콘텐츠 보강을 위해 서비스 내용을 사전 공지 후 변경할 수 있습니다.
           </p>
         </section>
@@ -242,30 +243,35 @@ export const ContactUs: React.FC = () => {
         </div>
       </div>
 
-      <form action="https://formspree.io/f/mkopwvag" method="POST" className="space-y-5">
+      <form action="https://formspree.io/f/mkopwvag" method="POST" aria-label="문의하기 양식" className="space-y-5">
         <div>
-          <label className="block text-sm font-semibold text-white mb-2">보내시는 분 성함 또는 닉네임</label>
+          <label htmlFor="contact-name" className="block text-sm font-semibold text-white mb-2">보내시는 분 성함 또는 닉네임</label>
           <input
+            id="contact-name"
             type="text"
             name="name"
+            autoComplete="name"
             placeholder="홍길동"
             required
             className="w-full bg-[#0e1217] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] transition-colors"
           />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-white mb-2">답변 받으실 이메일 주소</label>
+          <label htmlFor="contact-email" className="block text-sm font-semibold text-white mb-2">답변 받으실 이메일 주소</label>
           <input
+            id="contact-email"
             type="email"
             name="email"
+            autoComplete="email"
             placeholder="your-email@example.com"
             required
             className="w-full bg-[#0e1217] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-[var(--accent-neon)] transition-colors"
           />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-white mb-2">문의 내용</label>
+          <label htmlFor="contact-message" className="block text-sm font-semibold text-white mb-2">문의 내용</label>
           <textarea
+            id="contact-message"
             name="message"
             placeholder="당구 시스템 이론에 대한 질문, 물리 엔진 피드백, 개선 아이디어 등을 자유롭게 작성해주세요."
             required

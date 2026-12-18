@@ -18,7 +18,7 @@ export default function TheorySection() {
   const [activeTab, setActiveTab] = useState<'systems' | 'rules' | 'physics' | 'terms' | 'faq'>('systems');
 
   return (
-    <article className="w-full max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-10 bg-[#161a1f]/90 rounded-2xl shadow-2xl border border-white/10 text-[var(--text-secondary)]">
+    <article id="theory-guide" className="w-full max-w-6xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-10 bg-[#161a1f]/90 rounded-2xl shadow-2xl border border-white/10 text-[var(--text-secondary)]">
       {/* Article Header */}
       <header className="text-center space-y-4 pt-4 border-b border-white/10 pb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-neon)]/10 text-[var(--accent-neon)] text-xs font-mono tracking-widest uppercase border border-[var(--accent-neon)]/20">

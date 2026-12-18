@@ -1,0 +1,62 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1117"/>
+      <stop offset="1" stop-color="#131c24"/>
+    </linearGradient>
+    <radialGradient id="felt" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0" stop-color="#2f8f4e"/>
+      <stop offset="1" stop-color="#1f5c33"/>
+    </radialGradient>
+    <radialGradient id="ballShine" cx="0.35" cy="0.3" r="0.45">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g stroke="#1d2b33" stroke-width="1" opacity="0.7">
+    <line x1="0" y1="158" x2="1200" y2="158"/>
+    <line x1="0" y1="472" x2="1200" y2="472"/>
+  </g>
+
+  <!-- Brand -->
+  <text x="64" y="92" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="34" font-weight="900" letter-spacing="6" fill="#4ade80">CUEMASTER</text>
+
+  <!-- Copy -->
+  <text x="64" y="238" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="54" font-weight="900" fill="#ffffff">무료 3구·4구·포켓볼</text>
+  <text x="64" y="308" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="54" font-weight="900" fill="#ffffff">당구 시뮬레이터</text>
+  <text x="64" y="376" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="25" font-weight="700" fill="#a7f3d0">AI 매치 · 파이브 앤 하프 · 90도 분리각</text>
+  <text x="64" y="414" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="22" fill="#94a3b8">브라우저에서 바로, 회원가입 없이 무료로 배우는 당구</text>
+
+  <!-- Table illustration -->
+  <g transform="translate(700 140)">
+    <rect x="0" y="0" width="452" height="278" rx="22" fill="#5c3218"/>
+    <rect x="16" y="16" width="420" height="246" rx="12" fill="url(#felt)"/>
+    <rect x="16" y="16" width="420" height="246" rx="12" fill="none" stroke="#154026" stroke-width="4"/>
+    <!-- diamonds -->
+    <g fill="#fde047">
+      <circle cx="86" cy="10" r="4"/><circle cx="170" cy="10" r="4"/><circle cx="226" cy="10" r="4"/><circle cx="310" cy="10" r="4"/><circle cx="394" cy="10" r="4"/>
+      <circle cx="86" cy="268" r="4"/><circle cx="170" cy="268" r="4"/><circle cx="226" cy="268" r="4"/><circle cx="310" cy="268" r="4"/><circle cx="394" cy="268" r="4"/>
+    </g>
+    <!-- balls -->
+    <g>
+      <circle cx="150" cy="150" r="30" fill="#ffffff"/>
+      <circle cx="150" cy="150" r="30" fill="url(#ballShine)"/>
+      <circle cx="248" cy="200" r="30" fill="#facc15"/>
+      <circle cx="248" cy="200" r="30" fill="url(#ballShine)"/>
+      <circle cx="352" cy="112" r="30" fill="#dc2626"/>
+      <circle cx="352" cy="112" r="30" fill="url(#ballShine)"/>
+    </g>
+  </g>
+
+  <!-- Bottom bar -->
+  <rect x="0" y="514" width="1200" height="116" fill="#0a0c0f"/>
+  <text x="64" y="562" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="22" font-weight="700" fill="#4ade80">billiards-efv.pages.dev</text>
+  <text x="64" y="598" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="18" fill="#94a3b8">3구(쓰리쿠션) · 4구(캐롬) · 포켓볼(에이트볼) · AI 매치 · 무료 웹 게임</text>
+  <text x="1136" y="582" text-anchor="end" font-family="Noto Sans CJK KR, Liberation Sans, sans-serif" font-size="20" font-weight="900" fill="#ffffff" filter="url(#glow)">PLAY &amp; IMPROVE.</text>
+</svg>
