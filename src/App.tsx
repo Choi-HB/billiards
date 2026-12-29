@@ -31,6 +31,7 @@ import {
 import BilliardsTable from './components/BilliardsTable';
 import TheorySection from './components/TheorySection';
 import { GameGuideSection } from './components/GameGuideSection';
+import { GuideLinksSection } from './components/GuideLinksSection';
 import { PrivacyPolicy, TermsOfService, AboutUs, ContactUs } from './components/LegalPages';
 import { SpinController } from './components/SpinController';
 import { GameState, GameType, AimData, AIDifficulty, AppMode } from './types';
@@ -299,17 +300,20 @@ export default function App() {
               active={mode === 'aimatch'} 
               onClick={() => setMode('aimatch')} 
             />
-            <NavItem 
+            <NavAnchor 
               icon={<BookOpen className="w-4 h-4" />}
               label="이론 학습" 
-              active={mode === 'theory'} 
-              onClick={() => setMode('theory')} 
+              href="/guide/" 
             />
-            <NavItem 
+            <NavAnchor 
               icon={<Info className="w-4 h-4" />}
               label="소개" 
-              active={mode === 'about'} 
-              onClick={() => setMode('about')} 
+              href="/about/" 
+            />
+            <NavAnchor 
+              icon={<ScrollText className="w-4 h-4" />}
+              label="문의" 
+              href="/contact/" 
             />
           </div>
 
@@ -459,6 +463,7 @@ export default function App() {
 
             <div id="theory-section-home" className="w-full pb-32">
                <TheorySection />
+               <GuideLinksSection />
             </div>
           </motion.main>
       ) : mode === 'policy' || mode === 'terms' || mode === 'about' || mode === 'contact' ? (
@@ -483,8 +488,11 @@ export default function App() {
           className="flex-1 w-full max-w-full flex flex-col overflow-x-clip"
         >
           {mode === 'theory' ? (
-            <div className="w-full p-4 lg:p-8 flex items-center justify-center">
-              <TheorySection />
+            <div className="w-full flex flex-col items-center">
+              <div className="w-full p-4 lg:p-8 flex items-center justify-center">
+                <TheorySection />
+              </div>
+              <GuideLinksSection />
             </div>
           ) : (
             <>
@@ -768,6 +776,7 @@ export default function App() {
                   onOpenTheory={() => setMode('theory')} 
                 />
               </div>
+              <GuideLinksSection className="pb-14" />
             </>
           )}
         </motion.main>
@@ -817,11 +826,11 @@ export default function App() {
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('dashboard')}>홈</button>
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('practice')}>실전 당구</button>
           <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('aimatch')}>AI 대결</button>
-          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('theory')}>당구 이론 & 시스템</button>
-          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('about')}>소개 (About)</button>
-          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('contact')}>문의하기 (Contact)</button>
-          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('terms')}>이용약관</button>
-          <button className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" onClick={() => setMode('policy')}>개인정보처리방침</button>
+          <a className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" href="/guide/">당구 이론 &amp; 시스템</a>
+          <a className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" href="/about/">소개 (About)</a>
+          <a className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" href="/contact/">문의하기 (Contact)</a>
+          <a className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" href="/terms/">이용약관</a>
+          <a className="cursor-pointer hover:text-[var(--accent-neon)] transition-colors" href="/privacy/">개인정보처리방침</a>
         </div>
         <div className="text-[10px] text-white/50 text-center md:text-right">
           © 2026 CUEMASTER • AI & PHYSICS BILLIARDS EDUCATION PLATFORM • ALL RIGHTS RESERVED
@@ -853,17 +862,15 @@ export default function App() {
               active={mode === 'aimatch'}
               onClick={() => setMode('aimatch')}
             />
-            <MobileBottomNavItem
+            <MobileBottomNavLink
               icon={<BookOpen className="w-5 h-5" />}
               label="이론 학습"
-              active={mode === 'theory'}
-              onClick={() => setMode('theory')}
+              href="/guide/"
             />
-            <MobileBottomNavItem
+            <MobileBottomNavLink
               icon={<Info className="w-5 h-5" />}
               label="소개"
-              active={mode === 'about'}
-              onClick={() => setMode('about')}
+              href="/about/"
             />
           </div>
         </nav>
@@ -879,6 +886,34 @@ function NavItem({ icon, label, active, onClick }: { icon?: React.ReactNode, lab
       <span>{label}</span>
     </div>
   )
+}
+
+function NavAnchor({ icon, label, href }: { icon?: React.ReactNode; label: string; href: string }) {
+  return (
+    <a
+      href={href}
+      className="px-3 py-1.5 rounded-full font-bold text-[11px] cursor-pointer transition-all flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-white/5 text-[var(--text-secondary)] hover:text-white"
+    >
+      {icon}
+      <span>{label}</span>
+    </a>
+  )
+}
+
+function MobileBottomNavLink({ icon, label, href }: { icon: React.ReactNode; label: string; href: string }) {
+  return (
+    <a
+      href={href}
+      className="flex flex-col items-center justify-center gap-1 h-full py-1.5 px-1 rounded-xl transition-all cursor-pointer select-none text-[var(--text-secondary)] hover:text-white active:bg-white/5"
+    >
+      <span className="transition-transform duration-150">
+        {icon}
+      </span>
+      <span className="text-[11px] font-bold leading-none whitespace-nowrap">
+        {label}
+      </span>
+    </a>
+  );
 }
 
 function MobileBottomNavItem({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active: boolean; onClick: () => void }) {

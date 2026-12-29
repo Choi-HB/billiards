@@ -229,14 +229,24 @@ export const GameGuideSection: React.FC<GameGuideSectionProps> = ({ gameType, on
             {GUIDE.titles[gameType]}
           </h2>
         </div>
-        <button
-          onClick={onOpenTheory}
-          className="self-start md:self-auto px-4 py-2.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 hover:border-[var(--accent-neon)]"
-        >
-          <BookOpen className="w-4 h-4 text-[var(--accent-neon)]" />
-          <span>{GUIDE.theoryButton}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="self-start md:self-auto flex flex-wrap gap-2 shrink-0">
+          <a
+            href="/guide/"
+            className="px-4 py-2.5 bg-[var(--accent-neon)]/10 hover:bg-[var(--accent-neon)]/20 text-white border border-[var(--accent-neon)]/30 rounded-xl text-xs font-bold flex items-center gap-2 transition-all"
+          >
+            <BookOpen className="w-4 h-4 text-[var(--accent-neon)]" />
+            <span>주제별 가이드 12편 전체 보기</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
+          <button
+            onClick={onOpenTheory}
+            className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 hover:border-[var(--accent-neon)]"
+          >
+            <BookOpen className="w-4 h-4 text-[var(--accent-neon)]" />
+            <span>{GUIDE.theoryButton}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* 2-Column: Quick Rules & Controls */}

@@ -31,6 +31,11 @@ export default function TheorySection() {
           초보자부터 300점 고수까지 누구나 익혀야 할 정통 당구 물리학, 3구·4구·포켓볼 공식 규칙, 
           파이브 앤 하프 등 핵심 다이아몬드 시스템 공식을 일목요연하게 정리한 대한민국 표준 당구 교육 교재입니다.
         </p>
+        <p className="text-sm">
+          <a href="/guide/" className="text-[var(--accent-neon)] font-bold underline underline-offset-4 hover:text-white">
+            주제별 당구 가이드 12편 보기 →
+          </a>
+        </p>
 
         {/* Tab Navigation */}
         <nav className="flex flex-wrap justify-center gap-2 pt-4" aria-label="이론 가이드 탭">
@@ -181,25 +186,28 @@ export default function TheorySection() {
             <div className="grid md:grid-cols-4 gap-4 pt-2">
               <div className="bg-white/5 p-4 rounded-xl text-center space-y-2">
                 <span className="text-xs text-white/50 uppercase font-mono">1/2 두께</span>
-                <div className="text-2xl font-bold text-[var(--accent-neon)]">30° 분리</div>
-                <p className="text-xs text-[var(--text-secondary)]">수구는 진행선에서 30° 꺾이고, 적구는 60° 방향으로 진행</p>
+                <div className="text-2xl font-bold text-[var(--accent-neon)]">적구 30°</div>
+                <p className="text-xs text-[var(--text-secondary)]">제1적구는 원래 진행선에서 30°, 수구는 그 직각인 60° 방향으로 분리됩니다</p>
               </div>
               <div className="bg-white/5 p-4 rounded-xl text-center space-y-2">
                 <span className="text-xs text-white/50 uppercase font-mono">1/3 두께</span>
-                <div className="text-2xl font-bold text-white">45° 분리</div>
-                <p className="text-xs text-[var(--text-secondary)]">수구와 적구가 동일하게 약 45°씩 균등 분할</p>
+                <div className="text-2xl font-bold text-white">적구 약 42°</div>
+                <p className="text-xs text-[var(--text-secondary)]">적구는 약 42°, 수구는 약 48° 방향으로 갈라집니다</p>
               </div>
               <div className="bg-white/5 p-4 rounded-xl text-center space-y-2">
                 <span className="text-xs text-white/50 uppercase font-mono">1/4 두께</span>
-                <div className="text-2xl font-bold text-white">60° 분리</div>
-                <p className="text-xs text-[var(--text-secondary)]">수구는 얇게 빗맞아 60° 이상으로 가볍게 전진</p>
+                <div className="text-2xl font-bold text-white">적구 약 49°</div>
+                <p className="text-xs text-[var(--text-secondary)]">적구는 약 49°로 크게 날아가고, 수구는 약 41°로 덜 꺾입니다</p>
               </div>
               <div className="bg-white/5 p-4 rounded-xl text-center space-y-2">
                 <span className="text-xs text-white/50 uppercase font-mono">3/4 두께</span>
-                <div className="text-2xl font-bold text-white">15° 분리</div>
-                <p className="text-xs text-[var(--text-secondary)]">수구의 에너지가 대부분 적구로 전달되어 적구가 정면 진행</p>
+                <div className="text-2xl font-bold text-white">적구 약 14°</div>
+                <p className="text-xs text-[var(--text-secondary)]">에너지가 대부분 적구로 넘어가 적구는 거의 직진하고, 수구는 약 76°로 꺾입니다</p>
               </div>
             </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              * 위 각도는 같은 질량의 공이 무회전·무마찰로 충돌한다고 가정한 이상적 기하값입니다. 각 칸에서 적구 방향과 수구 방향을 더하면 90°가 되며, 실제 당구대에서는 수구의 전진 구름과 공 표면 마찰(스로우), 세기에 따라 몇 도씩 달라집니다.
+            </p>
           </section>
 
           <section className="bg-black/35 p-6 md:p-8 rounded-2xl border border-white/10 space-y-6">

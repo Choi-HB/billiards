@@ -44,7 +44,7 @@
 
 ### 구조화 데이터 (JSON-LD `@graph`)
 - `WebSite` — `inLanguage: "ko"`, `Organization` 참조
-- `Organization` — CueMaster Team, 이메일, 1200×630 로고
+- `Organization` — CueMaster Team, 1200×630 로고 (공개 이메일 없음 — 문의는 `/contact/` 문의 양식)
 - `WebApplication` — `GameApplication` + `EducationalApplication`, 무료(0 KRW), `inLanguage: "ko"`, `featureList`(모바일 지원 포함), `screenshot`
 - `Article` — 당구 이론 & 쓰리쿠션 시스템 가이드 (`#guide`, `dateModified: 2026-12-19`)
 - `HowTo` — 게임 조작 방법 3단계 (화면 문구와 동일)
@@ -86,10 +86,10 @@
 | AdSense 스크립트 | 충족 | `index.html` `<head>`에 `pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8987431890843095` async 로드 |
 | 사이트 소유 확인 메타 | 충족 | `<meta name="google-adsense-account" content="ca-pub-8987431890843095">` |
 | 판매자 ID 일치 | 충족 | 스크립트 `ca-pub-8987431890843095` = `ads.txt` `pub-8987431890843095` |
-| 개인정보처리방침 | 충족 | `/#policy` — Google AdSense·제3자 쿠키 고지, 맞춤 광고 비활성화 링크(Google Ads Settings, aboutads.info), 브라우저 쿠키 제어, 수집 항목, 보유·파기, 책임자 이메일 |
+| 개인정보처리방침 | 충족 | `/#policy` — Google AdSense·제3자 쿠키 고지, 맞춤 광고 비활성화 링크(Google Ads Settings, aboutads.info), 브라우저 쿠키 제어, 수집 항목, 보유·파기, 책임자·문의 페이지(`/contact/`) |
 | 이용약관 | 충족 | `/#terms` — 목적, 정의, 서비스 제공·변경, 이용자 의무, 면책조항 |
 | 서비스 소개 | 충족 | `/#about` — 개발 목적, 물리 엔진·AI 매치·이론 교재 설명, 콘텐츠 품질 관리·피드백 |
-| 문의하기 | 충족 | `/#contact` — 공식 이메일 `isendonet@gmail.com`, 답변 소요 시간, 문의 폼(Formspree) |
+| 문의하기 | 충족 | `/#contact` — 문의 양식(Formspree `mkopwvag`), 답변 소요 시간, 문의 접수 안내 (공개 이메일 없음) |
 | 법적 페이지 접근성 | 충족 | 정적 사전 렌더링 푸터와 React 푸터 모두 `서비스 소개`, `문의하기`, `이용약관`, `개인정보처리방침` 링크 제공 |
 | 독자적 한국어 콘텐츠 | 충족 | 정적 `#root` 6개 섹션(1,590자/635 토큰) + React의 이론 교재 5개 탭·실전 가이드·FAQ·게임 시뮬레이터. 회원가입/로그인 없이 동작하는 기능성 웹앱 |
 | 금지 콘텐츠·오해 유발 콘텐츠 | 발견 없음 | 도박·성인·불법·저작권 침해·허위 보증·강제 다운로드·자동 생성 스팸 없음. 무료 교육·시뮬레이터 사이트 |
@@ -146,3 +146,41 @@
 - `src/components/GameGuideSection.tsx`
 - `src/components/LegalPages.tsx`
 - `src/components/TheorySection.tsx`
+
+---
+
+## 2026-12-29 추가: Google AdSense 반려 대응 — 독립 가이드 12편·정적 안내 페이지 신설
+
+AdSense 심사 반려 사유("게시자 콘텐츠가 없는 화면에 Google 게재 광고", "가치가 별로 없는 콘텐츠")에 대응해 다음을 추가·수정했습니다. 기존 시뮬레이터 기능과 `ads.txt`, 인증 파일, AdSense 코드(`ca-pub-8987431890843095`), `og-image-cuemaster.png` 등 이미지 자산은 그대로 보존했습니다. 문의 이메일은 공개하지 않고 `/contact/` 페이지의 문의 양식(Formspree)으로만 받습니다.
+
+### 신설한 정적 페이지 (`public/` → `vite build` 시 `dist/`로 그대로 복사)
+- `/guide/` — 당구 이론·실전 가이드 허브 (`public/guide/index.html`)
+- `/guide/{slug}/` — 주제별 가이드 12편 (각 3,100자 이상 본문, 목차, 표·공식·예시, FAQ 5문항, 관련 가이드 링크, 메인 시뮬레이터 링크)
+  1. `three-cushion-rules` — 3구(쓰리쿠션) 정식 규칙과 득점 원리
+  2. `four-ball-rules` — 4구(캐롬) 규칙과 세리(모아치기) 공략
+  3. `eight-ball-rules` — 포켓볼(에이트볼) 규칙과 브레이크·포지션
+  4. `five-and-half-system` — 파이브 앤 하프 시스템 계산법과 실전 예시
+  5. `plus-two-system` — 플러스 투(Plus 2) 시스템 원리와 응용
+  6. `no-english-30-system` — 노잉글리시 30 시스템과 기준선
+  7. `collision-physics-90-degree` — 당구공 충돌 물리학과 90도 분리각 법칙
+  8. `spin-and-tip-understanding` — 당점과 팁 수 이해하기
+  9. `avoid-kiss-and-thickness` — 키스(쫑) 방지와 제1적구 두께 조절법
+  10. `bank-shot-angles` — 빈쿠션 각도 계산과 쿠션 반발력
+  11. `stroke-bridge-cue-basics` — 스트로크·브리지·큐 관리 기본기
+  12. `billiards-terms-and-fouls` — 당구 용어 사전 및 초보자 실수·파울 정리
+- `/about/`, `/contact/`, `/terms/`, `/privacy/` — 독립 정적 안내 페이지
+- 각 가이드 페이지: `Article` + `BreadcrumbList` + `FAQPage` JSON-LD, canonical, OG/Twitter 메타, AdSense 스크립트, 공통 헤더/푸터 내비게이션 포함
+- `public/sitemap.xml` — 18 URL(홈·가이드 허브·가이드 12편·안내 4편), `lastmod 2026-12-29`
+- `public/llms.txt` — 가이드 12편 URL과 최신 내용 반영, `public/404.html` 링크 갱신
+
+### 앱 내비게이션·메인 화면
+- `src/App.tsx`: 상단 내비게이션의 `이론 학습`→`/guide/`, `소개`→`/about/`, `문의`→`/contact/`, 모바일 하단 메뉴의 `이론 학습`→`/guide/`, `소개`→`/about/`, 푸터의 `당구 이론 & 시스템`→`/guide/`, `소개 (About)`→`/about/`, `문의하기 (Contact)`→`/contact/`, `이용약관`→`/terms/`, `개인정보처리방침`→`/privacy/`를 실제 `<a href>` 링크로 연결
+- `src/components/GuideLinksSection.tsx` 신설: 가이드 12편 카드를 `/guide/{slug}/`로 직접 연결. 메인(대시보드·실전 연습·AI 매치·이론) 화면의 시뮬레이터 아래에 배치
+- `src/components/GameGuideSection.tsx`: "주제별 가이드 12편 전체 보기"(`/guide/`) 링크 추가
+- `src/components/TheorySection.tsx`: 가이드 허브 링크 추가, 두께별 분리각 표기를 이상적 기하값(1/2 적구 30°·수구 60°, 1/3 약 42°·48°, 1/4 약 49°·41°, 3/4 약 14°·76°)으로 정정
+- `index.html`: 사전 렌더링 콘텐츠의 내비게이션·푸터 링크를 새 정적 페이지로 갱신하고 가이드 12편 목록 섹션 추가, `dateModified 2026-12-29`
+
+### 빌드·검증
+- `npm install` 없이 기존 의존성으로 `npm run build`(Vite 6.4.2) 성공, `tsc --noEmit` 오류 0
+- `dist/`에 신규 17개 HTML 경로 전부 생성, 내부 링크 무결성·중복 title/description/canonical 없음, JSON-LD 파싱 정상, `sitemap.xml` 18 URL ↔ 파일 매칭, `404.html`·`ads.txt` 보존 확인
+- jsdom 스모크 테스트: 홈 및 `#dashboard`·`#theory`·`#aimatch` 모드에서 React 마운트 정상, 콘솔 오류 0, `/guide/{slug}/` 카드 12개와 `/about/`·`/contact/`·`/terms/`·`/privacy/` 앵커 렌더링 확인

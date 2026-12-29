@@ -87,7 +87,7 @@ export const PrivacyPolicy: React.FC = () => {
           </p>
           <div className="mt-3 bg-black/40 p-4 rounded-lg border border-white/5 text-sm space-y-1">
             <p><strong>서비스명:</strong> CueMaster (https://billiards-efv.pages.dev/)</p>
-            <p><strong>책임자 및 이메일:</strong> isendonet@gmail.com</p>
+            <p><strong>책임자 및 문의:</strong> CueMaster 운영팀 · <a href="/contact/" className="text-[var(--accent-neon)] underline font-semibold">문의하기 페이지</a>의 문의 양식</p>
             <p><strong>공고일자:</strong> 2026년 5월 16일 (최종 개정일: 2026년 12월 19일)</p>
           </div>
         </section>
@@ -230,8 +230,8 @@ export const ContactUs: React.FC = () => {
 
       <div className="grid md:grid-cols-3 gap-6 mb-8">
         <div className="bg-black/40 p-4 rounded-xl border border-white/5">
-          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">공식 이메일</p>
-          <p className="text-white font-bold mt-1 text-sm">isendonet@gmail.com</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">문의 접수</p>
+          <p className="text-white font-bold mt-1 text-sm">아래 문의 양식 (Formspree)</p>
         </div>
         <div className="bg-black/40 p-4 rounded-xl border border-white/5">
           <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)]">답변 소요 시간</p>
@@ -286,6 +286,10 @@ export const ContactUs: React.FC = () => {
           문의 메시지 전송하기
         </button>
       </form>
+      <p className="text-xs text-[var(--text-secondary)] mt-5 leading-relaxed">
+        문의 양식 전송에는 외부 폼 전송 서비스 Formspree가 사용되며, 입력하신 정보는 문의 접수 및 답변 목적으로만 사용됩니다. 자세한 내용은{' '}
+        <a href="/privacy/" className="text-[var(--accent-neon)] underline font-semibold">개인정보처리방침</a>을 참고해 주세요.
+      </p>
     </div>
   );
 };
